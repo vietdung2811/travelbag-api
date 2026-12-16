@@ -203,8 +203,8 @@ const main = async () => {
       },
     },
   );
-  assert(editorAddStop.status === 200 && editorAddStop.data.version === 2, 'editor adds stop');
-  ok('Editor add stop', `200 dayVersion=${editorAddStop.data.version}`);
+  assert(editorAddStop.status === 201 && editorAddStop.data.version === 2, 'editor adds stop');
+  ok('Editor add stop', `201 dayVersion=${editorAddStop.data.version}`);
 
   const crossDayDup = await api(
     'POST',

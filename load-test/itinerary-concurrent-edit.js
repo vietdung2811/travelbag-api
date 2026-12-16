@@ -94,7 +94,7 @@ export default function (data) {
       { headers },
     );
 
-    if (res.status === 200) {
+    if (res.status === 201 || res.status === 200) {
       successfulWrites.add(1);
       return;
     }

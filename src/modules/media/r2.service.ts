@@ -6,6 +6,7 @@ import {
   GetObjectCommand,
   HeadBucketCommand,
   HeadObjectCommand,
+  PutBucketCorsCommand,
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
@@ -235,7 +236,7 @@ export class R2Service {
 
   private buildClient(endpoint: string): S3Client {
     return new S3Client({
-      region: 'auto',
+      region: 'us-east-1',
       endpoint,
       forcePathStyle: true,
       credentials: {
@@ -256,6 +257,7 @@ export class R2Service {
       await this.s3().send(
         new HeadBucketCommand({ Bucket: this.config.bucket }),
       );
+      await this.ensureCors();
       this.bucketReady = true;
     } catch (error) {
       const status = this.statusOf(error);
@@ -266,10 +268,12 @@ export class R2Service {
         await this.s3().send(
           new CreateBucketCommand({ Bucket: this.config.bucket }),
         );
+        await this.ensureCors();
         this.bucketReady = true;
       } catch (createError) {
         const createStatus = this.statusOf(createError);
         if (createStatus === 409) {
+          await this.ensureCors();
           this.bucketReady = true;
           return;
         }
@@ -277,6 +281,31 @@ export class R2Service {
           `Could not auto-create bucket ${this.config.bucket}: ${this.messageOf(createError)}`,
         );
       }
+    }
+  }
+
+  private async ensureCors(): Promise<void> {
+    try {
+      await this.s3().send(
+        new PutBucketCorsCommand({
+          Bucket: this.config.bucket,
+          CORSConfiguration: {
+            CORSRules: [
+              {
+                AllowedOrigins: ['*'],
+                AllowedMethods: ['GET', 'PUT', 'HEAD'],
+                AllowedHeaders: ['*'],
+                ExposeHeaders: ['ETag'],
+                MaxAgeSeconds: 3600,
+              },
+            ],
+          },
+        }),
+      );
+    } catch (error) {
+      this.logger.warn(
+        `Could not configure CORS on bucket ${this.config.bucket}: ${this.messageOf(error)}`,
+      );
     }
   }
 

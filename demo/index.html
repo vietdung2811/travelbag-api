@@ -731,7 +731,7 @@
           `/v1/trips/${val('itTripId')}/days/${val('itDayId')}/places`,
           { body },
         );
-        if (res.status === 200) {
+        if (res.status === 201 || res.status === 200) {
           el('itDayVersion').value = res.data.version;
           loadItinerary();
         }
@@ -836,13 +836,34 @@
         }
 
         el('mediaStatus').textContent = '2/4 Đang PUT trực tiếp lên RustFS/S3...';
-        const putRes = await fetch(session.data.putUrl, {
-          method: 'PUT',
-          headers: session.data.requiredHeaders,
-          body: file,
-        });
+        let putRes;
+        try {
+          putRes = await fetch(session.data.putUrl, {
+            method: 'PUT',
+            headers: session.data.requiredHeaders,
+            body: file,
+            signal: AbortSignal.timeout(15000),
+          });
+        } catch (err) {
+          const targetHost = (() => {
+            try { return new URL(session.data.putUrl).origin; } catch { return session.data.putUrl; }
+          })();
+          el('mediaStatus').innerHTML = `<span class="pill err">PUT LỖI</span> Không kết nối hoặc bị CORS tới <code>${targetHost}</code> (${err?.message || err}).`;
+          pushLog({
+            method: 'PUT',
+            path: session.data.putUrl,
+            status: 0,
+            ms: 0,
+            data: {
+              error: String(err),
+              hint: 'Kiểm tra CORS trên bucket R2/RustFS hoặc chạy qua Docker Compose (api + s3) / npm run demo.',
+            },
+          });
+          return;
+        }
         if (!putRes.ok) {
-          el('mediaStatus').textContent = `PUT S3 thất bại: HTTP ${putRes.status}`;
+          const errBody = await putRes.text().catch(() => '');
+          el('mediaStatus').innerHTML = `<span class="pill err">PUT HTTP ${putRes.status}</span> ${errBody.slice(0, 160)}`;
           return;
         }
 
