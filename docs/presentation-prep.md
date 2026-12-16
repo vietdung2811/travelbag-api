@@ -192,7 +192,8 @@ k6 run load-test/itinerary-concurrent-edit.js
 | Kịch bản | VU / Thời lượng | Tổng request & RPS | Error rate / Checks | Latency (`min / med / avg / p90 / p95 / max`) | Băng thông / Ghi chú |
 | --- | --- | --- | --- | --- | --- |
 | `trips-list.js` (`GET /v1/trips` + `GET /v1/trips/summaries`, có index `members.userId`) | Ramp `50 → 100 → 200 VU` (`1m55.5s`, 18,308 iterations) | **36,627 req** (**317.1 req/s**) | **0.00% lỗi** (0/36,627), **100% checks pass** (54,924/54,924) | `4.04ms` / `223.15ms` / `248.77ms` / `489.70ms` / **`522.43ms`** / `1.04s` | **258 MB** nhận (**2.2 MB/s**), 18 MB gửi |
-| `itinerary-concurrent-edit.js` (10 editor ghi đồng thời **cùng 1 ngày**) | `10 VU`, 50 shared iterations (`4.0s`) | **475 req** (**119.6 req/s**) | **0 lỗi 500**, **100% checks pass** (70/70); **47/50 ghi thành công**, **358 xung đột `409`** (trùng khớp 358/475 non-2xx) | `7.35ms` / `48.14ms` / `48.10ms` / `69.16ms` / **`73.43ms`** / `89.06ms` (`iteration p95 = 1.70s`) | **0 lost updates**; ~7.6 lần `409`/lần ghi thành công; 3/50 vòng chạm trần 25 retry |
+| `itinerary-concurrent-edit.js` (**Trước**: `sleep(0.02)` cố định) | `10 VU`, 50 shared iterations (`4.0s`) | **475 req** (`119.6 req/s`) | **47/50 thành công** (3 VU starvation); **358 xung đột `409`** (~7.6/ghi) | `7.35ms` / `48.14ms` / `48.10ms` / `69.16ms` / **`73.43ms`** / `89.06ms` | Thundering herd do retry cùng nhịp |
+| `itinerary-concurrent-edit.js` (**Sau**: Exponential Backoff + Random Jitter) | `10 VU`, 50 shared iterations (`6.4s`) | **236 req** (`37.1 req/s`) | **50/50 thành công (✓ PASS)**, **100% checks**; **116 xung đột `409`** (~2.3/ghi) | `5.77ms` / `20.22ms` / `28.99ms` / `69.05ms` / **`86.09ms`** / `154.19ms` | **Giảm 67.6% xung đột `409`**, **giảm 50.3% request rác**, hết starvation |
 
 ### 3.3 Phân Tích Điểm Nghẽn Từ Số Liệu Thật (Cách Trình Bày Với Mentor)
 
@@ -209,8 +210,19 @@ k6 run load-test/itinerary-concurrent-edit.js
    - **Nguyên nhân**:
      - Cả 10 VU cùng tranh ghi trên **1 document `itinerary_day` duy nhất** (hot document): mỗi phiên bản chỉ cho đúng 1 VU thắng, 9 VU còn lại nhận `409` → trung bình **~7.6 lần `409` cho mỗi lần ghi thành công**.
      - Client k6 retry với thời gian chờ cố định `sleep(0.02)` (20 ms, không có jitter) tạo hiệu ứng **thundering herd / livelock** khiến 3 VU bị đói lượt (starvation) vượt quá 25 lần thử.
-   - **Hướng tối ưu**:
-     - Phía client: đổi retry sang **exponential backoff + random jitter** để tách các VU khỏi việc đâm cùng nhịp → đạt 50/50 thành công và giảm mạnh tỷ lệ `409`.
+   - **Thực nghiệm Before → After (`itinerary-concurrent-edit.js`, 10 VU cùng 1 ngày)**:
+
+     | Chỉ số | Trước (`sleep(0.02)` cố định) | Sau (**Exponential Backoff + Jitter**) | Thay đổi |
+     | --- | --- | --- | --- |
+     | Ghi thành công | `47 / 50` (3 VU starvation) | **`50 / 50`** (**✓ 100% pass**) | Hết starvation |
+     | Số lần xung đột `409` | `358` (~7.6 lần/ghi) | **`116`** (~2.3 lần/ghi) | **-67.6%** |
+     | Tổng HTTP requests | `475` req | **`236`** req | **-50.3% request rác** |
+     | HTTP latency (`med / avg / p95`) | `48.14ms / 48.10ms / 73.43ms` | **`20.22ms / 28.99ms / 86.09ms`** | **-58% median latency** |
+     | Thời gian chạy tổng (wall-clock) | `4.0s` | `6.4s` | Trade-off giãn nhịp |
+
+   - **Vì sao thêm độ trễ backoff + jitter lại giảm được 409 & HTTP request (nói với mentor)**:
+     - Mỗi `version` của `itinerary_day` chỉ cho đúng 1 request thắng; khi retry với `sleep(0.02)` cố định, 9 VU còn lại cùng quay lại đúng 1 nhịp (thundering herd) nên liên tục đâm vào nhau tạo ra 358 lần `409` vô ích.
+     - Với **exponential backoff + random jitter** (`Math.min(0.4, 0.015 * 1.6^attempt) * (0.5 + random)`), các VU tự tản ra nhiều mốc thời gian khác nhau nên khi quay lại xác suất ghi thành công ngay lần đầu tăng vọt → **đổi nhẹ thời gian chạy tổng (`4.0s → 6.4s`) để giảm 67.6% xung đột `409`, cắt một nửa request rác vào DB, hạ median latency 58% và đạt 50/50 ghi thành công**.
      - Phía backend: nhờ đã tách `itinerary_days` theo từng ngày nên sửa **khác ngày** không tranh chấp; nếu cần cộng tác mật độ cực cao trong cùng 1 ngày (kiểu Google Docs), chuyển từ replace mảng sang atomic `$push` hoặc CRDT/OT.
 3. **Vai trò của index `members.userId`**:
    - Nhờ multikey index `members.userId` + `ownerId + updatedAt`, MongoDB dùng `IXSCAN` giữ được `317 req/s` và `0%` timeout ở 200 VU; nếu bỏ index này sẽ rơi về `COLLSCAN` làm p95 tăng vọt theo kích thước bảng.

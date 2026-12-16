@@ -102,7 +102,9 @@ export default function (data) {
     if (res.status === 409 && res.json('code') === 'ITINERARY_VERSION_CONFLICT') {
       versionConflicts.add(1);
       expectedVersion = res.json('currentVersion');
-      sleep(0.02);
+      const baseDelay = Math.min(0.4, 0.015 * Math.pow(1.6, attempt));
+      const jitteredDelay = baseDelay * (0.5 + Math.random());
+      sleep(jitteredDelay);
       continue;
     }
 

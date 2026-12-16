@@ -36,3 +36,11 @@ Custom concurrency:
 ```bash
 EDITORS=15 k6 run load-test/itinerary-concurrent-edit.js
 ```
+
+## Measured Local Benchmarks (Docker Compose + `grafana/k6`)
+
+| Scenario | VUs / Duration | Requests & RPS | Success / Conflicts | Latency (`med / avg / p95`) |
+| --- | --- | --- | --- | --- |
+| `trips-list.js` (`GET /v1/trips` + `/summaries`) | 50 -> 200 VU (`1m55.5s`) | 36,627 (`317.1/s`) | 100% checks (`0.00%` error) | `223.15ms / 248.77ms / 522.43ms` |
+| `itinerary-concurrent-edit.js` (fixed `20ms` retry) | 10 VU, 50 iters (`4.0s`) | 475 (`119.6/s`) | 47/50 writes, 358 `409` conflicts | `48.14ms / 48.10ms / 73.43ms` |
+| `itinerary-concurrent-edit.js` (exp backoff + jitter) | 10 VU, 50 iters (`6.4s`) | 236 (`37.1/s`) | **50/50 writes**, 116 `409` conflicts (`-67.6%`) | `20.22ms / 28.99ms / 86.09ms` |
