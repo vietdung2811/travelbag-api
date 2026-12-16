@@ -70,7 +70,7 @@ export class SocialRepository {
     cursor: string | null,
     limit: number,
     blockedAuthorIds: string[],
-  ): Promise<SocialPostDocument[]> {
+  ): Promise<SocialPost[]> {
     const query: Record<string, unknown> = { published: true };
     if (filter === 'saved') {
       query.savedBy = userId;
@@ -87,13 +87,18 @@ export class SocialRepository {
     if (cursor !== null) {
       query.order = { $lt: cursor };
     }
-    return this.model.find(query).sort({ order: -1 }).limit(limit).exec();
+    return this.model
+      .find(query)
+      .sort({ order: -1 })
+      .limit(limit)
+      .lean<SocialPost[]>()
+      .exec();
   }
 
   getFeedPosts(
     ids: string[],
     blockedAuthorIds: string[],
-  ): Promise<SocialPostDocument[]> {
+  ): Promise<SocialPost[]> {
     if (ids.length === 0) {
       return Promise.resolve([]);
     }
@@ -104,7 +109,7 @@ export class SocialRepository {
     if (blockedAuthorIds.length > 0) {
       query.authorId = { $nin: blockedAuthorIds };
     }
-    return this.model.find(query).limit(100).exec();
+    return this.model.find(query).limit(100).lean<SocialPost[]>().exec();
   }
 
   replaceWithVersion(
@@ -134,7 +139,7 @@ export class SocialRepository {
   findCommunityByAuthors(
     authorIds: string[],
     limit: number,
-  ): Promise<SocialPostDocument[]> {
+  ): Promise<SocialPost[]> {
     if (authorIds.length === 0) {
       return Promise.resolve([]);
     }
@@ -146,6 +151,7 @@ export class SocialRepository {
       })
       .sort({ order: -1 })
       .limit(limit)
+      .lean<SocialPost[]>()
       .exec();
   }
 

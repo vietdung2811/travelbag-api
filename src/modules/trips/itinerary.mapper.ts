@@ -1,4 +1,4 @@
-import { ItineraryDayDocument, ItineraryPlace } from './itinerary-day.schema';
+import { ItineraryDay, ItineraryPlace } from './itinerary-day.schema';
 
 export const toPlaceResponse = (place: ItineraryPlace, dayId: string) => ({
   id: place.id,
@@ -20,11 +20,11 @@ export const toPlaceResponse = (place: ItineraryPlace, dayId: string) => ({
   updatedAt: place.updatedAt,
 });
 
-export const toDayResponse = (day: ItineraryDayDocument) => ({
+export const toDayResponse = (day: ItineraryDay) => ({
   id: day.dayId,
   tripId: day.tripId,
   dayNumber: day.dayNumber,
   date: day.date,
   version: day.version,
-  places: day.places.map((place) => toPlaceResponse(place, day.dayId)),
+  places: (day.places ?? []).map((place) => toPlaceResponse(place, day.dayId)),
 });

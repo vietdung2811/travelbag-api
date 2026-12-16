@@ -6,7 +6,11 @@ import { TripStatus } from '../../shared/enums/trip-status.enum';
 import { AddTripPlaceDto } from './dto/add-trip-place.dto';
 import { TripPlaceFieldsDto } from './dto/trip-place-fields.dto';
 import { UpdateTripPlaceDto } from './dto/update-trip-place.dto';
-import { ItineraryDayDocument, ItineraryPlace } from './itinerary-day.schema';
+import {
+  ItineraryDay,
+  ItineraryDayDocument,
+  ItineraryPlace,
+} from './itinerary-day.schema';
 import { toDayResponse } from './itinerary.mapper';
 import { ItineraryRepository } from './itinerary.repository';
 import { Trip } from './trip.schema';
@@ -18,11 +22,11 @@ type PlaceWrite = TripPlaceFieldsDto;
 export class ItineraryService {
   constructor(private readonly itinerary: ItineraryRepository) {}
 
-  findByTrip(tripId: string): Promise<ItineraryDayDocument[]> {
+  findByTrip(tripId: string): Promise<ItineraryDay[]> {
     return this.itinerary.findByTrip(tripId);
   }
 
-  findByTripIds(tripIds: string[]): Promise<ItineraryDayDocument[]> {
+  findByTripIds(tripIds: string[]): Promise<ItineraryDay[]> {
     return this.itinerary.findByTripIds(tripIds);
   }
 
@@ -239,7 +243,7 @@ export class ItineraryService {
   private mergePlaces(
     dayId: string,
     input: PlaceWrite[],
-    day?: ItineraryDayDocument,
+    day?: ItineraryDay,
   ): ItineraryPlace[] {
     const existing = new Map(
       (day?.places ?? []).map((place) => [place.id, place]),

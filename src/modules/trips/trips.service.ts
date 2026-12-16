@@ -6,7 +6,7 @@ import { TripStatus } from '../../shared/enums/trip-status.enum';
 import { CreateTripDto, TripDestinationDto } from './dto/create-trip.dto';
 import { TripLifecycleDto } from './dto/trip-lifecycle.dto';
 import { UpdateTripDto } from './dto/update-trip.dto';
-import { ItineraryDayDocument } from './itinerary-day.schema';
+import { ItineraryDay } from './itinerary-day.schema';
 import { ItineraryService } from './itinerary.service';
 import { TripMemoriesRepository } from './trip-memories.repository';
 import { toTripResponse, toTripSummary } from './trips.mapper';
@@ -23,10 +23,8 @@ const versionConflict = (currentVersion?: number) =>
     currentVersion,
   );
 
-const groupDays = (
-  days: ItineraryDayDocument[],
-): Map<string, ItineraryDayDocument[]> => {
-  const grouped = new Map<string, ItineraryDayDocument[]>();
+const groupDays = (days: ItineraryDay[]): Map<string, ItineraryDay[]> => {
+  const grouped = new Map<string, ItineraryDay[]>();
 
   for (const day of days) {
     const bucket = grouped.get(day.tripId) ?? [];

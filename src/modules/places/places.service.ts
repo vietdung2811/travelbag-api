@@ -1,9 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ApiError } from '../../common/errors/api-error';
-import {
-  ItineraryDayDocument,
-  ItineraryPlace,
-} from '../trips/itinerary-day.schema';
+import { ItineraryDay, ItineraryPlace } from '../trips/itinerary-day.schema';
 import { Trip } from '../trips/trip.schema';
 import {
   AreaAutocompleteDto,
@@ -487,7 +484,7 @@ export class PlacesService {
 
   async suggestForTrip(
     trip: Trip,
-    days: ItineraryDayDocument[],
+    days: ItineraryDay[],
     query: TripPlaceSuggestionsQueryDto,
   ) {
     const anchorIds = parseAnchorIds(query.anchorPlaceIds);

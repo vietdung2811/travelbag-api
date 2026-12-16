@@ -42,5 +42,7 @@ EDITORS=15 k6 run load-test/itinerary-concurrent-edit.js
 | Scenario | VUs / Duration | Requests & RPS | Success / Conflicts | Latency (`med / avg / p95`) |
 | --- | --- | --- | --- | --- |
 | `trips-list.js` (`GET /v1/trips` + `/summaries`) | 50 -> 200 VU (`1m55.5s`) | 36,627 (`317.1/s`) | 100% checks (`0.00%` error) | `223.15ms / 248.77ms / 522.43ms` |
+| `itinerary-large-read.js` (before `.lean()`, 14d x 15 stops) | 50 -> 100 VU (`40.3s`) | 3,002 (`74.5/s`) | 100% checks (`0.00%` error, `312 MB`) | `652.66ms / 657.89ms / 1.30s` |
+| `itinerary-large-read.js` (after `.lean()`, 14d x 15 stops) | 50 -> 100 VU (`40.4s`) | **4,283 (`106.0/s`, +42.4%)** | 100% checks (`0.00%` error, `444 MB`) | **`402.09ms / 426.28ms / 1.00s`** |
 | `itinerary-concurrent-edit.js` (fixed `20ms` retry) | 10 VU, 50 iters (`4.0s`) | 475 (`119.6/s`) | 47/50 writes, 358 `409` conflicts | `48.14ms / 48.10ms / 73.43ms` |
 | `itinerary-concurrent-edit.js` (exp backoff + jitter) | 10 VU, 50 iters (`6.4s`) | 236 (`37.1/s`) | **50/50 writes**, 116 `409` conflicts (`-67.6%`) | `20.22ms / 28.99ms / 86.09ms` |

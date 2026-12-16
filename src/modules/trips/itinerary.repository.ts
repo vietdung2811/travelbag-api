@@ -14,14 +14,19 @@ export class ItineraryRepository {
     private readonly model: Model<ItineraryDayDocument>,
   ) {}
 
-  findByTrip(tripId: string): Promise<ItineraryDayDocument[]> {
-    return this.model.find({ tripId }).sort({ dayNumber: 1 }).exec();
+  findByTrip(tripId: string): Promise<ItineraryDay[]> {
+    return this.model
+      .find({ tripId })
+      .sort({ dayNumber: 1 })
+      .lean<ItineraryDay[]>()
+      .exec();
   }
 
-  findByTripIds(tripIds: string[]): Promise<ItineraryDayDocument[]> {
+  findByTripIds(tripIds: string[]): Promise<ItineraryDay[]> {
     return this.model
       .find({ tripId: { $in: tripIds } })
       .sort({ dayNumber: 1 })
+      .lean<ItineraryDay[]>()
       .exec();
   }
 

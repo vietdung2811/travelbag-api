@@ -23,16 +23,18 @@ export class TripsRepository {
     @InjectModel(Trip.name) private readonly model: Model<TripDocument>,
   ) {}
 
-  async listForUser(userId: string): Promise<TripDocument[]> {
+  async listForUser(userId: string): Promise<Trip[]> {
     return this.model
       .find({ $or: [{ ownerId: userId }, { 'members.userId': userId }] })
       .sort({ updatedAt: -1 })
+      .lean<Trip[]>()
       .exec();
   }
 
-  async findVisible(userId: string, id: string): Promise<TripDocument | null> {
+  async findVisible(userId: string, id: string): Promise<Trip | null> {
     return this.model
       .findOne({ id, $or: [{ ownerId: userId }, { 'members.userId': userId }] })
+      .lean<Trip | null>()
       .exec();
   }
 

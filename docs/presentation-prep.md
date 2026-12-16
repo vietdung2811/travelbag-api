@@ -181,19 +181,24 @@ Mở [ci.yml](file:///d:/code/travelbag-api/.github/workflows/ci.yml) và tab Ac
 
 ```powershell
 # Kịch bản 1: Ramp 50 -> 100 -> 200 VU gọi GET /v1/trips và /v1/trips/summaries
-k6 run load-test/trips-list.js
+docker run --rm -i -v "${PWD}/load-test:/scripts" -e BASE_URL=http://host.docker.internal:5003 grafana/k6 run /scripts/trips-list.js
 
-# Kịch bản 2: 10 editor ghi đồng thời vào cùng 1 itinerary day (kiểm chứng 409 + retry)
-k6 run load-test/itinerary-concurrent-edit.js
+# Kịch bản 2: Ramp 50 -> 100 VU đọc itinerary của 1 trip lớn (14 ngày x 15 điểm dừng = 210 stops)
+docker run --rm -i -v "${PWD}/load-test:/scripts" -e BASE_URL=http://host.docker.internal:5003 grafana/k6 run /scripts/itinerary-large-read.js
+
+# Kịch bản 3: 10 editor ghi đồng thời vào cùng 1 itinerary day (kiểm chứng 409 + backoff/jitter)
+docker run --rm -i -v "${PWD}/load-test:/scripts" -e BASE_URL=http://host.docker.internal:5003 grafana/k6 run /scripts/itinerary-concurrent-edit.js
 ```
 
 ### 3.2 Kết quả thực tế đã đo bằng k6 (`grafana/k6` trên Docker Compose local)
 
 | Kịch bản | VU / Thời lượng | Tổng request & RPS | Error rate / Checks | Latency (`min / med / avg / p90 / p95 / max`) | Băng thông / Ghi chú |
 | --- | --- | --- | --- | --- | --- |
-| `trips-list.js` (`GET /v1/trips` + `GET /v1/trips/summaries`, có index `members.userId`) | Ramp `50 → 100 → 200 VU` (`1m55.5s`, 18,308 iterations) | **36,627 req** (**317.1 req/s**) | **0.00% lỗi** (0/36,627), **100% checks pass** (54,924/54,924) | `4.04ms` / `223.15ms` / `248.77ms` / `489.70ms` / **`522.43ms`** / `1.04s` | **258 MB** nhận (**2.2 MB/s**), 18 MB gửi |
-| `itinerary-concurrent-edit.js` (**Trước**: `sleep(0.02)` cố định) | `10 VU`, 50 shared iterations (`4.0s`) | **475 req** (`119.6 req/s`) | **47/50 thành công** (3 VU starvation); **358 xung đột `409`** (~7.6/ghi) | `7.35ms` / `48.14ms` / `48.10ms` / `69.16ms` / **`73.43ms`** / `89.06ms` | Thundering herd do retry cùng nhịp |
-| `itinerary-concurrent-edit.js` (**Sau**: Exponential Backoff + Random Jitter) | `10 VU`, 50 shared iterations (`6.4s`) | **236 req** (`37.1 req/s`) | **50/50 thành công (✓ PASS)**, **100% checks**; **116 xung đột `409`** (~2.3/ghi) | `5.77ms` / `20.22ms` / `28.99ms` / `69.05ms` / **`86.09ms`** / `154.19ms` | **Giảm 67.6% xung đột `409`**, **giảm 50.3% request rác**, hết starvation |
+| 1. `trips-list.js` (`GET /v1/trips` + `/summaries`, có index `members.userId`) | Ramp `50 → 100 → 200 VU` (`1m55.5s`) | **36,627 req** (**317.1 req/s**) | **0.00% lỗi**, **100% checks** (54,924/54,924) | `4.04ms` / `223.15ms` / `248.77ms` / `489.70ms` / **`522.43ms`** / `1.04s` | **258 MB** (~2.2 MB/s, ~14 KB/vòng) |
+| 2a. `itinerary-large-read.js` (**Trước `.lean()`**, 14 ngày × 15 stops = 210 stops) | Ramp `50 → 100 VU` (`40.3s`) | **3,002 req** (**74.5 req/s**) | **0.00% lỗi**, **100% checks** (9,002/9,002) | `12.93ms` / `652.66ms` / `657.89ms` / `1.16s` / **`1.30s`** / `2.56s` | **312 MB** (`7.7 MB/s`, ~104 KB/req) |
+| 2b. `itinerary-large-read.js` (**Sau `.lean()`**, cùng 210 stops) | Ramp `50 → 100 VU` (`40.4s`) | **4,283 req** (**106.0 req/s**, **+42.4%**) | **0.00% lỗi**, **100% checks** (12,845/12,845) | `9.39ms` / **`402.09ms`** / `426.28ms` / `861ms` / **`1.00s`** / `2.10s` | **444 MB** (`11 MB/s`); **-38.4% med**, **-23.1% p95** |
+| 3a. `itinerary-concurrent-edit.js` (**Trước**: `sleep(0.02)` cố định) | `10 VU`, 50 shared iters (`4.0s`) | **475 req** (`119.6 req/s`) | **47/50 thành công** (3 VU starvation); **358 `409`** (~7.6/ghi) | `7.35ms` / `48.14ms` / `48.10ms` / `69.16ms` / **`73.43ms`** / `89.06ms` | Thundering herd do retry cùng nhịp |
+| 3b. `itinerary-concurrent-edit.js` (**Sau**: Exponential Backoff + Jitter) | `10 VU`, 50 shared iters (`6.4s`) | **236 req** (`37.1 req/s`) | **50/50 thành công (✓ PASS)**; **116 `409`** (~2.3/ghi) | `5.77ms` / `20.22ms` / `28.99ms` / `69.05ms` / **`86.09ms`** / `154.19ms` | **-67.6% xung đột `409`**, **-50.3% request rác**, hết starvation |
 
 ### 3.3 Phân Tích Điểm Nghẽn Từ Số Liệu Thật (Cách Trình Bày Với Mentor)
 
@@ -205,7 +210,12 @@ k6 run load-test/itinerary-concurrent-edit.js
      - `GET /v1/trips` chạy 2 query (`trips` + toàn bộ `itinerary_days` theo `tripIds`) và serialize JSON lớn cho mọi trip.
      - 1 process Node.js duy nhất vừa verify JWT HS256 vừa hydrate đầy đủ Mongoose `Document` (kèm change-tracking) cho đường read-only làm bão hòa CPU event loop ở 200 VU.
    - **Hướng tối ưu**: dùng `.lean()` cho query read-only (`listForUser`, `findByTripIds`), bật HTTP `compression` (gzip), màn Home chỉ gọi `GET /v1/trips/summaries` + thêm phân trang cho `/v1/trips`, và scale ngang nhiều replica `api` khi lên production.
-2. **Đường ghi tranh chấp cao (`itinerary-concurrent-edit.js`, 10 VU cùng 1 ngày) — Hot-Document Contention & Thundering Herd**:
+2. **Đọc itinerary lớn (`itinerary-large-read.js`, 14 ngày × 15 stops = 210 stops, 100 VU) — Subdocument Hydration & Payload 104 KB/req**:
+   - **Thực nghiệm Before → After áp dụng `.lean()`** (chỉ bật cho đường đọc nóng `TripsRepository.listForUser/findVisible`, `ItineraryRepository.findByTrip/findByTripIds`, `SocialRepository.list/getFeedPosts/findCommunityByAuthors`):
+     - Trước `.lean()`: **74.5 req/s** (`3,002` req), `med = 652.66 ms`, `avg = 657.89 ms`, `p(95) = 1.30 s` (`312 MB`, `7.7 MB/s`).
+     - Sau `.lean()`: **106.0 req/s (+42.4% throughput, `4,283` req)**, `med = 402.09 ms` (**-38.4%**), `avg = 426.28 ms` (**-35.2%**), `p(95) = 1.00 s` (**-23.1%**), `0.00%` lỗi (`12,845/12,845` checks pass).
+   - **Điểm nghẽn tầng tiếp theo**: sau khi cắt chi phí hydrate 210 subdocument, lưu lượng đạt **444 MB trong 40s (~11 MB/s, ~104 KB JSON chưa nén/req)** trên 1 container Node.js → bước tiếp theo ở production là bật `gzip/brotli` tại Reverse Proxy (nén ~104 KB → ~10 KB) + scale ngang nhiều replica API.
+3. **Đường ghi tranh chấp cao (`itinerary-concurrent-edit.js`, 10 VU cùng 1 ngày) — Hot-Document Contention & Thundering Herd**:
    - **Số liệu**: độ trễ từng HTTP request rất thấp (`avg = 48.1 ms`, `p(95) = 73.43 ms`), **0 lỗi 500**, toàn bộ 358 phản hồi lỗi HTTP chính là **358 lần `409 ITINERARY_VERSION_CONFLICT`** (khớp đúng 1-1: `358 / 358`), **47/50 lần ghi thành công**, **0 lost updates**. Tuy nhiên 3/50 vòng lặp chạm giới hạn 25 lần retry và `iteration p(95)` tăng lên `1.70 s`.
    - **Nguyên nhân**:
      - Cả 10 VU cùng tranh ghi trên **1 document `itinerary_day` duy nhất** (hot document): mỗi phiên bản chỉ cho đúng 1 VU thắng, 9 VU còn lại nhận `409` → trung bình **~7.6 lần `409` cho mỗi lần ghi thành công**.
@@ -224,8 +234,19 @@ k6 run load-test/itinerary-concurrent-edit.js
      - Mỗi `version` của `itinerary_day` chỉ cho đúng 1 request thắng; khi retry với `sleep(0.02)` cố định, 9 VU còn lại cùng quay lại đúng 1 nhịp (thundering herd) nên liên tục đâm vào nhau tạo ra 358 lần `409` vô ích.
      - Với **exponential backoff + random jitter** (`Math.min(0.4, 0.015 * 1.6^attempt) * (0.5 + random)`), các VU tự tản ra nhiều mốc thời gian khác nhau nên khi quay lại xác suất ghi thành công ngay lần đầu tăng vọt → **đổi nhẹ thời gian chạy tổng (`4.0s → 6.4s`) để giảm 67.6% xung đột `409`, cắt một nửa request rác vào DB, hạ median latency 58% và đạt 50/50 ghi thành công**.
      - Phía backend: nhờ đã tách `itinerary_days` theo từng ngày nên sửa **khác ngày** không tranh chấp; nếu cần cộng tác mật độ cực cao trong cùng 1 ngày (kiểu Google Docs), chuyển từ replace mảng sang atomic `$push` hoặc CRDT/OT.
-3. **Vai trò của index `members.userId`**:
+4. **Vai trò của index `members.userId`**:
    - Nhờ multikey index `members.userId` + `ownerId + updatedAt`, MongoDB dùng `IXSCAN` giữ được `317 req/s` và `0%` timeout ở 200 VU; nếu bỏ index này sẽ rơi về `COLLSCAN` làm p95 tăng vọt theo kích thước bảng.
+
+### 3.4 Trade-off Của Các Cách Tối Ưu (Dùng Khi Mentor Hỏi Vặn)
+
+| Cách tối ưu | Được gì | Trade-off (đánh đổi gì) |
+| --- | --- | --- |
+| **1. `.lean()` trên đường đọc** | Giảm 30–50% CPU & GC nhờ bỏ Mongoose Document hydration | Mất method Mongoose (`.save()`, virtuals, getters/defaults); chỉ dùng an toàn cho đường read-only và mapper phải xử lý field thiếu/`undefined` cẩn thận |
+| **2. Bật HTTP `compression` (gzip/brotli)** | Giảm ~85–90% băng thông mạng (104 KB → ~10 KB), nhanh rõ rệt trên mạng 4G/mobile | Tốn thêm CPU nén trên API (hoặc tốt nhất đẩy lên Reverse Proxy/CDN như Nginx/Cloudflare thay vì nén trong Node.js event loop) |
+| **3. Conditional GET (`If-None-Match` → `304`)** | 0 KB body khi lịch trình chưa đổi, giảm mạnh mạng & serialize | Server vẫn phải truy vấn DB để đọc `version` mới nhất (chưa giảm DB read nếu không kèm Redis cache), và client mobile phải tự quản lý local cache đi kèm `ETag` |
+| **4. Lazy-load từng ngày (`GET .../days/:dayId`)** | Giảm payload lần mở đầu từ 104 KB xuống vài KB | Tăng số HTTP request (nhiều round-trip hơn khi user lướt qua nhiều ngày), UI mobile phức tạp hơn (loading từng tab ngày, mất tìm kiếm toàn trip phía client) |
+| **5. Exponential Backoff + Random Jitter** | Giảm 67.6% xung đột `409`, giảm 50.3% request rác, hết starvation (`50/50`) | Tăng tổng thời gian hoàn thành (wall-clock `4.0s → 6.4s`, `iteration p95` tăng lên `3.93s`) vì client chủ động chờ giãn nhịp |
+| **6. Thêm index (`members.userId`)** | Đọc danh sách trip chuyển từ `COLLSCAN` sang `IXSCAN`, giữ p95 ổn định ở 200 VU | Tốn thêm RAM/disk lưu index và chậm nhẹ mỗi thao tác ghi (`INSERT`/`UPDATE` mảng `members` phải cập nhật multikey index) |
 
 ---
 

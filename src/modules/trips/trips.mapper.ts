@@ -1,12 +1,12 @@
 import { Trip } from './trip.schema';
-import { ItineraryDayDocument } from './itinerary-day.schema';
+import { ItineraryDay } from './itinerary-day.schema';
 import { toDayResponse } from './itinerary.mapper';
 import { PlaceProvider } from '../../shared/enums/place-provider.enum';
 import { TripRole } from '../../shared/enums/trip-role.enum';
 
 export const toTripResponse = (
   trip: Trip,
-  days: ItineraryDayDocument[],
+  days: ItineraryDay[],
   role: TripRole,
 ) => ({
   id: trip.id,
@@ -19,24 +19,24 @@ export const toTripResponse = (
   createdAt: trip.createdAt,
   updatedAt: trip.updatedAt,
   role,
-  memberCount: trip.members.length + 1,
-  destinations: trip.destinations.map((destination) => ({
+  memberCount: (trip.members ?? []).length + 1,
+  destinations: (trip.destinations ?? []).map((destination) => ({
     provider: destination.provider,
     providerPlaceId: destination.providerPlaceId,
     placeId: destination.placeId,
   })),
-  destination: trip.destinations[0] ?? null,
-  note: trip.note,
-  startedAt: trip.startedAt,
-  completedAt: trip.completedAt,
+  destination: (trip.destinations ?? [])[0] ?? null,
+  note: trip.note ?? null,
+  startedAt: trip.startedAt ?? null,
+  completedAt: trip.completedAt ?? null,
 });
 
 export const toTripSummary = (
   trip: Trip,
-  days: ItineraryDayDocument[],
+  days: ItineraryDay[],
   role: TripRole,
 ) => {
-  const places = days.flatMap((day) => day.places);
+  const places = days.flatMap((day) => day.places ?? []);
   const names = places
     .map((place) => place.name)
     .filter((name): name is string => Boolean(name));
@@ -48,13 +48,13 @@ export const toTripSummary = (
     numberOfDays: trip.numberOfDays,
     status: trip.status,
     role,
-    memberCount: trip.members.length + 1,
+    memberCount: (trip.members ?? []).length + 1,
     stopCount: places.length,
     previewPlaceNames: names.slice(0, 3),
     previewHasGoogleAttribution: places.some(
       (place) => place.provider === PlaceProvider.Google,
     ),
-    startedAt: trip.startedAt,
-    completedAt: trip.completedAt,
+    startedAt: trip.startedAt ?? null,
+    completedAt: trip.completedAt ?? null,
   };
 };
