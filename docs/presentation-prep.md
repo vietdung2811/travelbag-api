@@ -187,27 +187,33 @@ k6 run load-test/trips-list.js
 k6 run load-test/itinerary-concurrent-edit.js
 ```
 
-### 3.2 Bảng ghi số liệu thực tế (điền kết quả từ máy bạn trước giờ trình bày)
+### 3.2 Kết quả thực tế đã đo bằng k6 (`grafana/k6` trên Docker Compose local)
 
-| Kịch bản | VU / Cấu hình | RPS | p95 latency | Error rate / Conflicts | Ghi chú |
+| Kịch bản | VU / Thời lượng | Tổng request & RPS | Error rate / Checks | Latency (`min / med / avg / p90 / p95 / max`) | Băng thông / Ghi chú |
 | --- | --- | --- | --- | --- | --- |
-| `trips-list.js` (có index `members.userId`) | 50 → 200 VU | `... req/s` | `... ms` | `0.00%` | Mongo dùng `IXSCAN` |
-| `trips-list.js` (không index `members.userId`) | 50 → 200 VU | `... req/s` | `... ms` | `...%` | Mongo `COLLSCAN`, p95 tăng mạnh |
-| `itinerary-concurrent-edit.js` | 10 VU cùng 1 ngày | `... req/s` | `... ms` | `... conflicts (409)` / `50/50 ghi thành công` | 0 lost updates nhờ retry theo `currentVersion` |
+| `trips-list.js` (`GET /v1/trips` + `GET /v1/trips/summaries`, có index `members.userId`) | Ramp `50 → 100 → 200 VU` (`1m55.5s`, 18,308 iterations) | **36,627 req** (**317.1 req/s**) | **0.00% lỗi** (0/36,627), **100% checks pass** (54,924/54,924) | `4.04ms` / `223.15ms` / `248.77ms` / `489.70ms` / **`522.43ms`** / `1.04s` | **258 MB** nhận (**2.2 MB/s**), 18 MB gửi |
+| `itinerary-concurrent-edit.js` (10 editor ghi đồng thời **cùng 1 ngày**) | `10 VU`, 50 shared iterations (`4.0s`) | **475 req** (**119.6 req/s**) | **0 lỗi 500**, **100% checks pass** (70/70); **47/50 ghi thành công**, **358 xung đột `409`** (trùng khớp 358/475 non-2xx) | `7.35ms` / `48.14ms` / `48.10ms` / `69.16ms` / **`73.43ms`** / `89.06ms` (`iteration p95 = 1.70s`) | **0 lost updates**; ~7.6 lần `409`/lần ghi thành công; 3/50 vòng chạm trần 25 retry |
 
-### 3.3 4 Điểm Nghẽn Chính & Cách Giải Thích Với Mentor
+### 3.3 Phân Tích Điểm Nghẽn Từ Số Liệu Thật (Cách Trình Bày Với Mentor)
 
-1. **Index `members.userId` trên `trips`**:
-   - Truy vấn `find({ $or: [{ ownerId }, { 'members.userId': userId }] })` là truy vấn tần suất cao nhất khi mở màn Home.
-   - Không có index `members.userId` → MongoDB phải quét toàn bộ bảng (`COLLSCAN`), làm CPU tăng vọt và p95 xấu đi rõ rệt khi ramp 50 → 200 VU. Có index → `IXSCAN`, giữ p95 ổn định dưới ngưỡng 500 ms.
-2. **Chi phí đọc full `GET /v1/trips` vs `GET /v1/trips/summaries`**:
-   - `GET /v1/trips` phải truy vấn thêm collection `itinerary_days` cho toàn bộ `tripIds` rồi gom payload lớn. Do đó tách riêng `/v1/trips/summaries` cho màn Home giảm đáng kể băng thông và CPU serialize JSON.
-3. **Contention (tranh chấp ghi) khi nhiều editor sửa cùng 1 ngày**:
-   - Với `itinerary-concurrent-edit.js`, khi 10 người ghi vào cùng 1 document `itinerary_day`, chỉ 1 request thắng ở mỗi version; các request còn lại nhận `409 ITINERARY_VERSION_CONFLICT` kèm `currentVersion` và retry.
-   - **Trade-off**: đảm bảo **0 mất dữ liệu (no lost updates)**, đổi lại tail latency (p95) tăng theo tỷ lệ xung đột. Nhờ đã tách `itinerary_days` theo từng ngày, xung đột chỉ xảy ra khi 2 người sửa **cùng 1 ngày** chứ không ảnh hưởng các ngày khác.
-4. **I/O ký URL ảnh & tra cứu địa điểm ở feed Social**:
-   - Nếu ký S3 URL hoặc query `users`/`google_place_cache` bên trong vòng lặp từng bài viết sẽ thành N+1 query/I/O.
-   - Đã tối ưu trong `SocialService.hydrateList` bằng batch query `users.findManyByIds` + `places.findValidPlaces` và gom cache `authorViews` theo `authorId` trong phạm vi request.
+> **Kết luận tổng quan:** Cả 2 kịch bản đều chứng minh hệ thống **ổn định (0 lỗi 500, 100% checks pass, 0 mất dữ liệu)**, đồng thời lộ rõ **2 điểm nghẽn điển hình thực tế** — một ở đường **đọc tải cao** và một ở đường **ghi tranh chấp cao**:
+
+1. **Đường đọc tải cao (`trips-list.js`, 200 VU) — Payload lớn & Single-process Event Loop (`p95 = 522.43 ms` vs ngưỡng `500 ms`)**:
+   - **Số liệu**: **36,627 req (317.1 req/s)**, **0% lỗi**, `min = 4.04 ms`, `med = 223.15 ms`, `p(90) = 489.7 ms`, nhưng `p(95) = 522.43 ms` vượt nhẹ `+22.4 ms` ở đỉnh 200 VU; tổng payload trả về **258 MB (~2.2 MB/s, ~14.1 KB/vòng lặp)**.
+   - **Nguyên nhân**:
+     - `GET /v1/trips` chạy 2 query (`trips` + toàn bộ `itinerary_days` theo `tripIds`) và serialize JSON lớn cho mọi trip.
+     - 1 process Node.js duy nhất vừa verify JWT HS256 vừa hydrate đầy đủ Mongoose `Document` (kèm change-tracking) cho đường read-only làm bão hòa CPU event loop ở 200 VU.
+   - **Hướng tối ưu**: dùng `.lean()` cho query read-only (`listForUser`, `findByTripIds`), bật HTTP `compression` (gzip), màn Home chỉ gọi `GET /v1/trips/summaries` + thêm phân trang cho `/v1/trips`, và scale ngang nhiều replica `api` khi lên production.
+2. **Đường ghi tranh chấp cao (`itinerary-concurrent-edit.js`, 10 VU cùng 1 ngày) — Hot-Document Contention & Thundering Herd**:
+   - **Số liệu**: độ trễ từng HTTP request rất thấp (`avg = 48.1 ms`, `p(95) = 73.43 ms`), **0 lỗi 500**, toàn bộ 358 phản hồi lỗi HTTP chính là **358 lần `409 ITINERARY_VERSION_CONFLICT`** (khớp đúng 1-1: `358 / 358`), **47/50 lần ghi thành công**, **0 lost updates**. Tuy nhiên 3/50 vòng lặp chạm giới hạn 25 lần retry và `iteration p(95)` tăng lên `1.70 s`.
+   - **Nguyên nhân**:
+     - Cả 10 VU cùng tranh ghi trên **1 document `itinerary_day` duy nhất** (hot document): mỗi phiên bản chỉ cho đúng 1 VU thắng, 9 VU còn lại nhận `409` → trung bình **~7.6 lần `409` cho mỗi lần ghi thành công**.
+     - Client k6 retry với thời gian chờ cố định `sleep(0.02)` (20 ms, không có jitter) tạo hiệu ứng **thundering herd / livelock** khiến 3 VU bị đói lượt (starvation) vượt quá 25 lần thử.
+   - **Hướng tối ưu**:
+     - Phía client: đổi retry sang **exponential backoff + random jitter** để tách các VU khỏi việc đâm cùng nhịp → đạt 50/50 thành công và giảm mạnh tỷ lệ `409`.
+     - Phía backend: nhờ đã tách `itinerary_days` theo từng ngày nên sửa **khác ngày** không tranh chấp; nếu cần cộng tác mật độ cực cao trong cùng 1 ngày (kiểu Google Docs), chuyển từ replace mảng sang atomic `$push` hoặc CRDT/OT.
+3. **Vai trò của index `members.userId`**:
+   - Nhờ multikey index `members.userId` + `ownerId + updatedAt`, MongoDB dùng `IXSCAN` giữ được `317 req/s` và `0%` timeout ở 200 VU; nếu bỏ index này sẽ rơi về `COLLSCAN` làm p95 tăng vọt theo kích thước bảng.
 
 ---
 

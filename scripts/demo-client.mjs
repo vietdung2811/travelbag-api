@@ -404,12 +404,19 @@ const main = async () => {
   );
 
   section('8. Cleanup & Prometheus Metrics');
+  const latestTrip = await api('GET', `/v1/trips/${tripId}`, {
+    token: owner.token,
+  });
+  assert(latestTrip.status === 200, 'read latest trip version');
   const deleted = await api('DELETE', `/v1/trips/${tripId}`, {
     token: owner.token,
-    headers: { 'If-Match': '"2"' },
+    headers: { 'If-Match': `"${latestTrip.data.version}"` },
   });
   assert(deleted.status === 204, 'delete trip with If-Match');
-  ok('Owner DELETE /v1/trips/:id (If-Match: "2")', '204 No Content');
+  ok(
+    `Owner DELETE /v1/trips/:id (If-Match: "${latestTrip.data.version}")`,
+    '204 No Content',
+  );
 
   const metrics = await api('GET', '/metrics');
   assert(
