@@ -1,0 +1,963 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TravelBag API — Minimal Demo Client</title>
+    <style>
+      :root {
+        --bg: #0f172a;
+        --panel: #1e293b;
+        --panel-2: #162032;
+        --border: #334155;
+        --text: #f1f5f9;
+        --muted: #94a3b8;
+        --accent: #38bdf8;
+        --accent-2: #0ea5e9;
+        --ok: #22c55e;
+        --warn: #f59e0b;
+        --err: #ef4444;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        font-size: 14px;
+        line-height: 1.45;
+      }
+      header {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-items: center;
+        justify-content: space-between;
+        padding: 12px 18px;
+        background: var(--panel);
+        border-bottom: 1px solid var(--border);
+        position: sticky;
+        top: 0;
+        z-index: 10;
+      }
+      .brand {
+        font-weight: 700;
+        font-size: 16px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 10px;
+        border-radius: 999px;
+        font-size: 12px;
+        border: 1px solid var(--border);
+        background: var(--panel-2);
+        color: var(--muted);
+        text-decoration: none;
+      }
+      .pill.ok { color: var(--ok); border-color: rgba(34, 197, 94, 0.4); }
+      .pill.err { color: var(--err); border-color: rgba(239, 68, 68, 0.4); }
+      .pill.warn { color: var(--warn); border-color: rgba(245, 158, 11, 0.4); }
+      .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+      .auth-bar {
+        padding: 10px 18px;
+        background: var(--panel-2);
+        border-bottom: 1px solid var(--border);
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+        justify-content: space-between;
+      }
+      main {
+        display: grid;
+        grid-template-columns: 1.25fr 1fr;
+        gap: 14px;
+        padding: 14px 18px 24px;
+        max-width: 1440px;
+        margin: 0 auto;
+      }
+      @media (max-width: 980px) {
+        main { grid-template-columns: 1fr; }
+      }
+      .card {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 14px;
+        margin-bottom: 12px;
+      }
+      .card h3 {
+        margin: 0 0 10px;
+        font-size: 14px;
+        color: var(--accent);
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-bottom: 12px;
+      }
+      button {
+        background: var(--panel-2);
+        color: var(--text);
+        border: 1px solid var(--border);
+        border-radius: 7px;
+        padding: 7px 11px;
+        font-size: 13px;
+        cursor: pointer;
+        transition: 0.12s;
+      }
+      button:hover { border-color: var(--accent); }
+      button.primary {
+        background: var(--accent-2);
+        border-color: var(--accent-2);
+        color: #082f49;
+        font-weight: 600;
+      }
+      button.danger {
+        border-color: rgba(239, 68, 68, 0.55);
+        color: #fca5a5;
+      }
+      button.warn {
+        border-color: rgba(245, 158, 11, 0.55);
+        color: #fcd34d;
+      }
+      button.active {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: #082f49;
+        font-weight: 600;
+      }
+      input, select {
+        background: var(--bg);
+        color: var(--text);
+        border: 1px solid var(--border);
+        border-radius: 7px;
+        padding: 7px 9px;
+        font-size: 13px;
+      }
+      input[type='file'] { padding: 4px; }
+      .grid-2 {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+      .list {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        margin-top: 8px;
+      }
+      .item {
+        padding: 9px 10px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: var(--panel-2);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+      }
+      .item.selected { border-color: var(--accent); }
+      .muted { color: var(--muted); font-size: 12px; }
+      .inspector {
+        position: sticky;
+        top: 66px;
+        max-height: calc(100vh - 82px);
+        display: flex;
+        flex-direction: column;
+      }
+      pre {
+        margin: 0;
+        padding: 12px;
+        background: #020617;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        overflow: auto;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 12px;
+        flex: 1;
+        min-height: 260px;
+        max-height: 55vh;
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+      .log-list {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+        margin-top: 10px;
+        max-height: 210px;
+        overflow: auto;
+      }
+      .log-entry {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 12px;
+        padding: 6px 8px;
+        border-radius: 6px;
+        background: #020617;
+        border: 1px solid var(--border);
+        cursor: pointer;
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .badge {
+        font-weight: 700;
+        padding: 1px 6px;
+        border-radius: 5px;
+        font-size: 11px;
+      }
+      .b-2xx { background: rgba(34, 197, 94, 0.2); color: var(--ok); }
+      .b-4xx { background: rgba(245, 158, 11, 0.2); color: var(--warn); }
+      .b-5xx { background: rgba(239, 68, 68, 0.2); color: var(--err); }
+      .hidden { display: none !important; }
+      .preview-img {
+        max-width: 100%;
+        max-height: 180px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        margin-top: 8px;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <span>TravelBag API Demo</span>
+        <span id="healthBadge" class="pill">Checking /health...</span>
+        <span id="kafkaBadge" class="pill">Kafka: ...</span>
+      </div>
+      <div class="row">
+        <input id="baseUrl" style="width: 210px" />
+        <button onclick="checkHealth()">Ping</button>
+        <a id="swaggerLink" class="pill" target="_blank">Swagger /docs</a>
+        <a id="metricsLink" class="pill" target="_blank">Prometheus /metrics</a>
+      </div>
+    </header>
+
+    <div class="auth-bar">
+      <div class="row">
+        <span class="muted">Đổi vai trò nhanh (seed):</span>
+        <button id="role-owner" onclick="loginSeed('owner@travelbag.app', 'owner')">Owner</button>
+        <button id="role-editor" onclick="loginSeed('editor@travelbag.app', 'editor')">Editor</button>
+        <button id="role-member" onclick="loginSeed('member@travelbag.app', 'member')">Member</button>
+        <button id="role-outsider" onclick="loginSeed('outsider@travelbag.app', 'outsider')">Outsider</button>
+        <button class="warn" onclick="clearToken()">No Token (401)</button>
+      </div>
+      <div class="row">
+        <input id="customEmail" placeholder="email@travelbag.app" style="width: 170px" />
+        <input id="customPass" type="password" value="matkhau123" style="width: 110px" />
+        <button onclick="loginCustom()">Login</button>
+        <button onclick="registerCustom()">Register</button>
+        <span id="currentUser" class="pill">Chưa đăng nhập</span>
+      </div>
+    </div>
+
+    <main>
+      <section>
+        <div class="tabs">
+          <button class="active" data-tab="trips" onclick="switchTab('trips', this)">1. Trips &amp; Version</button>
+          <button data-tab="itinerary" onclick="switchTab('itinerary', this)">2. Itinerary &amp; Quyền</button>
+          <button data-tab="memories" onclick="switchTab('memories', this)">3. Memories &amp; Inbox</button>
+          <button data-tab="media" onclick="switchTab('media', this)">4. Media Worker</button>
+          <button data-tab="social" onclick="switchTab('social', this)">5. Social &amp; Block</button>
+        </div>
+
+        <div id="tab-trips">
+          <div class="card">
+            <h3>Danh sách Trip &amp; Tạo nhanh</h3>
+            <div class="row">
+              <button class="primary" onclick="loadTrips()">GET /v1/trips</button>
+              <button onclick="apiCall('GET', '/v1/trips/summaries')">GET /summaries</button>
+              <input id="newTripName" value="Sapa 2 ngày Demo" style="flex: 1; min-width: 150px" />
+              <button class="primary" onclick="createDemoTrip()">+ POST /v1/trips</button>
+            </div>
+            <div id="tripList" class="list"></div>
+          </div>
+
+          <div class="card">
+            <h3>Optimistic Locking (409) &amp; If-Match (428)</h3>
+            <div class="row" style="margin-bottom: 8px">
+              <input id="activeTripId" placeholder="tripId" value="seed-trip" style="width: 170px" />
+              <input id="activeTripVersion" type="number" value="1" style="width: 80px" title="expectedVersion" />
+              <input id="patchTripName" value="Đà Lạt 3 ngày (Updated)" style="flex: 1" />
+            </div>
+            <div class="row">
+              <button onclick="getActiveTrip()">GET /:tripId</button>
+              <button class="primary" onclick="patchTrip(false)">PATCH (đúng version)</button>
+              <button class="warn" onclick="patchTrip(true)">PATCH sai version (409)</button>
+              <button class="warn" onclick="deleteTrip(false)">DELETE thiếu If-Match (428)</button>
+              <button class="danger" onclick="deleteTrip(true)">DELETE có If-Match (204)</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="tab-itinerary" class="hidden">
+          <div class="card">
+            <h3>Test nhanh Ma trận Phân quyền (404 vs 403 vs 400 vs 409)</h3>
+            <div class="row" style="margin-bottom: 8px">
+              <input id="itTripId" value="seed-trip" style="width: 140px" />
+              <input id="itDayId" value="seed-day-1" style="width: 130px" />
+              <input id="itDayVersion" type="number" value="1" style="width: 75px" title="day expectedVersion" />
+              <button onclick="loadItinerary()">Nạp lịch trình</button>
+            </div>
+            <div class="row" style="margin-bottom: 8px">
+              <input id="stopName" value="Đồi Thiên Phúc Đức" style="flex: 1" />
+              <input id="stopId" placeholder="stopId (tùy chọn)" style="width: 150px" />
+              <button class="primary" onclick="addStop()">+ Thêm Stop</button>
+              <button class="warn" onclick="testBadReorder()">Reorder thiếu ID (400)</button>
+            </div>
+            <div id="dayList" class="list"></div>
+          </div>
+
+          <div class="card">
+            <h3>Thành viên &amp; Link mời</h3>
+            <div class="row">
+              <button onclick="apiCall('GET', `/v1/trips/${val('itTripId')}/members`)">GET /members</button>
+              <input id="inviteEmail" placeholder="email cần mời" value="friend@travelbag.app" />
+              <select id="inviteRole">
+                <option value="member">member</option>
+                <option value="editor">editor</option>
+              </select>
+              <button onclick="inviteMember()">POST /members</button>
+              <button onclick="apiCall('POST', `/v1/trips/${val('itTripId')}/invitation`)">Tạo link mời</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="tab-memories" class="hidden">
+          <div class="card">
+            <h3>Trip Memories &amp; Reactions</h3>
+            <div class="row" style="margin-bottom: 8px">
+              <input id="memTripId" value="seed-trip" style="width: 140px" />
+              <input id="memText" value="Săn mây sáng sớm cực đẹp!" style="flex: 1" />
+              <button class="primary" onclick="addMemory()">+ Note Memory</button>
+              <button onclick="loadMemories()">Tải album</button>
+            </div>
+            <div id="memoryList" class="list"></div>
+          </div>
+
+          <div class="card">
+            <h3>Notifications Inbox</h3>
+            <div class="row">
+              <button class="primary" onclick="loadNotifications()">GET /v1/notifications</button>
+              <button onclick="apiCall('GET', '/v1/notifications/unread-count')">Unread count</button>
+              <button onclick="apiCall('PUT', '/v1/notifications/read-all')">Đọc tất cả</button>
+            </div>
+            <div id="notifList" class="list"></div>
+          </div>
+        </div>
+
+        <div id="tab-media" class="hidden">
+          <div class="card">
+            <h3>Async Media Pipeline (Presign → S3 RustFS → RabbitMQ → Sharp Worker)</h3>
+            <p class="muted" style="margin-top: 0">
+              Chọn 1 ảnh JPEG/PNG/WebP bất kỳ để upload trực tiếp qua Presigned PUT URL, worker tự strip EXIF và sinh biến thể thumbnail/feed.
+            </p>
+            <div class="row">
+              <input id="mediaFile" type="file" accept="image/jpeg,image/png,image/webp" />
+              <button class="primary" onclick="uploadMediaFlow()">Upload &amp; Theo dõi Worker</button>
+            </div>
+            <div id="mediaStatus" style="margin-top: 10px" class="muted">Chưa upload ảnh nào.</div>
+            <div id="mediaPreview"></div>
+          </div>
+        </div>
+
+        <div id="tab-social" class="hidden">
+          <div class="card">
+            <h3>Social Feed &amp; Community Itineraries</h3>
+            <div class="row" style="margin-bottom: 8px">
+              <button class="primary" onclick="loadSocialFeed('recent')">Recent</button>
+              <button onclick="loadSocialFeed('saved')">Saved</button>
+              <button onclick="loadSocialFeed('mine')">Mine</button>
+              <button onclick="apiCall('GET', '/v1/social/community/itineraries')">Community Itineraries</button>
+            </div>
+            <div class="row" style="margin-bottom: 8px">
+              <input id="pubTripId" value="seed-trip" style="width: 110px" />
+              <input id="pubMemId" placeholder="photo memoryId" style="width: 170px" />
+              <input id="pubCaption" value="Recap chuyến đi Đà Lạt!" style="flex: 1" />
+              <button class="primary" onclick="publishPost()">POST /social/posts</button>
+            </div>
+            <div id="socialList" class="list"></div>
+          </div>
+
+          <div class="card">
+            <h3>Block User &amp; Public Profile</h3>
+            <div class="row">
+              <input id="targetUserId" value="665f1c2b9a1e4b0000001001" style="width: 230px" />
+              <button class="danger" onclick="setBlock(true)">Block (204)</button>
+              <button onclick="setBlock(false)">Unblock (204)</button>
+              <button onclick="apiCall('GET', `/v1/profiles/${val('targetUserId')}`)">GET /profiles/:id</button>
+              <button onclick="apiCall('GET', `/v1/profiles/${val('targetUserId')}/posts`)">GET /profiles/:id/posts</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <aside class="inspector">
+        <div class="card" style="display: flex; flex-direction: column; flex: 1; margin-bottom: 0">
+          <div class="row" style="justify-content: space-between; margin-bottom: 8px">
+            <h3 style="margin: 0">HTTP Inspector</h3>
+            <div class="row">
+              <span id="lastMeta" class="muted">Chưa có request</span>
+              <button onclick="clearLogs()">Clear</button>
+            </div>
+          </div>
+          <pre id="responseView">Chọn vai trò ở thanh trên (ví dụ: Owner) rồi bấm các nút bên trái để xem response JSON và HTTP status code trực tiếp.</pre>
+          <div id="logList" class="log-list"></div>
+        </div>
+      </aside>
+    </main>
+
+    <script>
+      const state = {
+        token: '',
+        user: null,
+        roleLabel: '',
+        logs: [],
+        lastReadyMediaId: '',
+        lastPhotoMemoryId: '',
+      };
+
+      const defaultBase =
+        window.location.protocol.startsWith('http') && window.location.origin
+          ? window.location.origin
+          : 'http://localhost:5003';
+
+      const el = (id) => document.getElementById(id);
+      const val = (id) => el(id).value.trim();
+      const base = () => val('baseUrl').replace(/\/$/, '');
+
+      el('baseUrl').value = defaultBase;
+      const syncLinks = () => {
+        el('swaggerLink').href = `${base()}/docs`;
+        el('metricsLink').href = `${base()}/metrics`;
+      };
+      el('baseUrl').addEventListener('change', syncLinks);
+      syncLinks();
+
+      function badgeClass(status) {
+        if (status >= 200 && status < 300) return 'b-2xx';
+        if (status >= 400 && status < 500) return 'b-4xx';
+        return 'b-5xx';
+      }
+
+      function renderInspector(entry) {
+        const etag = entry.etag ? ` | ETag: ${entry.etag}` : '';
+        el('lastMeta').innerHTML = `<span class="badge ${badgeClass(entry.status)}">${entry.status}</span> ${entry.method} ${entry.path} (${entry.ms}ms)${etag}`;
+        el('responseView').textContent =
+          typeof entry.data === 'string'
+            ? entry.data
+            : JSON.stringify(entry.data, null, 2);
+      }
+
+      function pushLog(entry) {
+        state.logs.unshift(entry);
+        if (state.logs.length > 25) state.logs.pop();
+        renderInspector(entry);
+        el('logList').innerHTML = state.logs
+          .map(
+            (item, idx) => `
+              <div class="log-entry" onclick="renderInspector(state.logs[${idx}])">
+                <span><strong>${item.method}</strong> ${item.path}</span>
+                <span><span class="badge ${badgeClass(item.status)}">${item.status}</span> ${item.ms}ms</span>
+              </div>`,
+          )
+          .join('');
+      }
+
+      async function apiCall(method, path, { body, headers = {}, auth = true } = {}) {
+        const started = performance.now();
+        const res = await fetch(`${base()}${path}`, {
+          method,
+          headers: {
+            ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+            ...(auth && state.token ? { Authorization: `Bearer ${state.token}` } : {}),
+            ...headers,
+          },
+          body: body !== undefined ? JSON.stringify(body) : undefined,
+        });
+        const ms = Math.round(performance.now() - started);
+        const ct = res.headers.get('content-type') || '';
+        const text = await res.text();
+        let data = text;
+        if (ct.includes('application/json') && text) {
+          try { data = JSON.parse(text); } catch {}
+        }
+        const entry = {
+          method,
+          path,
+          status: res.status,
+          ms,
+          etag: res.headers.get('etag'),
+          data,
+        };
+        pushLog(entry);
+        return entry;
+      }
+
+      function clearLogs() {
+        state.logs = [];
+        el('logList').innerHTML = '';
+        el('responseView').textContent = '';
+        el('lastMeta').textContent = 'Cleared';
+      }
+
+      function switchTab(name, button) {
+        document.querySelectorAll('.tabs button').forEach((b) => b.classList.remove('active'));
+        button.classList.add('active');
+        ['trips', 'itinerary', 'memories', 'media', 'social'].forEach((t) => {
+          el(`tab-${t}`).classList.toggle('hidden', t !== name);
+        });
+      }
+
+      function updateRoleUI() {
+        ['owner', 'editor', 'member', 'outsider'].forEach((r) => {
+          el(`role-${r}`).classList.toggle('active', state.roleLabel === r);
+        });
+        const badge = el('currentUser');
+        if (state.token && state.user) {
+          badge.className = 'pill ok';
+          badge.textContent = `${state.user.email} (${state.user.id.slice(-6)})`;
+        } else {
+          badge.className = 'pill warn';
+          badge.textContent = 'Không có token (401)';
+        }
+      }
+
+      async function checkHealth() {
+        syncLinks();
+        try {
+          const h = await apiCall('GET', '/health', { auth: false });
+          const hb = el('healthBadge');
+          hb.className = h.status === 200 ? 'pill ok' : 'pill err';
+          hb.textContent = `Health: ${h.data?.status || h.status} (Mongo: ${h.data?.checks?.mongodb || '?'})`;
+          const k = await apiCall('GET', '/health/kafka', { auth: false });
+          const kb = el('kafkaBadge');
+          kb.className = k.status === 200 ? 'pill ok' : 'pill warn';
+          kb.textContent = `Kafka: ${k.data?.kafka || k.status}`;
+        } catch {
+          el('healthBadge').className = 'pill err';
+          el('healthBadge').textContent = 'API Offline';
+        }
+      }
+
+      async function loginSeed(email, role) {
+        const res = await apiCall('POST', '/v1/auth/login', {
+          auth: false,
+          body: { email, password: 'matkhau123' },
+        });
+        if (res.status === 200) {
+          state.token = res.data.accessToken;
+          state.user = res.data.user;
+          state.roleLabel = role;
+          updateRoleUI();
+        }
+      }
+
+      async function loginCustom() {
+        const res = await apiCall('POST', '/v1/auth/login', {
+          auth: false,
+          body: { email: val('customEmail'), password: val('customPass') },
+        });
+        if (res.status === 200) {
+          state.token = res.data.accessToken;
+          state.user = res.data.user;
+          state.roleLabel = '';
+          updateRoleUI();
+        }
+      }
+
+      async function registerCustom() {
+        const email = val('customEmail') || `demo-${Date.now()}@travelbag.app`;
+        el('customEmail').value = email;
+        const res = await apiCall('POST', '/v1/auth/register', {
+          auth: false,
+          body: { email, password: val('customPass') || 'matkhau123' },
+        });
+        if (res.status === 201) {
+          state.token = res.data.accessToken;
+          state.user = res.data.user;
+          state.roleLabel = '';
+          updateRoleUI();
+        }
+      }
+
+      function clearToken() {
+        state.token = '';
+        state.user = null;
+        state.roleLabel = '';
+        updateRoleUI();
+      }
+
+      function selectTrip(trip) {
+        el('activeTripId').value = trip.id;
+        el('activeTripVersion').value = trip.version;
+        el('patchTripName').value = `${trip.name} (v${trip.version + 1})`;
+        el('itTripId').value = trip.id;
+        el('memTripId').value = trip.id;
+        el('pubTripId').value = trip.id;
+        if (trip.days && trip.days[0]) {
+          el('itDayId').value = trip.days[0].id;
+          el('itDayVersion').value = trip.days[0].version;
+        }
+      }
+
+      async function loadTrips() {
+        const res = await apiCall('GET', '/v1/trips');
+        if (res.status !== 200 || !Array.isArray(res.data)) return;
+        el('tripList').innerHTML =
+          res.data.length === 0
+            ? '<div class="muted">Không có trip nào.</div>'
+            : res.data
+                .map(
+                  (t) => `
+                  <div class="item">
+                    <div>
+                      <strong>${t.name}</strong>
+                      <div class="muted">id: ${t.id} • status: ${t.status} • v${t.version} • ${t.days?.length || 0} ngày</div>
+                    </div>
+                    <button onclick='selectTrip(${JSON.stringify({ id: t.id, name: t.name, version: t.version, days: (t.days || []).map((d) => ({ id: d.id, version: d.version })) })})'>Chọn</button>
+                  </div>`,
+                )
+                .join('');
+      }
+
+      async function createDemoTrip() {
+        const id = `demo-${Date.now()}`;
+        const res = await apiCall('POST', '/v1/trips', {
+          body: {
+            id,
+            name: val('newTripName') || 'Demo Trip',
+            startDate: '2026-12-20',
+            numberOfDays: 2,
+            destinations: [],
+            days: [
+              {
+                id: `${id}-d1`,
+                dayNumber: 1,
+                date: '2026-12-20',
+                places: [
+                  {
+                    id: `${id}-p1`,
+                    position: 0,
+                    name: 'Nhà Thờ Đá',
+                    provider: 'manual',
+                    startTime: '08:30',
+                    endTime: '10:00',
+                    activity: 'sightseeing',
+                  },
+                ],
+              },
+              { id: `${id}-d2`, dayNumber: 2, date: '2026-12-21', places: [] },
+            ],
+          },
+        });
+        if (res.status === 201) {
+          selectTrip(res.data);
+          loadTrips();
+        }
+      }
+
+      async function getActiveTrip() {
+        const res = await apiCall('GET', `/v1/trips/${val('activeTripId')}`);
+        if (res.status === 200) selectTrip(res.data);
+      }
+
+      async function patchTrip(stale) {
+        const version = Number(val('activeTripVersion'));
+        const expectedVersion = stale ? Math.max(0, version - 1) : version;
+        const res = await apiCall('PATCH', `/v1/trips/${val('activeTripId')}`, {
+          body: {
+            expectedVersion,
+            name: stale ? 'Stale overwrite' : val('patchTripName'),
+          },
+        });
+        if (res.status === 200) {
+          el('activeTripVersion').value = res.data.version;
+          el('patchTripName').value = `${res.data.name} (next)`;
+        }
+      }
+
+      async function deleteTrip(withIfMatch) {
+        const headers = withIfMatch
+          ? { 'If-Match': `"${val('activeTripVersion')}"` }
+          : {};
+        const res = await apiCall('DELETE', `/v1/trips/${val('activeTripId')}`, {
+          headers,
+        });
+        if (res.status === 204) loadTrips();
+      }
+
+      async function loadItinerary() {
+        const res = await apiCall('GET', `/v1/trips/${val('itTripId')}`);
+        if (res.status !== 200) return;
+        const days = res.data.days || [];
+        if (days[0]) {
+          el('itDayId').value = days[0].id;
+          el('itDayVersion').value = days[0].version;
+        }
+        el('dayList').innerHTML = days
+          .map(
+            (d) => `
+            <div class="item" style="flex-direction: column; align-items: stretch">
+              <div class="row" style="justify-content: space-between">
+                <strong>Ngày ${d.dayNumber} (${d.date}) — id: ${d.id}, v${d.version}</strong>
+                <button onclick="el('itDayId').value='${d.id}'; el('itDayVersion').value=${d.version}">Chọn ngày</button>
+              </div>
+              <div class="muted">${(d.places || []).map((p) => `[${p.position}] ${p.name} (${p.id})`).join(' · ') || 'Chưa có điểm dừng'}</div>
+            </div>`,
+          )
+          .join('');
+      }
+
+      async function addStop() {
+        const body = {
+          expectedVersion: Number(val('itDayVersion')),
+          name: val('stopName') || 'Điểm mới',
+          provider: 'manual',
+        };
+        if (val('stopId')) body.id = val('stopId');
+        const res = await apiCall(
+          'POST',
+          `/v1/trips/${val('itTripId')}/days/${val('itDayId')}/places`,
+          { body },
+        );
+        if (res.status === 200) {
+          el('itDayVersion').value = res.data.version;
+          loadItinerary();
+        }
+      }
+
+      async function testBadReorder() {
+        await apiCall(
+          'POST',
+          `/v1/trips/${val('itTripId')}/days/${val('itDayId')}/places/order`,
+          {
+            body: {
+              expectedVersion: Number(val('itDayVersion')),
+              placeIds: ['only-one-missing-id'],
+            },
+          },
+        );
+      }
+
+      async function inviteMember() {
+        await apiCall('POST', `/v1/trips/${val('itTripId')}/members`, {
+          body: { email: val('inviteEmail'), role: val('inviteRole') },
+        });
+      }
+
+      async function loadMemories() {
+        const res = await apiCall('GET', `/v1/trips/${val('memTripId')}/memories`);
+        if (res.status !== 200 || !Array.isArray(res.data)) return;
+        el('memoryList').innerHTML =
+          res.data.length === 0
+            ? '<div class="muted">Chưa có memory nào.</div>'
+            : res.data
+                .map(
+                  (m) => `
+                  <div class="item">
+                    <div>
+                      <strong>${m.authorName}</strong> <span class="muted">(${m.kind})</span>
+                      <div>${m.text || '(không có mô tả)'}</div>
+                      <div class="muted">id: ${m.id}</div>
+                    </div>
+                    <div class="row">
+                      <button onclick="reactMemory('${m.id}', '❤️')">❤️</button>
+                      <button onclick="reactMemory('${m.id}', '😍')">😍</button>
+                    </div>
+                  </div>`,
+                )
+                .join('');
+      }
+
+      async function addMemory() {
+        const id = `demo_mem_${Date.now()}`;
+        const res = await apiCall('POST', `/v1/trips/${val('memTripId')}/memories`, {
+          body: { id, kind: 'note', text: val('memText') || 'Hello TravelBag!' },
+        });
+        if (res.status === 200) loadMemories();
+      }
+
+      async function reactMemory(memoryId, emoji) {
+        await apiCall(
+          'PUT',
+          `/v1/trips/${val('memTripId')}/memories/${memoryId}/reaction`,
+          { body: { emoji } },
+        );
+        loadMemories();
+      }
+
+      async function loadNotifications() {
+        const res = await apiCall('GET', '/v1/notifications');
+        if (res.status !== 200) return;
+        const items = res.data.items || [];
+        el('notifList').innerHTML =
+          items.length === 0
+            ? '<div class="muted">Inbox trống.</div>'
+            : items
+                .map(
+                  (n) => `
+                  <div class="item">
+                    <div>
+                      <div>${n.message}</div>
+                      <div class="muted">${n.kind} • ${n.isRead ? 'đã đọc' : 'chưa đọc'} • available=${n.available}</div>
+                    </div>
+                    ${n.isRead ? '' : `<button onclick="apiCall('PUT', '/v1/notifications/${n.id}/read').then(loadNotifications)">Đánh dấu đã đọc</button>`}
+                  </div>`,
+                )
+                .join('');
+      }
+
+      async function uploadMediaFlow() {
+        const file = el('mediaFile').files[0];
+        if (!file) {
+          el('mediaStatus').textContent = 'Hãy chọn 1 file ảnh trước.';
+          return;
+        }
+        el('mediaPreview').innerHTML = '';
+        el('mediaStatus').textContent = '1/4 Đang xin presigned upload URL...';
+
+        const session = await apiCall('POST', '/v1/media/uploads', {
+          body: { contentType: file.type || 'image/jpeg', size: file.size },
+        });
+        if (session.status !== 201) {
+          el('mediaStatus').textContent = `Lỗi tạo phiên upload: ${session.status}`;
+          return;
+        }
+
+        el('mediaStatus').textContent = '2/4 Đang PUT trực tiếp lên RustFS/S3...';
+        const putRes = await fetch(session.data.putUrl, {
+          method: 'PUT',
+          headers: session.data.requiredHeaders,
+          body: file,
+        });
+        if (!putRes.ok) {
+          el('mediaStatus').textContent = `PUT S3 thất bại: HTTP ${putRes.status}`;
+          return;
+        }
+
+        el('mediaStatus').textContent = '3/4 Xác nhận complete và đẩy RabbitMQ...';
+        const complete = await apiCall(
+          'POST',
+          `/v1/media/uploads/${session.data.mediaId}/complete`,
+          { body: { uploadId: session.data.uploadId } },
+        );
+        if (complete.status !== 200) {
+          el('mediaStatus').textContent = `Complete lỗi: ${complete.status}`;
+          return;
+        }
+
+        for (let i = 1; i <= 20; i += 1) {
+          el('mediaStatus').textContent = `4/4 Đang poll trạng thái worker (${i}/20)...`;
+          const st = await apiCall('GET', `/v1/media/${session.data.mediaId}/status`);
+          if (st.data?.status === 'ready') {
+            state.lastReadyMediaId = session.data.mediaId;
+            const signed = await apiCall('GET', `/v1/media/${session.data.mediaId}`);
+            el('mediaStatus').innerHTML = `<span class="pill ok">READY</span> mediaId: <code>${session.data.mediaId}</code> (EXIF stripped + 320px/1280px)`;
+            if (signed.status === 200) {
+              el('mediaPreview').innerHTML = `
+                <div class="row" style="margin-top:8px">
+                  <button class="primary" onclick="attachPhotoToTrip('${session.data.mediaId}')">Gắn vào Trip Memory để Publish Social</button>
+                </div>
+                <img class="preview-img" src="${signed.data.feedUrl || signed.data.url}" alt="Processed photo" />`;
+            }
+            return;
+          }
+          if (st.data?.status === 'failed') {
+            el('mediaStatus').innerHTML = `<span class="pill err">FAILED</span> ${st.data.errorCode}`;
+            return;
+          }
+          await new Promise((r) => setTimeout(r, 500));
+        }
+        el('mediaStatus').textContent = 'Hết thời gian chờ worker — hãy kiểm tra container worker hoặc `npm run start:worker`.';
+      }
+
+      async function attachPhotoToTrip(mediaId) {
+        const memId = `demo_photo_${Date.now()}`;
+        const res = await apiCall('POST', `/v1/trips/${val('pubTripId')}/memories`, {
+          body: { id: memId, kind: 'photo', photoId: mediaId, text: 'Ảnh demo từ worker' },
+        });
+        if (res.status === 200) {
+          state.lastPhotoMemoryId = memId;
+          el('pubMemId').value = memId;
+          el('mediaStatus').innerHTML = `<span class="pill ok">Đã tạo photo memory ${memId}</span> — chuyển sang tab 5 để Publish Social!`;
+        }
+      }
+
+      async function loadSocialFeed(filter) {
+        const res = await apiCall('GET', `/v1/social/posts?filter=${filter}`);
+        if (res.status !== 200) return;
+        const items = res.data.items || [];
+        el('socialList').innerHTML =
+          items.length === 0
+            ? '<div class="muted">Chưa có bài viết nào.</div>'
+            : items
+                .map(
+                  (p) => `
+                  <div class="item" style="flex-direction: column; align-items: stretch">
+                    <div class="row" style="justify-content: space-between">
+                      <div><strong>${p.title}</strong> <span class="muted">by ${p.authorName} • v${p.version}</span></div>
+                      <div class="row">
+                        <button onclick="reactPost('${p.id}', 'like', ${!p.liked})">${p.liked ? 'Unlike' : 'Like'} (${p.likeCount})</button>
+                        <button onclick="reactPost('${p.id}', 'save', ${!p.saved})">${p.saved ? 'Unsave' : 'Save'}</button>
+                        <button onclick="commentPost('${p.id}')">Comment (${p.commentCount})</button>
+                      </div>
+                    </div>
+                    <div>${p.caption}</div>
+                    <div class="muted">id: ${p.id} • ${p.photoCount} ảnh • ${p.days?.length || 0} ngày</div>
+                  </div>`,
+                )
+                .join('');
+      }
+
+      async function publishPost() {
+        const memId = val('pubMemId');
+        if (!memId) {
+          alert('Hãy upload ảnh ở tab 4 rồi gắn vào Trip Memory trước (hoặc điền memoryId có ảnh).');
+          return;
+        }
+        const res = await apiCall('POST', '/v1/social/posts', {
+          body: {
+            id: `demo_post_${Date.now()}`,
+            tripId: val('pubTripId'),
+            caption: val('pubCaption') || 'Recap!',
+            memoryIds: [memId],
+          },
+        });
+        if (res.status === 200) loadSocialFeed('recent');
+      }
+
+      async function reactPost(id, kind, active) {
+        await apiCall('PUT', `/v1/social/posts/${id}/${kind}`, { body: { active } });
+        loadSocialFeed('recent');
+      }
+
+      async function commentPost(id) {
+        const text = prompt('Nhập nội dung comment:', 'Lịch trình quá xịn!');
+        if (!text) return;
+        await apiCall('POST', `/v1/social/posts/${id}/comments`, {
+          body: { id: `demo_cmt_${Date.now()}`, text },
+        });
+        loadSocialFeed('recent');
+      }
+
+      async function setBlock(active) {
+        await apiCall('PUT', `/v1/social/users/${val('targetUserId')}/block`, {
+          body: { active },
+        });
+      }
+
+      checkHealth();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,89 @@
+export type MediaConfig = {
+  endpoint: string;
+  publicEndpoint: string;
+  bucket: string;
+  accessKeyId: string;
+  secretAccessKey: string;
+  rabbitUrl: string;
+  queue: string;
+  deadLetterQueue: string;
+};
+
+export type MongoConfig = {
+  uri: string;
+  database: string | null;
+};
+
+export type JwtConfig = {
+  issuer: string;
+  audience: string;
+  signingKey: string;
+  accessTokenMinutes: number;
+  refreshTokenDays: number;
+};
+
+export type PlacesConfig = {
+  apiKey: string;
+  regionCode: string;
+  languageCode: string;
+};
+
+export type KafkaConfig = {
+  bootstrapServers: string;
+  impressionsTopic: string;
+  interactionsTopic: string;
+  userContextTopic: string;
+};
+
+export type AppConfig = {
+  port: number;
+  corsOrigin: string | null;
+  cookieSecure: boolean;
+  mongo: MongoConfig;
+  jwt: JwtConfig;
+  media: MediaConfig;
+  places: PlacesConfig;
+  kafka: KafkaConfig;
+};
+
+export const configuration = (): AppConfig => ({
+  port: Number(process.env.PORT ?? 5003),
+  corsOrigin: process.env.CORS_ORIGIN ?? null,
+  cookieSecure: process.env.COOKIE_SECURE === 'true',
+  mongo: {
+    uri: process.env.MONGODB_URI ?? '',
+    database: process.env.MONGODB_DB ?? null,
+  },
+  jwt: {
+    issuer: process.env.JWT_ISSUER ?? 'travelbag-api',
+    audience: process.env.JWT_AUDIENCE ?? 'travelbag-app',
+    signingKey: process.env.JWT_SIGNING_KEY ?? '',
+    accessTokenMinutes: Number(process.env.ACCESS_TOKEN_MINUTES ?? 15),
+    refreshTokenDays: Number(process.env.REFRESH_TOKEN_DAYS ?? 7),
+  },
+  media: {
+    endpoint: process.env.R2_ENDPOINT ?? '',
+    publicEndpoint:
+      process.env.R2_PUBLIC_ENDPOINT ?? process.env.R2_ENDPOINT ?? '',
+    bucket: process.env.R2_BUCKET ?? '',
+    accessKeyId: process.env.R2_ACCESS_KEY_ID ?? '',
+    secretAccessKey: process.env.R2_SECRET_ACCESS_KEY ?? '',
+    rabbitUrl:
+      process.env.RABBITMQ_URL ?? 'amqp://travelbag:travelbag@localhost:5672',
+    queue: process.env.MEDIA_QUEUE ?? 'travelbag.media',
+    deadLetterQueue: process.env.MEDIA_DLQ ?? 'travelbag.media.failed',
+  },
+  places: {
+    apiKey: process.env.GOOGLE_PLACES_API_KEY ?? '',
+    regionCode: process.env.GOOGLE_PLACES_REGION_CODE ?? 'VN',
+    languageCode: process.env.GOOGLE_PLACES_LANGUAGE_CODE ?? 'vi',
+  },
+  kafka: {
+    bootstrapServers: process.env.KAFKA_BOOTSTRAP_SERVERS ?? '',
+    impressionsTopic:
+      process.env.KAFKA_IMPRESSIONS_TOPIC ?? 'feed-impressions.v1',
+    interactionsTopic:
+      process.env.KAFKA_INTERACTIONS_TOPIC ?? 'feed-interactions.v1',
+    userContextTopic: process.env.KAFKA_USER_CONTEXT_TOPIC ?? 'user-context.v1',
+  },
+});

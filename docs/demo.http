@@ -1,0 +1,147 @@
+@baseUrl = http://localhost:5003
+@password = matkhau123
+@tripId = seed-trip
+
+### 1. Health & Observability (Public)
+GET {{baseUrl}}/health
+
+###
+GET {{baseUrl}}/health/kafka
+
+###
+GET {{baseUrl}}/metrics
+
+### 2. Auth — Login seeded accounts (run `npm run seed` first)
+# @name loginOwner
+POST {{baseUrl}}/v1/auth/login
+Content-Type: application/json
+
+{
+  "email": "owner@travelbag.app",
+  "password": "{{password}}"
+}
+
+###
+# @name loginEditor
+POST {{baseUrl}}/v1/auth/login
+Content-Type: application/json
+
+{
+  "email": "editor@travelbag.app",
+  "password": "{{password}}"
+}
+
+###
+# @name loginMember
+POST {{baseUrl}}/v1/auth/login
+Content-Type: application/json
+
+{
+  "email": "member@travelbag.app",
+  "password": "{{password}}"
+}
+
+###
+# @name loginOutsider
+POST {{baseUrl}}/v1/auth/login
+Content-Type: application/json
+
+{
+  "email": "outsider@travelbag.app",
+  "password": "{{password}}"
+}
+
+@ownerToken = {{loginOwner.response.body.accessToken}}
+@editorToken = {{loginEditor.response.body.accessToken}}
+@memberToken = {{loginMember.response.body.accessToken}}
+@outsiderToken = {{loginOutsider.response.body.accessToken}}
+
+### 3. Security & Permission Matrix
+# Expect 401 UNAUTHORIZED (no token)
+GET {{baseUrl}}/v1/trips
+
+###
+# Expect 404 TRIP_NOT_FOUND (outsider cannot even discover the trip exists)
+GET {{baseUrl}}/v1/trips/{{tripId}}
+Authorization: Bearer {{outsiderToken}}
+
+###
+# Expect 200 OK + ETag header (owner reads full trip)
+GET {{baseUrl}}/v1/trips/{{tripId}}
+Authorization: Bearer {{ownerToken}}
+
+###
+# Expect 403 TRIP_EDIT_FORBIDDEN (member cannot edit itinerary)
+POST {{baseUrl}}/v1/trips/{{tripId}}/days/seed-day-1/places
+Authorization: Bearer {{memberToken}}
+Content-Type: application/json
+
+{
+  "expectedVersion": 1,
+  "name": "Unauthorized Stop",
+  "provider": "manual"
+}
+
+###
+# Expect 400 PLACE_ORDER_MISMATCH (missing stop IDs in reorder)
+POST {{baseUrl}}/v1/trips/{{tripId}}/days/seed-day-1/places/order
+Authorization: Bearer {{editorToken}}
+Content-Type: application/json
+
+{
+  "expectedVersion": 1,
+  "placeIds": ["seed-stop-1"]
+}
+
+###
+# Expect 403 TRIP_OWNER_REQUIRED (editor cannot delete trip)
+DELETE {{baseUrl}}/v1/trips/{{tripId}}
+Authorization: Bearer {{editorToken}}
+If-Match: "1"
+
+###
+# Expect 428 IF_MATCH_REQUIRED (owner deletes without If-Match header)
+DELETE {{baseUrl}}/v1/trips/seed-trip-hanoi
+Authorization: Bearer {{ownerToken}}
+
+### 4. Optimistic Locking (409 + currentVersion)
+# Update draft trip version 1 -> 2
+PATCH {{baseUrl}}/v1/trips/seed-trip-hanoi
+Authorization: Bearer {{ownerToken}}
+Content-Type: application/json
+
+{
+  "expectedVersion": 1,
+  "name": "Ha Noi Weekend v2"
+}
+
+###
+# Replay stale expectedVersion=1 -> Expect 409 TRIP_VERSION_CONFLICT + currentVersion: 2
+PATCH {{baseUrl}}/v1/trips/seed-trip-hanoi
+Authorization: Bearer {{ownerToken}}
+Content-Type: application/json
+
+{
+  "expectedVersion": 1,
+  "name": "Stale Overwrite Attempt"
+}
+
+### 5. Memories, Notifications & Social
+GET {{baseUrl}}/v1/trips/{{tripId}}/memories
+Authorization: Bearer {{ownerToken}}
+
+###
+GET {{baseUrl}}/v1/notifications
+Authorization: Bearer {{ownerToken}}
+
+###
+GET {{baseUrl}}/v1/social/posts?filter=recent
+Authorization: Bearer {{ownerToken}}
+
+###
+GET {{baseUrl}}/v1/social/community/itineraries
+Authorization: Bearer {{ownerToken}}
+
+###
+GET {{baseUrl}}/v1/profiles/665f1c2b9a1e4b0000001001/posts
+Authorization: Bearer {{memberToken}}
