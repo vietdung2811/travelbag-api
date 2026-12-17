@@ -1,0 +1,65 @@
+include:
+  - template: Security/Secret-Detection.gitlab-ci.yml
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+stages:
+  - validate
+  - test
+
+variables:
+  NPM_CONFIG_CACHE: $CI_PROJECT_DIR/.npm
+  NODE_ENV: test
+
+.node_job:
+  image: node:22-slim
+  cache:
+    key:
+      files:
+        - package-lock.json
+    paths:
+      - .npm/
+  before_script:
+    - npm ci --prefer-offline --no-audit
+
+backend:quality:
+  extends: .node_job
+  stage: validate
+  script:
+    - npm run build
+    - npx tsc --noEmit
+    - npx eslint "{src,apps,libs,test}/**/*.ts"
+
+docker:compose-check:
+  stage: validate
+  image:
+    name: docker:27-cli
+    entrypoint: ['']
+  script:
+    - docker compose config -q
+
+backend:unit:
+  extends: .node_job
+  stage: test
+  script:
+    - npm test -- --ci
+
+secret_detection:
+  stage: test
+
+backend:e2e:
+  extends: .node_job
+  stage: test
+  services:
+    - name: mongo:7
+      alias: mongo
+  variables:
+    MONGODB_URI: mongodb://mongo:27017
+    MONGODB_DB: travel_planner_ci
+    JWT_SIGNING_KEY: ci-signing-key-with-at-least-thirty-two-characters
+  script:
+    - node -e "const net=require('node:net');(async()=>{for(let i=0;i<30;i++){try{await new Promise((res,rej)=>{const s=net.connect(27017,'mongo',()=>{s.end();res();});s.on('error',rej);});return;}catch{await new Promise(r=>setTimeout(r,1000));}}process.exit(1);})()"
+    - npm run test:e2e

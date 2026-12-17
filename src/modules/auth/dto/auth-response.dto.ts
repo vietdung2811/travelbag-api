@@ -26,3 +26,13 @@ export class GoogleConfigDto {
   @ApiProperty({ example: false })
   enabled!: boolean;
 }
+
+export class ForgotPasswordResponseDto {
+  @ApiProperty({ example: true })
+  accepted!: boolean;
+}
+
+export class ResetPasswordResponseDto {
+  @ApiProperty({ example: true })
+  updated!: boolean;
+}

@@ -82,4 +82,11 @@ export class UsersRepository {
   ): Promise<UserDocument | null> {
     return this.model.findOne({ normalizedEmail }).exec();
   }
+
+  async updatePasswordHash(id: string, passwordHash: string): Promise<boolean> {
+    const result = await this.model
+      .updateOne({ _id: id }, { $set: { passwordHash } })
+      .exec();
+    return result.matchedCount > 0;
+  }
 }

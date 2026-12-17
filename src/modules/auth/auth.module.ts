@@ -6,6 +6,11 @@ import { JwtConfig } from '../../config/configuration';
 import { UsersModule } from '../users/users.module';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
+import {
+  PasswordResetToken,
+  PasswordResetTokenSchema,
+} from './password-reset-token.schema';
+import { PasswordResetMailer } from './password-reset-mailer.service';
 import { RefreshSession, RefreshSessionSchema } from './refresh-session.schema';
 
 @Module({
@@ -13,6 +18,7 @@ import { RefreshSession, RefreshSessionSchema } from './refresh-session.schema';
     UsersModule,
     MongooseModule.forFeature([
       { name: RefreshSession.name, schema: RefreshSessionSchema },
+      { name: PasswordResetToken.name, schema: PasswordResetTokenSchema },
     ]),
     JwtModule.registerAsync({
       global: true,
@@ -28,7 +34,7 @@ import { RefreshSession, RefreshSessionSchema } from './refresh-session.schema';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService],
+  providers: [AuthService, PasswordResetMailer],
   exports: [AuthService],
 })
 export class AuthModule {}

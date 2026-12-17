@@ -44,6 +44,20 @@ describe('UserThrottlerGuard', () => {
     });
 
     await expect(
+      guard.reject(makeContext('/v1/places/autocomplete')),
+    ).rejects.toMatchObject({
+      status: 429,
+      code: 'PLACE_SEARCH_RATE_LIMITED',
+    });
+
+    await expect(
+      guard.reject(makeContext('/v1/auth/login')),
+    ).rejects.toMatchObject({
+      status: 429,
+      code: 'AUTH_RATE_LIMITED',
+    });
+
+    await expect(
       guard.reject(makeContext('/v1/trips/t1/invitation')),
     ).rejects.toMatchObject({
       status: 429,

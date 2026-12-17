@@ -13,6 +13,9 @@ export class MetricsService {
   private readonly httpRequests: Counter<string>;
   private readonly behaviorPublished: Counter<string>;
   private readonly behaviorFailed: Counter<string>;
+  private readonly externalQuotaUsed: Counter<string>;
+  private readonly externalQuotaBlocked: Counter<string>;
+  private readonly placesCacheEvents: Counter<string>;
 
   constructor() {
     collectDefaultMetrics({ register: this.registry });
@@ -41,6 +44,24 @@ export class MetricsService {
       labelNames: ['type'],
       registers: [this.registry],
     });
+    this.externalQuotaUsed = new Counter({
+      name: 'travelbag_external_quota_used_total',
+      help: 'External API calls consumed within daily budget.',
+      labelNames: ['provider', 'endpoint'],
+      registers: [this.registry],
+    });
+    this.externalQuotaBlocked = new Counter({
+      name: 'travelbag_external_quota_blocked_total',
+      help: 'External API calls blocked by daily budget cap.',
+      labelNames: ['provider', 'endpoint'],
+      registers: [this.registry],
+    });
+    this.placesCacheEvents = new Counter({
+      name: 'travelbag_places_cache_events_total',
+      help: 'Google Places cache hit/miss outcomes.',
+      labelNames: ['endpoint', 'outcome'],
+      registers: [this.registry],
+    });
   }
 
   observeHttp(
@@ -64,6 +85,18 @@ export class MetricsService {
 
   recordBehaviorEventFailed(type: string): void {
     this.behaviorFailed.inc({ type });
+  }
+
+  recordExternalQuotaUsed(provider: string, endpoint: string): void {
+    this.externalQuotaUsed.inc({ provider, endpoint });
+  }
+
+  recordExternalQuotaBlocked(provider: string, endpoint: string): void {
+    this.externalQuotaBlocked.inc({ provider, endpoint });
+  }
+
+  recordPlacesCache(endpoint: string, outcome: 'hit' | 'miss'): void {
+    this.placesCacheEvents.inc({ endpoint, outcome });
   }
 
   get contentType(): string {

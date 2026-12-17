@@ -159,6 +159,53 @@ export class R2Service {
     return prefix;
   }
 
+  async getCachedObject(
+    key: string,
+  ): Promise<{ bytes: Buffer; contentType: string } | null> {
+    if (!this.enabled) {
+      return null;
+    }
+    try {
+      const response = await this.s3().send(
+        new GetObjectCommand({ Bucket: this.config.bucket, Key: key }),
+      );
+      const bytes = await response.Body?.transformToByteArray();
+      if (!bytes || bytes.byteLength === 0) {
+        return null;
+      }
+      return {
+        bytes: Buffer.from(bytes),
+        contentType: response.ContentType ?? 'image/jpeg',
+      };
+    } catch (error) {
+      if (this.statusOf(error) === 404) {
+        return null;
+      }
+      this.logger.warn(
+        `Could not read cached object ${key}: ${this.messageOf(error)}`,
+      );
+      return null;
+    }
+  }
+
+  async putCachedObject(
+    key: string,
+    contentType: string,
+    bytes: Buffer,
+  ): Promise<void> {
+    if (!this.enabled) {
+      return;
+    }
+    try {
+      await this.ensureBucket();
+      await this.put(key, contentType, bytes);
+    } catch (error) {
+      this.logger.warn(
+        `Could not store cached object ${key}: ${this.messageOf(error)}`,
+      );
+    }
+  }
+
   async deleteMedia(
     ownerId: string,
     mediaId: string,

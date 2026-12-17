@@ -110,6 +110,8 @@ Tất cả route dưới `/v1`. Route không có `@Public()` đều cần `Autho
 | POST | `/v1/auth/login` | 200, như trên |
 | POST | `/v1/auth/refresh` | 200, rotate refresh cookie, trả access token mới |
 | POST | `/v1/auth/logout` | 204, revoke session + xoá cookie |
+| POST | `/v1/auth/forgot-password` | 202, gửi link đặt lại mật khẩu (token hash SHA-256 + TTL 15p, anti-enumeration) |
+| POST | `/v1/auth/reset-password` | 200, tiêu thụ token 1 lần, đổi mật khẩu + revoke toàn bộ `refresh_sessions` |
 | GET | `/v1/auth/me` | `{ id, email }` lấy từ token |
 | GET | `/v1/auth/google/config` | `{ enabled: false }` — build này bỏ Google OAuth |
 
@@ -209,7 +211,7 @@ Presigned upload trực tiếp lên RustFS/R2 (`POST /v1/media/uploads`), xác n
 
 ### Places
 
-Proxy Google Places API giữ bí mật `GOOGLE_PLACES_API_KEY` ở backend; cache TTL trong `google_place_cache` (29 ngày) và `place_suggestion_cache` (6 giờ). Thiếu API key trả `503 GOOGLE_PLACES_UNAVAILABLE`.
+Proxy Google Places API giữ bí mật `GOOGLE_PLACES_API_KEY` ở backend; bảo vệ chi phí bằng `@RateLimit` riêng, **Daily Budget Cap** atomic trong `external_quota_usage` (`GOOGLE_DAILY_CAP_*`, vượt ngưỡng trả `503 GOOGLE_QUOTA_EXCEEDED`), cache TTL trong `place_autocomplete_cache` (10 phút), `google_place_cache` (29 ngày), `place_suggestion_cache` (6 giờ) và cache ảnh Place Photo trên S3/R2. Thiếu API key trả `503 GOOGLE_PLACES_UNAVAILABLE`.
 
 | Method | Route | Ghi chú |
 | --- | --- | --- |
@@ -264,10 +266,10 @@ Collection `social_posts` (index `published + order`, `authorId + published + or
 - `GET /health` (và `/v1/health`) → `{ "status": "ok", "uptime": 12, "checks": { "mongodb": "up" } }` (`503` nếu Mongo mất kết nối)
 - `GET /health/kafka` (và `/v1/health/kafka`) → kiểm tra Kafka broker (`disabled` nếu chưa cấu hình `KAFKA_BOOTSTRAP_SERVERS`, `ok`/`503` nếu đã cấu hình)
 - `GET /metrics` → Prometheus exposition (`travelbag_http_requests_total`, `travelbag_http_request_duration_seconds`, `travelbag_behavior_events_published_total`, `travelbag_behavior_events_failed_total`, default Node metrics)
-- Rate limit bằng `@nestjs/throttler`: policy `trip-sharing` (60/phút), `photo-upload` (10/phút), `tracking` (60/phút) theo user ID → `429 RATE_LIMITED` / `PHOTO_UPLOAD_RATE_LIMITED`
+- Bảo mật HTTP bằng `helmet` + rate limit bằng `@nestjs/throttler`: `auth` (20/phút), `auth-reset` (5/15 phút), `places-search` (30/phút), `places-details` (20/phút), `places-photo` (60/phút), `trip-sharing` (60/phút), `photo-upload` (10/phút), `tracking` (60/phút) → `429 AUTH_RATE_LIMITED` / `PLACE_SEARCH_RATE_LIMITED` / `PHOTO_UPLOAD_RATE_LIMITED` / `RATE_LIMITED`
 - Mongo duplicate key (`E11000`) được map thống nhất thành `409 DUPLICATE_KEY` trong `ApiErrorFilter`
 - Chặn trùng `place.id` giữa các ngày trong cùng một trip khi thêm stop (`409 PLACE_ALREADY_EXISTS`)
-- CI trong `.github/workflows/ci.yml`: `build`, `tsc`, `eslint`, unit test, e2e trên `mongo:7`, và `docker compose config -q`
+- CI trong `.gitlab-ci.yml` (và `.github/workflows/ci.yml`): `build`, `tsc`, `eslint`, unit test, e2e trên `mongo:7`, và `docker compose config -q`
 - Load test k6 trong `load-test/` (`trips-list.js` ramp 50→200 VU và `itinerary-concurrent-edit.js` kiểm tra xung đột version)
 
 ## Error contract

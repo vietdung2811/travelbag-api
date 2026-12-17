@@ -16,6 +16,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import type { Response } from 'express';
+import { RateLimit } from '../../common/decorators/rate-limit.decorator';
 import { ApiErrors } from '../../common/swagger/api-error.dto';
 import {
   AreaAutocompleteDto,
@@ -37,6 +38,7 @@ import { PlacesService } from './places.service';
 export class PlacesController {
   constructor(private readonly places: PlacesService) {}
 
+  @RateLimit('places-search')
   @Post('autocomplete')
   @HttpCode(200)
   @ApiOperation({ summary: 'Search places via Google Places proxy' })
@@ -48,6 +50,7 @@ export class PlacesController {
     return this.places.autocomplete(input);
   }
 
+  @RateLimit('places-search')
   @Post('area-autocomplete')
   @HttpCode(200)
   @ApiOperation({ summary: 'Search cities, provinces, countries or regions' })
@@ -59,6 +62,7 @@ export class PlacesController {
     return this.places.areaAutocomplete(input);
   }
 
+  @RateLimit('places-details')
   @Post('details')
   @HttpCode(200)
   @ApiOperation({ summary: 'Resolve cached or live Google Place details' })
@@ -68,6 +72,7 @@ export class PlacesController {
     return this.places.details(input);
   }
 
+  @RateLimit('places-details')
   @Post('hometown-details')
   @HttpCode(200)
   @ApiOperation({ summary: 'Resolve a Google hometown area without caching' })
@@ -79,6 +84,7 @@ export class PlacesController {
     return this.places.hometownDetails(input);
   }
 
+  @RateLimit('places-search')
   @Post('nearby')
   @HttpCode(200)
   @ApiOperation({ summary: 'Find nearby POIs or area around coordinates' })
@@ -95,6 +101,7 @@ export class PlacesController {
     return this.places.trending(query.limit ?? 10, query.countryCode);
   }
 
+  @RateLimit('places-photo')
   @Get(':providerPlaceId/photo')
   @ApiProduces('image/jpeg', 'image/png', 'image/webp')
   @ApiOperation({ summary: 'Proxy a Google Place photo without exposing key' })
