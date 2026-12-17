@@ -22,6 +22,6 @@ import { R2Service } from './r2.service';
     MediaProcessor,
     R2Service,
   ],
-  exports: [MediaService],
+  exports: [MediaService, R2Service],
 })
 export class MediaModule {}

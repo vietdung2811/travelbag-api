@@ -22,10 +22,25 @@ export type JwtConfig = {
   refreshTokenDays: number;
 };
 
+export type PlacesQuotaConfig = {
+  autocompleteDailyCap: number;
+  detailsDailyCap: number;
+  nearbyDailyCap: number;
+  photoDailyCap: number;
+};
+
 export type PlacesConfig = {
   apiKey: string;
   regionCode: string;
   languageCode: string;
+  quota: PlacesQuotaConfig;
+};
+
+export type MailConfig = {
+  resendApiKey: string;
+  from: string;
+  appBaseUrl: string;
+  resetTokenTtlMinutes: number;
 };
 
 export type KafkaConfig = {
@@ -43,6 +58,7 @@ export type AppConfig = {
   jwt: JwtConfig;
   media: MediaConfig;
   places: PlacesConfig;
+  mail: MailConfig;
   kafka: KafkaConfig;
 };
 
@@ -77,6 +93,20 @@ export const configuration = (): AppConfig => ({
     apiKey: process.env.GOOGLE_PLACES_API_KEY ?? '',
     regionCode: process.env.GOOGLE_PLACES_REGION_CODE ?? 'VN',
     languageCode: process.env.GOOGLE_PLACES_LANGUAGE_CODE ?? 'vi',
+    quota: {
+      autocompleteDailyCap: Number(
+        process.env.GOOGLE_DAILY_CAP_AUTOCOMPLETE ?? 500,
+      ),
+      detailsDailyCap: Number(process.env.GOOGLE_DAILY_CAP_DETAILS ?? 300),
+      nearbyDailyCap: Number(process.env.GOOGLE_DAILY_CAP_NEARBY ?? 200),
+      photoDailyCap: Number(process.env.GOOGLE_DAILY_CAP_PHOTO ?? 300),
+    },
+  },
+  mail: {
+    resendApiKey: process.env.RESEND_API_KEY ?? '',
+    from: process.env.MAIL_FROM ?? 'TravelBag <no-reply@travelbag.app>',
+    appBaseUrl: process.env.APP_BASE_URL ?? 'http://localhost:5173',
+    resetTokenTtlMinutes: Number(process.env.PASSWORD_RESET_TTL_MINUTES ?? 15),
   },
   kafka: {
     bootstrapServers: process.env.KAFKA_BOOTSTRAP_SERVERS ?? '',

@@ -8,6 +8,7 @@ import {
   Res,
 } from '@nestjs/common';
 import {
+  ApiAcceptedResponse,
   ApiBearerAuth,
   ApiCookieAuth,
   ApiCreatedResponse,
@@ -20,21 +21,26 @@ import { ApiErrors } from '../../common/swagger/api-error.dto';
 import {
   AuthResponseDto,
   AuthUserDto,
+  ForgotPasswordResponseDto,
   GoogleConfigDto,
+  ResetPasswordResponseDto,
 } from './dto/auth-response.dto';
 import { ConfigService } from '@nestjs/config';
 import type { Request, Response } from 'express';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { AuthUser } from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/public.decorator';
+import { RateLimit } from '../../common/decorators/rate-limit.decorator';
 import { AuthResult, AuthService } from './auth.service';
 import {
   ACCESS_COOKIE,
   AUTH_COOKIE_PATH,
   REFRESH_COOKIE,
 } from './auth.constants';
+import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
+import { ResetPasswordDto } from './dto/reset-password.dto';
 
 type PublicAuthResponse = Omit<
   AuthResult,
@@ -50,6 +56,7 @@ export class AuthController {
   ) {}
 
   @Public()
+  @RateLimit('auth')
   @Post('register')
   @HttpCode(201)
   @ApiOperation({
@@ -58,7 +65,7 @@ export class AuthController {
       'Also sets the httpOnly `travelbag_refresh` cookie (path /v1/auth).',
   })
   @ApiCreatedResponse({ type: AuthResponseDto })
-  @ApiErrors(400, 409)
+  @ApiErrors(400, 409, 429)
   async register(
     @Body() input: RegisterDto,
     @Res({ passthrough: true }) response: Response,
@@ -67,6 +74,7 @@ export class AuthController {
   }
 
   @Public()
+  @RateLimit('auth')
   @Post('login')
   @HttpCode(200)
   @ApiOperation({
@@ -75,12 +83,45 @@ export class AuthController {
       'Also sets the httpOnly `travelbag_refresh` cookie (path /v1/auth).',
   })
   @ApiOkResponse({ type: AuthResponseDto })
-  @ApiErrors(400, 401)
+  @ApiErrors(400, 401, 429)
   async login(
     @Body() input: LoginDto,
     @Res({ passthrough: true }) response: Response,
   ): Promise<PublicAuthResponse> {
     return this.respond(await this.auth.login(input), response);
+  }
+
+  @Public()
+  @RateLimit('auth-reset')
+  @Post('forgot-password')
+  @HttpCode(202)
+  @ApiOperation({
+    summary: 'Request a password reset email',
+    description:
+      'Always returns 202 Accepted to avoid disclosing whether an email is registered.',
+  })
+  @ApiAcceptedResponse({ type: ForgotPasswordResponseDto })
+  @ApiErrors(400, 429)
+  forgotPassword(
+    @Body() input: ForgotPasswordDto,
+  ): Promise<ForgotPasswordResponseDto> {
+    return this.auth.forgotPassword(input);
+  }
+
+  @Public()
+  @RateLimit('auth-reset')
+  @Post('reset-password')
+  @HttpCode(200)
+  @ApiOperation({
+    summary:
+      'Consume a reset token, update password and revoke active sessions',
+  })
+  @ApiOkResponse({ type: ResetPasswordResponseDto })
+  @ApiErrors(400, 404, 429)
+  resetPassword(
+    @Body() input: ResetPasswordDto,
+  ): Promise<ResetPasswordResponseDto> {
+    return this.auth.resetPassword(input);
   }
 
   @Public()

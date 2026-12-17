@@ -1,5 +1,14 @@
 const requiredVariables = ['MONGODB_URI', 'JWT_SIGNING_KEY'];
-const numericVariables = ['PORT', 'ACCESS_TOKEN_MINUTES', 'REFRESH_TOKEN_DAYS'];
+const numericVariables = [
+  'PORT',
+  'ACCESS_TOKEN_MINUTES',
+  'REFRESH_TOKEN_DAYS',
+  'PASSWORD_RESET_TTL_MINUTES',
+  'GOOGLE_DAILY_CAP_AUTOCOMPLETE',
+  'GOOGLE_DAILY_CAP_DETAILS',
+  'GOOGLE_DAILY_CAP_NEARBY',
+  'GOOGLE_DAILY_CAP_PHOTO',
+];
 
 export const validateEnv = (
   config: Record<string, unknown>,

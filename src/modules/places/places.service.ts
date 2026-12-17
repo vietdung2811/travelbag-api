@@ -1,5 +1,8 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
+import { createHash } from 'node:crypto';
 import { ApiError } from '../../common/errors/api-error';
+import { MetricsService } from '../health/metrics.service';
+import { R2Service } from '../media/r2.service';
 import { ItineraryDay, ItineraryPlace } from '../trips/itinerary-day.schema';
 import { Trip } from '../trips/trip.schema';
 import {
@@ -20,9 +23,11 @@ import {
   GooglePlacePhotoData,
   GooglePlacesClient,
 } from './google-places.client';
+import { GoogleQuotaService } from './google-quota.service';
 import { CachedSuggestionPlace } from './place-suggestion-cache.schema';
 import {
   AREA_AUTOCOMPLETE_TYPES,
+  AUTOCOMPLETE_CACHE_TTL_MS,
   AreaType,
   DEFAULT_SUGGESTION_LIMIT,
   DEFAULT_SUGGESTION_RADIUS_KM,
@@ -142,29 +147,82 @@ const parseAnchorIds = (raw: string | string[] | undefined): string[] => {
   ];
 };
 
+const photoCacheKeyOf = (providerPlaceId: string): string =>
+  `place-photos/${createHash('sha256').update(providerPlaceId).digest('hex')}`;
+
+const autocompleteCacheKeyOf = (
+  kind: 'place' | 'area' | 'hometown',
+  input: string,
+  regionCode: string,
+  locationBias?: {
+    latitude: number;
+    longitude: number;
+    radiusMeters: number;
+  },
+): string => {
+  const normalized = input.trim().toLowerCase().replace(/\s+/g, ' ');
+  const biasKey = locationBias
+    ? `${round100m(locationBias.latitude)}:${round100m(locationBias.longitude)}:${Math.round(locationBias.radiusMeters / 500) * 500}`
+    : 'none';
+  return createHash('sha256')
+    .update(`${kind}:${regionCode}:${normalized}:${biasKey}`)
+    .digest('hex');
+};
+
 @Injectable()
 export class PlacesService {
   constructor(
     private readonly client: GooglePlacesClient,
     private readonly repository: PlacesRepository,
+    @Optional() private readonly quota?: GoogleQuotaService,
+    @Optional() private readonly r2?: R2Service,
+    @Optional() private readonly metrics?: MetricsService,
   ) {}
 
   async autocomplete(
     input: PlaceAutocompleteDto,
   ): Promise<PlaceAutocompleteResponseDto> {
+    const cacheKey = autocompleteCacheKeyOf(
+      'place',
+      input.input,
+      this.client.regionCode,
+      input.locationBias,
+    );
+    const cached = await this.repository.findAutocompleteCache?.(cacheKey);
+    if (cached) {
+      this.metrics?.recordPlacesCache('autocomplete', 'hit');
+      return {
+        suggestions:
+          cached.suggestions as unknown as PlaceAutocompleteResponseDto['suggestions'],
+        provider: 'google',
+        requiresGoogleAttribution: true,
+      };
+    }
+
+    this.metrics?.recordPlacesCache('autocomplete', 'miss');
+    await this.quota?.consume('autocomplete');
+
     const predictions = await this.client.autocomplete({
       input: input.input,
       sessionToken: input.sessionToken,
       locationBias: input.locationBias,
     });
 
+    const suggestions = predictions.map((prediction) => ({
+      providerPlaceId: prediction.placeId,
+      text: prediction.text,
+      mainText: prediction.mainText,
+      secondaryText: prediction.secondaryText,
+    }));
+
+    await this.repository.saveAutocompleteCache?.(
+      cacheKey,
+      suggestions,
+      new Date(Date.now() + AUTOCOMPLETE_CACHE_TTL_MS),
+    );
+
     return {
-      suggestions: predictions.map((prediction) => ({
-        providerPlaceId: prediction.placeId,
-        text: prediction.text,
-        mainText: prediction.mainText,
-        secondaryText: prediction.secondaryText,
-      })),
+      suggestions,
       provider: 'google',
       requiresGoogleAttribution: true,
     };
@@ -174,6 +232,26 @@ export class PlacesService {
     input: AreaAutocompleteDto,
   ): Promise<AreaAutocompleteResponseDto> {
     const isHometown = input.scope === 'hometown';
+    const cacheKey = autocompleteCacheKeyOf(
+      isHometown ? 'hometown' : 'area',
+      input.input,
+      this.client.regionCode,
+      input.locationBias,
+    );
+    const cached = await this.repository.findAutocompleteCache?.(cacheKey);
+    if (cached) {
+      this.metrics?.recordPlacesCache('area-autocomplete', 'hit');
+      return {
+        suggestions:
+          cached.suggestions as unknown as AreaAutocompleteResponseDto['suggestions'],
+        provider: 'google',
+        requiresGoogleAttribution: true,
+      };
+    }
+
+    this.metrics?.recordPlacesCache('area-autocomplete', 'miss');
+    await this.quota?.consume('autocomplete');
+
     const predictions = await this.client.autocomplete({
       input: input.input,
       sessionToken: input.sessionToken,
@@ -193,6 +271,12 @@ export class PlacesService {
       }))
       .filter((item) => !isHometown || isHometownType(item.type));
 
+    await this.repository.saveAutocompleteCache?.(
+      cacheKey,
+      suggestions,
+      new Date(Date.now() + AUTOCOMPLETE_CACHE_TTL_MS),
+    );
+
     return {
       suggestions,
       provider: 'google',
@@ -203,8 +287,12 @@ export class PlacesService {
   async details(input: PlaceDetailsDto): Promise<PlaceDetailsResponseDto> {
     const cached = await this.repository.findValidPlace(input.providerPlaceId);
     if (cached?.isDetailed) {
+      this.metrics?.recordPlacesCache('details', 'hit');
       return this.toDetailsResponse(cached);
     }
+
+    this.metrics?.recordPlacesCache('details', 'miss');
+    await this.quota?.consume('details');
 
     const fetched = await this.client.getDetails(
       input.providerPlaceId,
@@ -242,6 +330,7 @@ export class PlacesService {
   async hometownDetails(
     input: PlaceDetailsDto,
   ): Promise<HometownDetailsResponseDto> {
+    await this.quota?.consume('details');
     const fetched = await this.client.getHometownDetails(
       input.providerPlaceId,
       input.sessionToken,
@@ -298,6 +387,7 @@ export class PlacesService {
 
     const now = new Date();
     const expiresAt = new Date(now.getTime() + PLACE_CACHE_TTL_MS);
+    await this.quota?.consume('nearby');
     const pois = await this.client.searchNearby({
       latitude: input.latitude,
       longitude: input.longitude,
@@ -353,6 +443,7 @@ export class PlacesService {
       };
     }
 
+    await this.quota?.consume('nearby');
     const area = await this.client.reverseGeocodeArea(
       input.latitude,
       input.longitude,
@@ -419,10 +510,20 @@ export class PlacesService {
       );
     }
 
+    const photoKey = photoCacheKeyOf(id);
+    const cachedPhoto = await this.r2?.getCachedObject(photoKey);
+    if (cachedPhoto) {
+      this.metrics?.recordPlacesCache('photo', 'hit');
+      return cachedPhoto;
+    }
+
+    this.metrics?.recordPlacesCache('photo', 'miss');
+
     let cached = await this.repository.findValidPlace(id);
     let photoResourceName = cached?.photoResourceName ?? null;
 
     if (!photoResourceName && !cached?.isDetailed) {
+      await this.quota?.consume('details');
       const fetched = await this.client.getDetails(id);
       const now = new Date();
       await this.repository.upsertDetailedPlace({
@@ -444,7 +545,14 @@ export class PlacesService {
       );
     }
 
-    return this.client.fetchPhoto(photoResourceName);
+    await this.quota?.consume('photo');
+    const fetchedPhoto = await this.client.fetchPhoto(photoResourceName);
+    await this.r2?.putCachedObject(
+      photoKey,
+      fetchedPhoto.contentType,
+      fetchedPhoto.bytes,
+    );
+    return fetchedPhoto;
   }
 
   async trending(limit = 10, countryCode?: string) {
@@ -714,9 +822,12 @@ export class PlacesService {
     const key = `anchor:${round100m(latitude)}:${round100m(longitude)}:${radiusKm}`;
     const cached = await this.repository.findSuggestionCache(key);
     if (cached) {
+      this.metrics?.recordPlacesCache('suggestions', 'hit');
       return cached.places;
     }
 
+    this.metrics?.recordPlacesCache('suggestions', 'miss');
+    await this.quota?.consume('nearby');
     const fetched = await this.client.searchNearby({
       latitude,
       longitude,

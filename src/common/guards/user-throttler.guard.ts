@@ -35,6 +35,16 @@ export class UserThrottlerGuard extends ThrottlerGuard {
       );
     }
 
+    if (path.startsWith('/v1/auth')) {
+      return Promise.reject(
+        new ApiError(
+          429,
+          'AUTH_RATE_LIMITED',
+          'Too many authentication attempts. Please try again later.',
+        ),
+      );
+    }
+
     return Promise.reject(
       new ApiError(
         429,

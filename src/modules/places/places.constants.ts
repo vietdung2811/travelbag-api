@@ -3,6 +3,7 @@ import { PlaceActivity } from '../../shared/enums/place-activity.enum';
 export const PLACE_CACHE_TTL_DAYS = 29;
 export const PLACE_CACHE_TTL_MS = PLACE_CACHE_TTL_DAYS * 86_400_000;
 export const SUGGESTION_CACHE_TTL_MS = 6 * 3_600_000;
+export const AUTOCOMPLETE_CACHE_TTL_MS = 10 * 60_000;
 export const NEARBY_RADIUS_METERS = 150;
 export const NEARBY_MAX_RESULTS = 5;
 export const MAX_HOMETOWN_TEXT_LENGTH = 100;

@@ -7,6 +7,10 @@ import {
   PlaceViewport,
 } from './google-place-cache.schema';
 import {
+  PlaceAutocompleteCache,
+  PlaceAutocompleteCacheDocument,
+} from './place-autocomplete-cache.schema';
+import {
   CachedSuggestionPlace,
   PlaceSuggestionCache,
   PlaceSuggestionCacheDocument,
@@ -38,6 +42,8 @@ export class PlacesRepository {
     private readonly placeCache: Model<GooglePlaceCacheDocument>,
     @InjectModel(PlaceSuggestionCache.name)
     private readonly suggestionCache: Model<PlaceSuggestionCacheDocument>,
+    @InjectModel(PlaceAutocompleteCache.name)
+    private readonly autocompleteCache: Model<PlaceAutocompleteCacheDocument>,
   ) {}
 
   findValidPlace(
@@ -136,6 +142,29 @@ export class PlacesRepository {
       .findOneAndUpdate(
         { key },
         { $set: { key, places, expiresAt } },
+        { upsert: true, new: true },
+      )
+      .exec();
+  }
+
+  findAutocompleteCache(
+    key: string,
+    now = new Date(),
+  ): Promise<PlaceAutocompleteCacheDocument | null> {
+    return this.autocompleteCache
+      .findOne({ key, expiresAt: { $gt: now } })
+      .exec();
+  }
+
+  async saveAutocompleteCache(
+    key: string,
+    suggestions: Record<string, unknown>[],
+    expiresAt: Date,
+  ): Promise<void> {
+    await this.autocompleteCache
+      .findOneAndUpdate(
+        { key },
+        { $set: { key, suggestions, expiresAt } },
         { upsert: true, new: true },
       )
       .exec();

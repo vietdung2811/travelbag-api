@@ -8,6 +8,7 @@ import { Test } from '@nestjs/testing';
 import cookieParser from 'cookie-parser';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
+import { PasswordResetMailer } from '../src/modules/auth/password-reset-mailer.service';
 
 type ErrorBody = { code: string };
 type HealthBody = { status: string; checks?: { mongodb: string } };
@@ -172,5 +173,65 @@ describeWithDatabase('HTTP (e2e)', () => {
       .set('Authorization', `Bearer ${tokenA}`)
       .send({ active: false })
       .expect(204);
+  });
+
+  it('supports forgot-password, single-use reset-password and revokes existing refresh sessions', async () => {
+    const email = `reset-${Date.now()}@travelbag.app`;
+    const mailer = app.get(PasswordResetMailer);
+    let capturedResetUrl = '';
+    const sendSpy = jest
+      .spyOn(mailer, 'sendResetLink')
+      .mockImplementation((_to, url) => {
+        capturedResetUrl = url;
+        return Promise.resolve();
+      });
+
+    try {
+      const registered = await request(server)
+        .post('/v1/auth/register')
+        .send({ email, password: 'old-password-1' })
+        .expect(201);
+      const refreshCookies = registered.headers['set-cookie'];
+
+      await request(server)
+        .post('/v1/auth/forgot-password')
+        .send({ email: 'nobody@travelbag.app' })
+        .expect(202);
+      expect(capturedResetUrl).toBe('');
+
+      await request(server)
+        .post('/v1/auth/forgot-password')
+        .send({ email })
+        .expect(202);
+      const token = new URL(capturedResetUrl).searchParams.get('token') ?? '';
+      expect(token.length).toBeGreaterThanOrEqual(32);
+
+      await request(server)
+        .post('/v1/auth/reset-password')
+        .send({ token, newPassword: 'new-password-2' })
+        .expect(200);
+
+      await request(server)
+        .post('/v1/auth/reset-password')
+        .send({ token, newPassword: 'new-password-3' })
+        .expect(400);
+
+      await request(server)
+        .post('/v1/auth/refresh')
+        .set('Cookie', refreshCookies)
+        .expect(401);
+
+      await request(server)
+        .post('/v1/auth/login')
+        .send({ email, password: 'old-password-1' })
+        .expect(401);
+
+      await request(server)
+        .post('/v1/auth/login')
+        .send({ email, password: 'new-password-2' })
+        .expect(200);
+    } finally {
+      sendSpy.mockRestore();
+    }
   });
 });
