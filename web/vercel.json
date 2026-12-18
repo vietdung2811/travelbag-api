@@ -1,0 +1,16 @@
+{
+  "rewrites": [
+    {
+      "source": "/v1/:path*",
+      "destination": "https://travelbag-api-production.up.railway.app/v1/:path*"
+    },
+    {
+      "source": "/health",
+      "destination": "https://travelbag-api-production.up.railway.app/health"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ]
+}

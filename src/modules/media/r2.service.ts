@@ -283,7 +283,7 @@ export class R2Service {
 
   private buildClient(endpoint: string): S3Client {
     return new S3Client({
-      region: 'us-east-1',
+      region: this.config.region || 'us-east-1',
       endpoint,
       forcePathStyle: true,
       credentials: {
