@@ -14,7 +14,7 @@ export type RateLimitPolicy =
 
 const POLICY_LIMITS: Record<RateLimitPolicy, { limit: number; ttl: number }> = {
   'trip-sharing': { limit: 60, ttl: 60_000 },
-  'photo-upload': { limit: 10, ttl: 60_000 },
+  'photo-upload': { limit: 40, ttl: 60_000 },
   tracking: { limit: 60, ttl: 60_000 },
   auth: { limit: 20, ttl: 60_000 },
   'auth-reset': { limit: 5, ttl: 900_000 },

@@ -193,3 +193,88 @@ export type UpdateTripPlaceInput = {
   activity?: PlaceActivity;
   expectedVersion: number;
 };
+
+export type TripMember = {
+  userId: string;
+  name: string;
+  role: TripRole;
+  isYou: boolean;
+};
+
+export type TripMembersResponse = {
+  members: TripMember[];
+  invitationExpiresAt: string | null;
+};
+
+export type TripInvitationResponse = {
+  token: string;
+  expiresAt: string;
+};
+
+export type TripInvitationPreview = {
+  name: string;
+  startDate: string;
+  numberOfDays: number;
+  organizer: string;
+  expiresAt: string;
+};
+
+export type MediaStatus =
+  | 'uploading'
+  | 'pending'
+  | 'processing'
+  | 'ready'
+  | 'failed'
+  | 'expired';
+
+export type MediaUploadSession = {
+  mediaId: string;
+  uploadId: string;
+  putUrl: string;
+  method: 'PUT';
+  requiredHeaders: Record<string, string>;
+  expiresAt: string;
+  statusUrl: string;
+};
+
+export type MediaUploadStatus = {
+  mediaId: string;
+  status: MediaStatus;
+  errorCode: string | null;
+};
+
+export type PhotoUrlsResponse = {
+  id: string;
+  url: string;
+  expiresAt: string;
+  thumbnailUrl: string | null;
+  feedUrl: string | null;
+  processingStatus: MediaStatus;
+};
+
+export type MemoryReaction = {
+  emoji: string;
+  count: number;
+  isYou: boolean;
+};
+
+export type TripMemory = {
+  id: string;
+  tripId: string;
+  authorName: string;
+  isYou: boolean;
+  canDelete: boolean;
+  kind: 'note' | 'checkin' | 'photo';
+  stopId: string | null;
+  stopName: string | null;
+  dayDate: string | null;
+  text: string | null;
+  hasPhoto: boolean;
+  createdAt: string;
+  googlePlace: boolean;
+  reactions: MemoryReaction[];
+  authorAvatarUrl: string | null;
+  onSite: boolean;
+  latitude: number | null;
+  longitude: number | null;
+};
