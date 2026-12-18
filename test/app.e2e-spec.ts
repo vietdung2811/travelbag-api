@@ -234,4 +234,284 @@ describeWithDatabase('HTTP (e2e)', () => {
       sendSpy.mockRestore();
     }
   });
+
+  it('enforces checklist permission matrix and optimistic locking across owner and member', async () => {
+    const suffix = Date.now();
+    const ownerEmail = `chk-owner-${suffix}@travelbag.app`;
+    const memberEmail = `chk-member-${suffix}@travelbag.app`;
+
+    const ownerAuth = await request(server)
+      .post('/v1/auth/register')
+      .send({ email: ownerEmail, password: 'password123' })
+      .expect(201);
+    const ownerToken = bodyOf<LoginBody>(ownerAuth).accessToken;
+
+    const memberAuth = await request(server)
+      .post('/v1/auth/register')
+      .send({ email: memberEmail, password: 'password123' })
+      .expect(201);
+    const memberToken = bodyOf<LoginBody>(memberAuth).accessToken;
+    const memberId = bodyOf<LoginBody>(memberAuth).user.id;
+
+    const tripRes = await request(server)
+      .post('/v1/trips')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({
+        id: `chk-trip-${suffix}`,
+        name: 'Checklist E2E Trip',
+        startDate: '2026-12-20',
+        numberOfDays: 1,
+        days: [
+          {
+            id: 'day-1',
+            dayNumber: 1,
+            date: '2026-12-20',
+            places: [],
+          },
+        ],
+      })
+      .expect(201);
+    const tripId = bodyOf<{ id: string }>(tripRes).id;
+
+    await request(server)
+      .post(`/v1/trips/${tripId}/members`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ email: memberEmail, role: 'member' })
+      .expect(201);
+
+    await request(server)
+      .post(`/v1/trips/${tripId}/checklist`)
+      .set('Authorization', `Bearer ${memberToken}`)
+      .send({ title: 'Should fail' })
+      .expect(403);
+
+    const assignedRes = await request(server)
+      .post(`/v1/trips/${tripId}/checklist`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({
+        title: 'Sạc dự phòng',
+        category: 'shared',
+        quantity: 2,
+        assigneeId: memberId,
+      })
+      .expect(201);
+    const assignedItem = bodyOf<{ id: string; version: number }>(assignedRes);
+
+    const unassignedRes = await request(server)
+      .post(`/v1/trips/${tripId}/checklist`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({
+        title: 'Bản đồ giấy',
+        category: 'documents',
+      })
+      .expect(201);
+    const unassignedItem = bodyOf<{ id: string; version: number }>(
+      unassignedRes,
+    );
+
+    const unauthCheck = await request(server)
+      .patch(`/v1/trips/${tripId}/checklist/${unassignedItem.id}`)
+      .set('Authorization', `Bearer ${memberToken}`)
+      .send({ checked: true, expectedVersion: unassignedItem.version })
+      .expect(403);
+    expect(bodyOf<ErrorBody>(unauthCheck).code).toBe(
+      'CHECKLIST_ASSIGNEE_REQUIRED',
+    );
+
+    const forbiddenEdit = await request(server)
+      .patch(`/v1/trips/${tripId}/checklist/${assignedItem.id}`)
+      .set('Authorization', `Bearer ${memberToken}`)
+      .send({ title: 'Đổi tên', expectedVersion: assignedItem.version })
+      .expect(403);
+    expect(bodyOf<ErrorBody>(forbiddenEdit).code).toBe('TRIP_EDIT_FORBIDDEN');
+
+    const checkedRes = await request(server)
+      .patch(`/v1/trips/${tripId}/checklist/${assignedItem.id}`)
+      .set('Authorization', `Bearer ${memberToken}`)
+      .send({ checked: true, expectedVersion: assignedItem.version })
+      .expect(200);
+    expect(bodyOf<{ checked: boolean; version: number }>(checkedRes)).toEqual(
+      expect.objectContaining({ checked: true, version: 2 }),
+    );
+
+    const conflictRes = await request(server)
+      .patch(`/v1/trips/${tripId}/checklist/${assignedItem.id}`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ checked: false, expectedVersion: 1 })
+      .expect(409);
+    expect(bodyOf<ErrorBody>(conflictRes).code).toBe(
+      'CHECKLIST_VERSION_CONFLICT',
+    );
+
+    await request(server)
+      .delete(`/v1/trips/${tripId}/checklist/${assignedItem.id}`)
+      .set('Authorization', `Bearer ${memberToken}`)
+      .expect(403);
+
+    await request(server)
+      .delete(`/v1/trips/${tripId}/checklist/${assignedItem.id}`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .expect(204);
+  });
+
+  it('enforces expense permissions, exact integer splits, and min-cash-flow settlement', async () => {
+    const suffix = Date.now();
+    const ownerEmail = `exp-owner-${suffix}@travelbag.app`;
+    const memberEmail = `exp-member-${suffix}@travelbag.app`;
+
+    const ownerAuth = await request(server)
+      .post('/v1/auth/register')
+      .send({ email: ownerEmail, password: 'password123' })
+      .expect(201);
+    const ownerToken = bodyOf<LoginBody>(ownerAuth).accessToken;
+    const ownerId = bodyOf<LoginBody>(ownerAuth).user.id;
+
+    const memberAuth = await request(server)
+      .post('/v1/auth/register')
+      .send({ email: memberEmail, password: 'password123' })
+      .expect(201);
+    const memberToken = bodyOf<LoginBody>(memberAuth).accessToken;
+    const memberId = bodyOf<LoginBody>(memberAuth).user.id;
+
+    const tripId = `exp-trip-${suffix}`;
+    await request(server)
+      .post('/v1/trips')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({
+        id: tripId,
+        name: 'Expense E2E Trip',
+        startDate: '2026-12-20',
+        numberOfDays: 1,
+        days: [
+          {
+            id: 'day-1',
+            dayNumber: 1,
+            date: '2026-12-20',
+            places: [],
+          },
+        ],
+      })
+      .expect(201);
+
+    await request(server)
+      .post(`/v1/trips/${tripId}/members`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ email: memberEmail, role: 'member' })
+      .expect(201);
+
+    const wrongPayer = await request(server)
+      .post(`/v1/trips/${tripId}/expenses`)
+      .set('Authorization', `Bearer ${memberToken}`)
+      .send({
+        title: 'Invalid payer',
+        amountMinor: 100_000,
+        paidBy: ownerId,
+        splitType: 'equal',
+        splits: [{ userId: ownerId }, { userId: memberId }],
+        expenseDate: '2026-12-20',
+      })
+      .expect(403);
+    expect(bodyOf<ErrorBody>(wrongPayer).code).toBe('EXPENSE_PAYER_MISMATCH');
+
+    const mismatchExact = await request(server)
+      .post(`/v1/trips/${tripId}/expenses`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({
+        title: 'Mismatch exact',
+        amountMinor: 100_000,
+        paidBy: ownerId,
+        splitType: 'exact',
+        splits: [
+          { userId: ownerId, amountMinor: 60_000 },
+          { userId: memberId, amountMinor: 30_000 },
+        ],
+        expenseDate: '2026-12-20',
+      })
+      .expect(400);
+    expect(bodyOf<ErrorBody>(mismatchExact).code).toBe(
+      'EXPENSE_SPLIT_MISMATCH',
+    );
+
+    const ownerExpRes = await request(server)
+      .post(`/v1/trips/${tripId}/expenses`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({
+        title: 'Homestay',
+        amountMinor: 300_000,
+        paidBy: ownerId,
+        splitType: 'equal',
+        splits: [{ userId: ownerId }, { userId: memberId }],
+        expenseDate: '2026-12-20',
+      })
+      .expect(201);
+    const ownerExp = bodyOf<{ id: string; version: number }>(ownerExpRes);
+
+    const memberExpRes = await request(server)
+      .post(`/v1/trips/${tripId}/expenses`)
+      .set('Authorization', `Bearer ${memberToken}`)
+      .send({
+        title: 'Cà phê',
+        amountMinor: 100_000,
+        paidBy: memberId,
+        splitType: 'equal',
+        splits: [{ userId: ownerId }, { userId: memberId }],
+        expenseDate: '2026-12-20',
+      })
+      .expect(201);
+    const memberExp = bodyOf<{ id: string }>(memberExpRes);
+
+    await request(server)
+      .delete(`/v1/trips/${tripId}/expenses/${ownerExp.id}`)
+      .set('Authorization', `Bearer ${memberToken}`)
+      .expect(403);
+
+    const summaryBefore = await request(server)
+      .get(`/v1/trips/${tripId}/expenses/summary`)
+      .set('Authorization', `Bearer ${memberToken}`)
+      .expect(200);
+    expect(
+      bodyOf<{
+        totalSpentMinor: number;
+        transfers: Array<{
+          fromUserId: string;
+          toUserId: string;
+          amountMinor: number;
+        }>;
+      }>(summaryBefore),
+    ).toEqual(
+      expect.objectContaining({
+        totalSpentMinor: 400_000,
+        transfers: [
+          expect.objectContaining({
+            fromUserId: memberId,
+            toUserId: ownerId,
+            amountMinor: 100_000,
+          }),
+        ],
+      }),
+    );
+
+    await request(server)
+      .post(`/v1/trips/${tripId}/settlements`)
+      .set('Authorization', `Bearer ${memberToken}`)
+      .send({
+        fromUserId: memberId,
+        toUserId: ownerId,
+        amountMinor: 100_000,
+      })
+      .expect(201);
+
+    const summaryAfter = await request(server)
+      .get(`/v1/trips/${tripId}/expenses/summary`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .expect(200);
+    expect(bodyOf<{ transfers: unknown[] }>(summaryAfter).transfers).toEqual(
+      [],
+    );
+
+    await request(server)
+      .delete(`/v1/trips/${tripId}/expenses/${memberExp.id}`)
+      .set('Authorization', `Bearer ${memberToken}`)
+      .expect(204);
+  });
 });

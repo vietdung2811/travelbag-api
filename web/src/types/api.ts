@@ -278,3 +278,167 @@ export type TripMemory = {
   latitude: number | null;
   longitude: number | null;
 };
+
+export type ChecklistCategory =
+  | 'documents'
+  | 'clothing'
+  | 'health'
+  | 'shared'
+  | 'other';
+
+export type ChecklistItem = {
+  id: string;
+  tripId: string;
+  title: string;
+  category: ChecklistCategory;
+  quantity: number;
+  assigneeId: string | null;
+  assigneeName: string | null;
+  checked: boolean;
+  checkedBy: string | null;
+  checkedByName: string | null;
+  checkedAt: string | null;
+  version: number;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type ChecklistSummary = {
+  total: number;
+  checked: number;
+  assignedToMe: number;
+  uncheckedAssignedToMe: number;
+};
+
+export type ChecklistListResponse = {
+  items: ChecklistItem[];
+  summary: ChecklistSummary;
+};
+
+export type CreateChecklistItemInput = {
+  title: string;
+  category: ChecklistCategory;
+  quantity: number;
+  assigneeId: string | null;
+};
+
+export type UpdateChecklistItemInput = {
+  title?: string;
+  category?: ChecklistCategory;
+  quantity?: number;
+  assigneeId?: string | null;
+  checked?: boolean;
+  expectedVersion: number;
+};
+
+export type ExpenseSplitType = 'equal' | 'exact' | 'shares';
+
+export type ExpenseSplit = {
+  userId: string;
+  userName: string;
+  amountMinor: number;
+  share: number | null;
+};
+
+export type TripExpense = {
+  id: string;
+  tripId: string;
+  title: string;
+  amountMinor: number;
+  currency: string;
+  paidBy: string;
+  paidByName: string;
+  splitType: ExpenseSplitType;
+  splits: ExpenseSplit[];
+  expenseDate: string;
+  note: string | null;
+  version: number;
+  createdBy: string;
+  canEdit: boolean;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type TripSettlement = {
+  id: string;
+  tripId: string;
+  fromUserId: string;
+  fromUserName: string;
+  toUserId: string;
+  toUserName: string;
+  amountMinor: number;
+  currency: string;
+  note: string | null;
+  settledAt: string;
+  createdBy: string;
+  canDelete: boolean;
+  createdAt: string;
+};
+
+export type TripExpensesResponse = {
+  expenses: TripExpense[];
+  settlements: TripSettlement[];
+};
+
+export type MemberBalance = {
+  userId: string;
+  userName: string;
+  paidMinor: number;
+  owedMinor: number;
+  settledOutMinor: number;
+  settledInMinor: number;
+  netMinor: number;
+};
+
+export type SuggestedTransfer = {
+  fromUserId: string;
+  fromUserName: string;
+  toUserId: string;
+  toUserName: string;
+  amountMinor: number;
+};
+
+export type ExpenseSummaryResponse = {
+  currency: string;
+  totalSpentMinor: number;
+  expenseCount: number;
+  settlementCount: number;
+  algorithm: 'dp-bitmask' | 'greedy';
+  balances: MemberBalance[];
+  transfers: SuggestedTransfer[];
+};
+
+export type ExpenseSplitInput = {
+  userId: string;
+  amountMinor?: number;
+  share?: number;
+};
+
+export type CreateExpenseInput = {
+  title: string;
+  amountMinor: number;
+  paidBy: string;
+  splitType: ExpenseSplitType;
+  splits: ExpenseSplitInput[];
+  expenseDate: string;
+  note?: string | null;
+};
+
+export type UpdateExpenseInput = {
+  title?: string;
+  amountMinor?: number;
+  paidBy?: string;
+  splitType?: ExpenseSplitType;
+  splits?: ExpenseSplitInput[];
+  expenseDate?: string;
+  note?: string | null;
+  expectedVersion: number;
+};
+
+export type CreateSettlementInput = {
+  fromUserId: string;
+  toUserId: string;
+  amountMinor: number;
+  note?: string | null;
+};

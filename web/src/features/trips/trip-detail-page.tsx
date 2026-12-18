@@ -42,7 +42,9 @@ import type {
   UpdateTripInput,
   UpdateTripPlaceInput,
 } from '../../types/api';
+import { ChecklistTab } from './checklist-tab';
 import { EditTripModal } from './edit-trip-modal';
+import { ExpensesTab } from './expenses-tab';
 import { ItineraryMap, type MapStop } from './itinerary-map';
 import { MembersTab } from './members-tab';
 import { PhotosTab } from './photos-tab';
@@ -65,8 +67,8 @@ type WorkspaceTab = 'itinerary' | 'photos' | 'checklist' | 'expenses' | 'members
 const WORKSPACE_TABS: Array<{ id: WorkspaceTab; label: string; ready: boolean }> = [
   { id: 'itinerary', label: 'Lịch trình & Bản đồ', ready: true },
   { id: 'photos', label: 'Ảnh', ready: true },
-  { id: 'checklist', label: 'Checklist', ready: false },
-  { id: 'expenses', label: 'Chia tiền', ready: false },
+  { id: 'checklist', label: 'Checklist', ready: true },
+  { id: 'expenses', label: 'Chia tiền', ready: true },
   { id: 'members', label: 'Thành viên', ready: true },
 ];
 
@@ -702,6 +704,10 @@ export const TripDetailPage = () => {
               </div>
             ) : activeTab === 'photos' ? (
               <PhotosTab trip={trip} />
+            ) : activeTab === 'checklist' ? (
+              <ChecklistTab trip={trip} />
+            ) : activeTab === 'expenses' ? (
+              <ExpensesTab trip={trip} />
             ) : activeTab === 'members' ? (
               <MembersTab trip={trip} />
             ) : (

@@ -11,6 +11,7 @@ export enum NotificationKind {
   PostComment = 'post_comment',
   PostSave = 'post_save',
   ItineraryCopy = 'itinerary_copy',
+  ChecklistAssigned = 'checklist_assigned',
 }
 
 export type NotificationDocument = HydratedDocument<Notification>;
