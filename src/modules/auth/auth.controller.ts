@@ -182,7 +182,8 @@ export class AuthController {
 
     response.cookie(REFRESH_COOKIE, refreshToken, {
       httpOnly: true,
-      sameSite: 'lax',
+      sameSite:
+        this.config.get<'lax' | 'strict' | 'none'>('cookieSameSite') ?? 'lax',
       secure: this.config.get<boolean>('cookieSecure') ?? false,
       path: AUTH_COOKIE_PATH,
       expires: refreshTokenExpiresAt,

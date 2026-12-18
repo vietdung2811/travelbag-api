@@ -14,12 +14,14 @@ async function bootstrap(): Promise<void> {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
   const config = app.get(ConfigService);
 
+  app.enableShutdownHooks();
   app.use(
     helmet({
       contentSecurityPolicy: false,
       crossOriginResourcePolicy: { policy: 'cross-origin' },
     }),
   );
+  app.enableShutdownHooks();
   app.use(cookieParser());
   app.useStaticAssets(join(process.cwd(), 'demo'), { prefix: '/demo/' });
   app.setGlobalPrefix('v1', {
@@ -31,8 +33,15 @@ async function bootstrap(): Promise<void> {
       { path: 'v1/health/kafka', method: RequestMethod.GET },
     ],
   });
+  const rawOrigin = config.get<string | null>('corsOrigin');
+  const origins = rawOrigin
+    ? rawOrigin
+        .split(',')
+        .map((item) => item.trim())
+        .filter((item) => item.length > 0)
+    : [];
   app.enableCors({
-    origin: config.get<string | null>('corsOrigin') ?? true,
+    origin: origins.length > 0 ? origins : true,
     credentials: true,
   });
   app.useGlobalPipes(

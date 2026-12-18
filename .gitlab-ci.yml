@@ -25,6 +25,18 @@ variables:
   before_script:
     - npm ci --prefer-offline --no-audit
 
+.frontend_job:
+  image: node:22-slim
+  cache:
+    key:
+      files:
+        - web/package-lock.json
+    paths:
+      - web/.npm/
+  before_script:
+    - cd web
+    - npm ci --cache .npm --prefer-offline --no-audit
+
 backend:quality:
   extends: .node_job
   stage: validate
@@ -41,11 +53,25 @@ docker:compose-check:
   script:
     - docker compose config -q
 
+frontend:quality:
+  extends: .frontend_job
+  stage: validate
+  script:
+    - npm run typecheck
+    - npm run lint
+    - npm run build
+
 backend:unit:
   extends: .node_job
   stage: test
   script:
     - npm test -- --ci
+
+frontend:unit:
+  extends: .frontend_job
+  stage: test
+  script:
+    - npm test
 
 secret_detection:
   stage: test

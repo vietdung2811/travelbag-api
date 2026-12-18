@@ -1,6 +1,7 @@
 export type MediaConfig = {
   endpoint: string;
   publicEndpoint: string;
+  region: string;
   bucket: string;
   accessKeyId: string;
   secretAccessKey: string;
@@ -54,6 +55,7 @@ export type AppConfig = {
   port: number;
   corsOrigin: string | null;
   cookieSecure: boolean;
+  cookieSameSite: 'lax' | 'strict' | 'none';
   mongo: MongoConfig;
   jwt: JwtConfig;
   media: MediaConfig;
@@ -66,6 +68,11 @@ export const configuration = (): AppConfig => ({
   port: Number(process.env.PORT ?? 5003),
   corsOrigin: process.env.CORS_ORIGIN ?? null,
   cookieSecure: process.env.COOKIE_SECURE === 'true',
+  cookieSameSite:
+    process.env.COOKIE_SAME_SITE === 'none' ||
+    process.env.COOKIE_SAME_SITE === 'strict'
+      ? process.env.COOKIE_SAME_SITE
+      : 'lax',
   mongo: {
     uri: process.env.MONGODB_URI ?? '',
     database: process.env.MONGODB_DB ?? null,
@@ -81,6 +88,7 @@ export const configuration = (): AppConfig => ({
     endpoint: process.env.R2_ENDPOINT ?? '',
     publicEndpoint:
       process.env.R2_PUBLIC_ENDPOINT ?? process.env.R2_ENDPOINT ?? '',
+    region: process.env.R2_REGION ?? 'us-east-1',
     bucket: process.env.R2_BUCKET ?? '',
     accessKeyId: process.env.R2_ACCESS_KEY_ID ?? '',
     secretAccessKey: process.env.R2_SECRET_ACCESS_KEY ?? '',

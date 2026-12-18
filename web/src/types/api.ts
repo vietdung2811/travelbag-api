@@ -1,0 +1,166 @@
+export type ApiErrorPayload = {
+  code: string;
+  message: string;
+  errors?: Record<string, string[]>;
+  currentVersion?: number;
+};
+
+export type AuthUser = {
+  id: string;
+  email: string;
+};
+
+export type AuthResponse = {
+  user: AuthUser;
+  accessToken: string;
+  accessTokenExpiresAt: string;
+};
+
+export type TripStatus = 'draft' | 'active' | 'completed';
+export type TripRole = 'owner' | 'editor' | 'member';
+export type PlaceProvider = 'manual' | 'google' | 'vietmap';
+export type PlaceActivity =
+  | 'sightseeing'
+  | 'dining'
+  | 'cafe'
+  | 'shopping'
+  | 'lodging'
+  | 'photo'
+  | 'entertainment'
+  | 'worship'
+  | 'beach'
+  | 'outdoor'
+  | 'other';
+
+export type TripSummary = {
+  id: string;
+  name: string;
+  startDate: string;
+  numberOfDays: number;
+  status: TripStatus;
+  role: TripRole;
+  memberCount: number;
+  stopCount: number;
+  previewPlaceNames: string[];
+  previewHasGoogleAttribution: boolean;
+  startedAt: string | null;
+  completedAt: string | null;
+};
+
+export type TripPlace = {
+  id: string;
+  dayId: string;
+  position: number;
+  name: string | null;
+  note: string | null;
+  provider: string;
+  providerPlaceId: string | null;
+  placeId: string | null;
+  address: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  photo: string | null;
+  startTime: string | null;
+  endTime: string | null;
+  activity: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type TripDay = {
+  id: string;
+  tripId: string;
+  dayNumber: number;
+  date: string;
+  version: number;
+  places: TripPlace[];
+};
+
+export type TripDetail = {
+  id: string;
+  name: string;
+  startDate: string;
+  numberOfDays: number;
+  days: TripDay[];
+  status: TripStatus;
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+  role: TripRole;
+  memberCount: number;
+  note: string | null;
+  startedAt: string | null;
+  completedAt: string | null;
+};
+
+export type CreateTripInput = {
+  id: string;
+  name: string;
+  startDate: string;
+  numberOfDays: number;
+  days: Array<{
+    id: string;
+    dayNumber: number;
+    date: string;
+    places: [];
+  }>;
+  note?: string;
+};
+
+export type PlaceLocationBias = {
+  latitude: number;
+  longitude: number;
+  radiusMeters: number;
+};
+
+export type PlaceAutocompleteSuggestion = {
+  providerPlaceId: string;
+  text: string;
+  mainText: string;
+  secondaryText: string;
+};
+
+export type PlaceAutocompleteResponse = {
+  suggestions: PlaceAutocompleteSuggestion[];
+  provider: 'google';
+  requiresGoogleAttribution: boolean;
+};
+
+export type PlaceDetailsResponse = {
+  provider: 'google';
+  providerPlaceId: string;
+  name: string;
+  address: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  photo: string | null;
+  rating: number | null;
+  userRatingCount: number | null;
+  requiresGoogleAttribution: boolean;
+};
+
+export type AddTripPlaceInput = {
+  id?: string;
+  name: string;
+  note?: string;
+  provider?: PlaceProvider;
+  providerPlaceId?: string;
+  address?: string;
+  latitude?: number;
+  longitude?: number;
+  photo?: string;
+  startTime?: string;
+  endTime?: string;
+  activity?: PlaceActivity;
+  expectedVersion: number;
+};
+
+export type UpdateTripPlaceInput = {
+  name?: string;
+  note?: string;
+  address?: string;
+  startTime?: string;
+  endTime?: string;
+  activity?: PlaceActivity;
+  expectedVersion: number;
+};

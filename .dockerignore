@@ -7,5 +7,6 @@ coverage
 docs
 load-test
 test
+web
 *.md
 *.log

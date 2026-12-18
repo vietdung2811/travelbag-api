@@ -8,6 +8,7 @@ Kiến trúc một app Nest với hai entrypoint (`src/main.ts` cho HTTP API, `s
 
 | Thành phần | Chọn |
 | --- | --- |
+| Frontend | React 19 + TypeScript + Vite + Tailwind CSS v4 + TanStack Query + React Router (`web/`) |
 | Runtime | Node 22+, NestJS 11 |
 | Ngôn ngữ | TypeScript strict (`strictNullChecks`, `noImplicitAny`, ...) |
 | CSDL | MongoDB qua `@nestjs/mongoose` |
@@ -70,6 +71,7 @@ npm run seed                  # tuỳ chọn: tạo owner@travelbag.app / editor
 npm run start:dev
 ```
 
+- Web App (ReactJS): http://localhost:5173 (chạy `npm --prefix web run dev` hoặc `docker compose up -d --wait`)
 - API: http://localhost:5003/v1
 - Demo UI tối giản: http://localhost:5003/demo
 - Swagger: http://localhost:5003/docs
@@ -95,6 +97,9 @@ Nếu Mongo không chạy, app sẽ fail ngay khi boot (Mongoose không kết n�
 | `npm run lint` | ESLint + tự fix |
 | `npm run format` | Prettier |
 | `npm run seed` | seed dữ liệu mẫu |
+| `npm --prefix web run dev` | chạy ReactJS web app local (proxy `/v1` sang `:5003`) |
+| `npm --prefix web run build` | typecheck + build production bundle cho `web/` |
+| `npm --prefix web test` | chạy unit/component test (Vitest) cho `web/` |
 
 `npm test` chỉ chạy unit test trong `src/`. `npm run test:e2e` cần `MONGODB_URI` + `JWT_SIGNING_KEY` trỏ tới Mongo thật (hoặc một `mongodb-memory-server` đang chạy); không có biến môi trường thì bộ e2e tự skip chứ không fail.
 
