@@ -107,6 +107,35 @@ export type CreateTripInput = {
   note?: string;
 };
 
+export type UpdateTripInput = {
+  name?: string;
+  startDate?: string;
+  numberOfDays?: number;
+  note?: string;
+  days?: Array<{
+    id: string;
+    dayNumber: number;
+    date: string;
+    places: Array<{
+      id: string;
+      position: number;
+      name?: string;
+      note?: string;
+      provider: string;
+      providerPlaceId?: string;
+      placeId?: string;
+      address?: string;
+      latitude?: number;
+      longitude?: number;
+      photo?: string;
+      startTime?: string;
+      endTime?: string;
+      activity?: string;
+    }>;
+  }>;
+  expectedVersion: number;
+};
+
 export type PlaceLocationBias = {
   latitude: number;
   longitude: number;

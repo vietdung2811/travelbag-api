@@ -157,4 +157,50 @@ describe('TripDetailPage', () => {
       screen.getByRole('button', { name: 'Tải bản mới nhất' }),
     ).toBeInTheDocument();
   });
+
+  it('lets owner edit trip name and note with expectedVersion', async () => {
+    setAccessToken('token');
+    let patchBody: Record<string, unknown> | null = null;
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
+      if (init?.method === 'PATCH') {
+        patchBody = JSON.parse(String(init.body ?? '{}')) as Record<
+          string,
+          unknown
+        >;
+        return new Response(
+          JSON.stringify({
+            ...makeTrip('owner'),
+            name: 'Đà Lạt 4 ngày',
+            note: 'Đi tối thứ 5',
+            version: 2,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      return new Response(JSON.stringify(makeTrip('owner')), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    });
+
+    const user = userEvent.setup();
+    renderDetail();
+
+    expect(await screen.findByText('Đà Lạt 3 ngày')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Chỉnh sửa' }));
+
+    const nameInput = screen.getByLabelText('Tên chuyến đi');
+    await user.clear(nameInput);
+    await user.type(nameInput, 'Đà Lạt 4 ngày');
+    await user.type(screen.getByLabelText('Ghi chú chung'), 'Đi tối thứ 5');
+    await user.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
+
+    expect(await screen.findByText('Đà Lạt 4 ngày')).toBeInTheDocument();
+    expect(patchBody).toMatchObject({
+      name: 'Đà Lạt 4 ngày',
+      note: 'Đi tối thứ 5',
+      expectedVersion: 1,
+    });
+  });
 });

@@ -5,6 +5,7 @@ import type {
   TripDay,
   TripDetail,
   TripSummary,
+  UpdateTripInput,
   UpdateTripPlaceInput,
 } from '../../types/api';
 
@@ -17,6 +18,12 @@ export const fetchTripDetail = (tripId: string) =>
 export const createTripApi = (input: CreateTripInput) =>
   apiRequest<TripDetail>('/v1/trips', {
     method: 'POST',
+    body: input,
+  });
+
+export const updateTripApi = (tripId: string, input: UpdateTripInput) =>
+  apiRequest<TripDetail>(`/v1/trips/${encodeURIComponent(tripId)}`, {
+    method: 'PATCH',
     body: input,
   });
 
