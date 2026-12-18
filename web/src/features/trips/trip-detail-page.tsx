@@ -20,12 +20,13 @@ import {
   Calendar,
   CheckCircle2,
   Map as MapIcon,
+  Pencil,
   Play,
   RefreshCw,
   Users,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { AppShell } from '../../components/app-shell';
 import { ApiClientError } from '../../lib/api-client';
 import {
@@ -38,18 +39,22 @@ import type {
   AddTripPlaceInput,
   TripDay,
   TripDetail,
+  UpdateTripInput,
   UpdateTripPlaceInput,
 } from '../../types/api';
+import { EditTripModal } from './edit-trip-modal';
 import { ItineraryMap, type MapStop } from './itinerary-map';
 import { PlaceSearchBox } from './place-search-box';
 import { SortableStopCard } from './sortable-stop-card';
 import {
   addTripPlaceApi,
   completeTripApi,
+  deleteTripApi,
   fetchTripDetail,
   removeTripPlaceApi,
   reorderTripPlacesApi,
   startTripApi,
+  updateTripApi,
   updateTripPlaceApi,
 } from './trips-api';
 
@@ -70,12 +75,14 @@ const replaceDayInTrip = (trip: TripDetail, updatedDay: TripDay): TripDetail => 
 
 export const TripDetailPage = () => {
   const { tripId = '' } = useParams();
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
 
   const [activeTab, setActiveTab] = useState<WorkspaceTab>('itinerary');
   const [selectedDayId, setSelectedDayId] = useState<string>('');
   const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null);
   const [mapScope, setMapScope] = useState<'day' | 'trip'>('day');
+  const [editModalOpen, setEditModalOpen] = useState(false);
   const [conflictMessage, setConflictMessage] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -284,6 +291,26 @@ export const TripDetailPage = () => {
     onError: handleMutationError,
   });
 
+  const updateTripMutation = useMutation({
+    mutationFn: (payload: UpdateTripInput) => updateTripApi(tripId, payload),
+    onSuccess: (updatedTrip) => {
+      setConflictMessage(null);
+      setActionError(null);
+      queryClient.setQueryData(queryKey, updatedTrip);
+      void queryClient.invalidateQueries({ queryKey: ['trips', 'summaries'] });
+    },
+    onError: handleMutationError,
+  });
+
+  const deleteTripMutation = useMutation({
+    mutationFn: (version: number) => deleteTripApi(tripId, version),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['trips', 'summaries'] });
+      navigate('/trips', { replace: true });
+    },
+    onError: handleMutationError,
+  });
+
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(KeyboardSensor, {
@@ -389,7 +416,17 @@ export const TripDetailPage = () => {
                 </div>
 
                 {trip.role === 'owner' || trip.role === 'editor' ? (
-                  <div className="flex shrink-0 items-center gap-2">
+                  <div className="flex shrink-0 flex-wrap items-center gap-2">
+                    {trip.status !== 'completed' ? (
+                      <button
+                        type="button"
+                        onClick={() => setEditModalOpen(true)}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-black/12 bg-white px-3.5 py-2 text-xs font-medium text-[#1A1917] transition-colors hover:bg-[#F7F6F2]"
+                      >
+                        <Pencil className="h-3.5 w-3.5 text-[#57534E]" strokeWidth={1.7} />
+                        <span>Chỉnh sửa</span>
+                      </button>
+                    ) : null}
                     {trip.status === 'draft' ? (
                       <button
                         type="button"
@@ -672,6 +709,21 @@ export const TripDetailPage = () => {
                 </p>
               </section>
             )}
+
+            <EditTripModal
+              key={`${trip.id}-${trip.version}-${editModalOpen ? 'open' : 'closed'}`}
+              trip={trip}
+              open={editModalOpen}
+              onClose={() => setEditModalOpen(false)}
+              isSubmitting={updateTripMutation.isPending}
+              isDeleting={deleteTripMutation.isPending}
+              onSubmit={async (payload) => {
+                await updateTripMutation.mutateAsync(payload);
+              }}
+              onDelete={() => {
+                deleteTripMutation.mutate(trip.version);
+              }}
+            />
           </>
         )}
       </div>

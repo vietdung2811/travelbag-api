@@ -1,4 +1,10 @@
-import type { CreateTripInput, TripRole, TripStatus } from '../types/api';
+import type {
+  CreateTripInput,
+  TripDay,
+  TripRole,
+  TripStatus,
+  UpdateTripInput,
+} from '../types/api';
 
 export const addDaysToIsoDate = (isoDate: string, offset: number): string => {
   const date = new Date(`${isoDate}T00:00:00.000Z`);
@@ -43,6 +49,43 @@ export const buildCreateTripPayload = (input: {
     ...(trimmedNote ? { note: trimmedNote } : {}),
   };
 };
+
+export const buildUpdatedTripDays = (
+  existingDays: TripDay[],
+  startDate: string,
+  numberOfDays: number,
+): NonNullable<UpdateTripInput['days']> =>
+  Array.from({ length: numberOfDays }, (_, index) => {
+    const dayNumber = index + 1;
+    const existing = existingDays.find((day) => day.dayNumber === dayNumber);
+    return {
+      id: existing?.id ?? `day-${dayNumber}`,
+      dayNumber,
+      date: addDaysToIsoDate(startDate, index),
+      places: (existing?.places ?? []).map((place, position) => ({
+        id: place.id,
+        position,
+        provider: place.provider,
+        ...(place.name ? { name: place.name } : {}),
+        ...(place.note ? { note: place.note } : {}),
+        ...(place.providerPlaceId
+          ? { providerPlaceId: place.providerPlaceId }
+          : {}),
+        ...(place.placeId ? { placeId: place.placeId } : {}),
+        ...(place.address ? { address: place.address } : {}),
+        ...(typeof place.latitude === 'number'
+          ? { latitude: place.latitude }
+          : {}),
+        ...(typeof place.longitude === 'number'
+          ? { longitude: place.longitude }
+          : {}),
+        ...(place.photo ? { photo: place.photo } : {}),
+        ...(place.startTime ? { startTime: place.startTime } : {}),
+        ...(place.endTime ? { endTime: place.endTime } : {}),
+        ...(place.activity ? { activity: place.activity } : {}),
+      })),
+    };
+  });
 
 export const formatDateVi = (isoDate: string): string => {
   const [year, month, day] = isoDate.split('-');
