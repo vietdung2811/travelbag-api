@@ -127,3 +127,8 @@ export const tripRoleLabel = (role: TripRole): string => {
       return 'Chỉ xem lịch trình';
   }
 };
+
+const vndFormatter = new Intl.NumberFormat('vi-VN');
+
+export const formatVnd = (amountMinor: number): string =>
+  `${vndFormatter.format(amountMinor)} ₫`;

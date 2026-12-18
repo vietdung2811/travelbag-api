@@ -10,6 +10,8 @@ import { configuration } from './config/configuration';
 import { validateEnv } from './config/env.validation';
 import { DatabaseModule } from './database/database.module';
 import { AuthModule } from './modules/auth/auth.module';
+import { ChecklistsModule } from './modules/checklists/checklists.module';
+import { ExpensesModule } from './modules/expenses/expenses.module';
 import { FriendsModule } from './modules/friends/friends.module';
 import { HealthModule } from './modules/health/health.module';
 import { MetricsModule } from './modules/health/metrics.module';
@@ -49,6 +51,8 @@ import { UsersModule } from './modules/users/users.module';
     NotificationsModule,
     PlacesModule,
     TripsModule,
+    ChecklistsModule,
+    ExpensesModule,
     ProfileModule,
     FriendsModule,
     SocialModule,

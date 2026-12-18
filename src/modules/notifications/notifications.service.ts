@@ -196,7 +196,8 @@ export class NotificationsService {
 
     if (
       row.kind === NotificationKind.MemoryReaction ||
-      row.kind === NotificationKind.FriendCheckin
+      row.kind === NotificationKind.FriendCheckin ||
+      row.kind === NotificationKind.ChecklistAssigned
     ) {
       if (!row.tripId) {
         return false;
@@ -256,6 +257,8 @@ export class NotificationsService {
         return `${actorName} saved your itinerary${suffix}`;
       case NotificationKind.ItineraryCopy:
         return `${actorName} used your itinerary${suffix}`;
+      case NotificationKind.ChecklistAssigned:
+        return `${actorName} assigned you a checklist item${suffix}`;
     }
   }
 }
