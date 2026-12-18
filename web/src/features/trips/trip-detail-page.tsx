@@ -44,6 +44,8 @@ import type {
 } from '../../types/api';
 import { EditTripModal } from './edit-trip-modal';
 import { ItineraryMap, type MapStop } from './itinerary-map';
+import { MembersTab } from './members-tab';
+import { PhotosTab } from './photos-tab';
 import { PlaceSearchBox } from './place-search-box';
 import { SortableStopCard } from './sortable-stop-card';
 import {
@@ -62,10 +64,10 @@ type WorkspaceTab = 'itinerary' | 'photos' | 'checklist' | 'expenses' | 'members
 
 const WORKSPACE_TABS: Array<{ id: WorkspaceTab; label: string; ready: boolean }> = [
   { id: 'itinerary', label: 'Lịch trình & Bản đồ', ready: true },
-  { id: 'photos', label: 'Ảnh', ready: false },
+  { id: 'photos', label: 'Ảnh', ready: true },
   { id: 'checklist', label: 'Checklist', ready: false },
   { id: 'expenses', label: 'Chia tiền', ready: false },
-  { id: 'members', label: 'Thành viên', ready: false },
+  { id: 'members', label: 'Thành viên', ready: true },
 ];
 
 const replaceDayInTrip = (trip: TripDetail, updatedDay: TripDay): TripDetail => ({
@@ -698,6 +700,10 @@ export const TripDetailPage = () => {
                   </div>
                 </aside>
               </div>
+            ) : activeTab === 'photos' ? (
+              <PhotosTab trip={trip} />
+            ) : activeTab === 'members' ? (
+              <MembersTab trip={trip} />
             ) : (
               <section className="rounded-2xl border border-dashed border-black/12 bg-white p-8 text-center">
                 <p className="text-sm font-medium text-[#1A1917]">

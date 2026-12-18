@@ -32,7 +32,7 @@ import { UsersModule } from './modules/users/users.module';
     ThrottlerModule.forRoot({
       throttlers: [
         { name: 'trip-sharing', ttl: 60_000, limit: 60 },
-        { name: 'photo-upload', ttl: 60_000, limit: 10 },
+        { name: 'photo-upload', ttl: 60_000, limit: 40 },
         { name: 'tracking', ttl: 60_000, limit: 60 },
         { name: 'auth', ttl: 60_000, limit: 20 },
         { name: 'auth-reset', ttl: 900_000, limit: 5 },

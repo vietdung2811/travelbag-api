@@ -1,13 +1,19 @@
 import { AlertCircle } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { authErrorMessage } from './auth-api';
 import { useAuth } from './auth-store';
 import { AuthLayout } from './auth-layout';
 
+type LocationState = {
+  from?: { pathname?: string; search?: string };
+};
+
 export const RegisterPage = () => {
   const { register } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const state = (location.state ?? {}) as LocationState;
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -27,7 +33,10 @@ export const RegisterPage = () => {
     setSubmitting(true);
     try {
       await register(email, password);
-      navigate('/trips', { replace: true });
+      const target = state.from?.pathname
+        ? `${state.from.pathname}${state.from.search ?? ''}`
+        : '/trips';
+      navigate(target, { replace: true });
     } catch (err) {
       setError(authErrorMessage(err));
     } finally {
