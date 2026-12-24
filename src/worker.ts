@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
+import { SentryService } from './common/observability/sentry.service';
 import { EmailQueue } from './modules/auth/email.queue';
 import { PasswordResetMailer } from './modules/auth/password-reset-mailer.service';
 import { MediaProcessor } from './modules/media/media.processor';
@@ -20,6 +21,7 @@ async function bootstrap(): Promise<void> {
   const notificationsService = context.get(NotificationsService);
   const emailQueue = context.get(EmailQueue);
   const mailer = context.get(PasswordResetMailer);
+  const sentry = context.get(SentryService);
   const stop = new AbortController();
 
   const shutdown = (signalName: string) => {
@@ -40,19 +42,25 @@ async function bootstrap(): Promise<void> {
 
   logger.log('Background worker is listening (media, notifications, emails)');
 
-  await Promise.all([
-    mediaQueue.consume((job) => mediaProcessor.process(job), stop.signal),
-    notificationsQueue.consume(async (job) => {
-      await notificationsService.persist(job);
-    }, stop.signal),
-    emailQueue.consume(async (job) => {
-      await mailer.deliverResetLink(
-        job.toEmail,
-        job.resetUrl,
-        job.expiresInMinutes,
-      );
-    }, stop.signal),
-  ]);
+  try {
+    await Promise.all([
+      mediaQueue.consume((job) => mediaProcessor.process(job), stop.signal),
+      notificationsQueue.consume(async (job) => {
+        await notificationsService.persist(job);
+      }, stop.signal),
+      emailQueue.consume(async (job) => {
+        await mailer.deliverResetLink(
+          job.toEmail,
+          job.resetUrl,
+          job.expiresInMinutes,
+        );
+      }, stop.signal),
+    ]);
+  } catch (error) {
+    sentry.captureException(error, { component: 'worker' });
+    await sentry.flush();
+    throw error;
+  }
 
   await context.close();
   logger.log('Background worker stopped cleanly');

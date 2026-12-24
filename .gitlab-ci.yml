@@ -5,10 +5,12 @@ workflow:
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_PIPELINE_SOURCE == "schedule"
 
 stages:
   - validate
   - test
+  - ops
 
 variables:
   NPM_CONFIG_CACHE: $CI_PROJECT_DIR/.npm
@@ -89,3 +91,11 @@ backend:e2e:
   script:
     - node -e "const net=require('node:net');(async()=>{for(let i=0;i<30;i++){try{await new Promise((res,rej)=>{const s=net.connect(27017,'mongo',()=>{s.end();res();});s.on('error',rej);});return;}catch{await new Promise(r=>setTimeout(r,1000));}}process.exit(1);})()"
     - npm run test:e2e
+
+ops:backup-mongo:
+  extends: .node_job
+  stage: ops
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+  script:
+    - node scripts/backup-mongo.mjs

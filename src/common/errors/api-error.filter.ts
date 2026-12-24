@@ -5,8 +5,10 @@ import {
   HttpException,
   HttpStatus,
   Logger,
+  Optional,
 } from '@nestjs/common';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
+import { SentryService } from '../observability/sentry.service';
 import { ApiError } from './api-error';
 
 const isMongoDuplicateKeyError = (exception: unknown): boolean => {
@@ -25,8 +27,15 @@ const isMongoDuplicateKeyError = (exception: unknown): boolean => {
 export class ApiErrorFilter implements ExceptionFilter {
   private readonly logger = new Logger(ApiErrorFilter.name);
 
+  constructor(@Optional() private readonly sentry?: SentryService) {}
+
   catch(exception: unknown, host: ArgumentsHost): void {
-    const response = host.switchToHttp().getResponse<Response>();
+    const http = host.switchToHttp();
+    const request =
+      typeof http.getRequest === 'function'
+        ? http.getRequest<Request>()
+        : undefined;
+    const response = http.getResponse<Response>();
 
     if (exception instanceof ApiError) {
       response.status(exception.status).json(exception.toBody());
@@ -53,8 +62,26 @@ export class ApiErrorFilter implements ExceptionFilter {
       return;
     }
 
+    const requestIdHeader = response.getHeader?.('X-Request-Id');
+    const requestId =
+      typeof requestIdHeader === 'string' ? requestIdHeader : undefined;
+    this.sentry?.captureException(exception, {
+      requestId,
+      method: request?.method,
+      path: request?.path,
+    });
     this.logger.error(
-      exception instanceof Error ? exception.stack : String(exception),
+      JSON.stringify({
+        level: 'error',
+        ts: new Date().toISOString(),
+        requestId: requestId ?? null,
+        method: request?.method ?? null,
+        path: request?.path ?? null,
+        error:
+          exception instanceof Error
+            ? (exception.stack ?? exception.message)
+            : String(exception),
+      }),
     );
     response
       .status(HttpStatus.INTERNAL_SERVER_ERROR)

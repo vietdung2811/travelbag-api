@@ -35,9 +35,11 @@ describeWithDatabase('HTTP (e2e)', () => {
     app.setGlobalPrefix('v1', {
       exclude: [
         { path: 'health', method: RequestMethod.GET },
+        { path: 'health/ready', method: RequestMethod.GET },
         { path: 'health/kafka', method: RequestMethod.GET },
         { path: 'metrics', method: RequestMethod.GET },
         { path: 'v1/health', method: RequestMethod.GET },
+        { path: 'v1/health/ready', method: RequestMethod.GET },
         { path: 'v1/health/kafka', method: RequestMethod.GET },
       ],
     });
@@ -63,6 +65,11 @@ describeWithDatabase('HTTP (e2e)', () => {
 
     const v1Health = await request(server).get('/v1/health').expect(200);
     expect(bodyOf<HealthBody>(v1Health).status).toBe('ok');
+
+    const ready = await request(server).get('/health/ready').expect(200);
+    expect(bodyOf<{ status: string }>(ready).status).toBe('ready');
+    expect(ready.headers['x-request-id']).toBeTruthy();
+    expect(ready.headers['x-app-version']).toBeTruthy();
 
     const kafkaHealth = await request(server).get('/health/kafka').expect(200);
     expect(['disabled', 'ok']).toContain(
