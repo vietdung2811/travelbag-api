@@ -19,6 +19,7 @@ import { MediaModule } from './modules/media/media.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { PlacesModule } from './modules/places/places.module';
 import { ProfileModule } from './modules/profile/profile.module';
+import { RealtimeModule } from './modules/realtime/realtime.module';
 import { SocialModule } from './modules/social/social.module';
 import { TripsModule } from './modules/trips/trips.module';
 import { UsersModule } from './modules/users/users.module';
@@ -53,6 +54,7 @@ import { UsersModule } from './modules/users/users.module';
     TripsModule,
     ChecklistsModule,
     ExpensesModule,
+    RealtimeModule,
     ProfileModule,
     FriendsModule,
     SocialModule,

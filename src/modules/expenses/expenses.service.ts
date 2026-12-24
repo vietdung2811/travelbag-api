@@ -1,7 +1,8 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { ApiError } from '../../common/errors/api-error';
 import { TripRole } from '../../shared/enums/trip-role.enum';
+import { RealtimeEventsService } from '../realtime/realtime.events';
 import { Trip } from '../trips/trip.schema';
 import { TripsRepository } from '../trips/trips.repository';
 import { displayNameOf } from '../users/user-names';
@@ -40,6 +41,7 @@ export class ExpensesService {
     private readonly repository: ExpensesRepository,
     private readonly trips: TripsRepository,
     private readonly users: UsersRepository,
+    @Optional() private readonly realtime?: RealtimeEventsService,
   ) {}
 
   async list(trip: Trip, userId: string): Promise<TripExpensesListResponseDto> {
@@ -185,6 +187,12 @@ export class ExpensesService {
       throw error;
     }
 
+    await this.realtime?.emitTripEvent(trip.id, 'expense:updated', {
+      tripId: trip.id,
+      expenseId: created.id,
+      actorId: userId,
+    });
+
     const names = await this.resolveNames(
       this.collectUserIds(trip, [created], []),
     );
@@ -325,6 +333,13 @@ export class ExpensesService {
       );
     }
 
+    await this.realtime?.emitTripEvent(trip.id, 'expense:updated', {
+      tripId: trip.id,
+      expenseId: updated.id,
+      actorId: userId,
+      version: updated.version,
+    });
+
     const names = await this.resolveNames(
       this.collectUserIds(trip, [updated], []),
     );
@@ -355,6 +370,11 @@ export class ExpensesService {
     }
 
     await this.repository.deleteExpense(trip.id, expenseId);
+    await this.realtime?.emitTripEvent(trip.id, 'expense:updated', {
+      tripId: trip.id,
+      expenseId,
+      actorId: userId,
+    });
   }
 
   async createSettlement(
@@ -421,6 +441,12 @@ export class ExpensesService {
       throw error;
     }
 
+    await this.realtime?.emitTripEvent(trip.id, 'expense:updated', {
+      tripId: trip.id,
+      settlementId: created.id,
+      actorId: userId,
+    });
+
     const names = await this.resolveNames(
       this.collectUserIds(trip, [], [created]),
     );
@@ -454,6 +480,11 @@ export class ExpensesService {
     }
 
     await this.repository.deleteSettlement(trip.id, settlementId);
+    await this.realtime?.emitTripEvent(trip.id, 'expense:updated', {
+      tripId: trip.id,
+      settlementId,
+      actorId: userId,
+    });
   }
 
   private tripMemberIds(trip: Trip): string[] {

@@ -1,7 +1,12 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as amqp from 'amqplib';
-import type { Channel, ChannelModel, ConsumeMessage } from 'amqplib';
+import type {
+  Channel,
+  ChannelModel,
+  ConfirmChannel,
+  ConsumeMessage,
+} from 'amqplib';
 import type { MediaConfig } from '../../config/configuration';
 import { RETRY_DELAY_MS } from './media.constants';
 
@@ -9,33 +14,40 @@ export type MediaJob = { mediaId: string; ownerId: string };
 export type JobOutcome = 'done' | 'retry' | 'failed';
 
 @Injectable()
-export class MediaQueue {
+export class MediaQueue implements OnModuleDestroy {
   private readonly logger = new Logger(MediaQueue.name);
   private readonly config: MediaConfig;
   private readonly retryQueue: string;
+  private publishConnection: ChannelModel | null = null;
+  private publishChannel: ConfirmChannel | null = null;
+  private queueAsserted = false;
 
   constructor(config: ConfigService) {
     this.config = config.getOrThrow<MediaConfig>('media');
     this.retryQueue = `${this.config.queue}.retry`;
   }
 
+  async onModuleDestroy(): Promise<void> {
+    const channel = this.publishChannel;
+    const connection = this.publishConnection;
+    this.publishChannel = null;
+    this.publishConnection = null;
+    this.queueAsserted = false;
+    await channel?.close().catch(() => undefined);
+    await connection?.close().catch(() => undefined);
+  }
+
   async publish(job: MediaJob): Promise<void> {
-    const connection = await this.connect();
-    try {
-      const channel = await connection.createChannel();
-      try {
-        await channel.assertQueue(this.config.queue, { durable: true });
-        channel.sendToQueue(
-          this.config.queue,
-          Buffer.from(JSON.stringify(job)),
-          { persistent: true },
-        );
-      } finally {
-        await channel.close();
-      }
-    } finally {
-      await connection.close();
+    const channel = await this.getPublishChannel();
+    if (!this.queueAsserted) {
+      await channel.assertQueue(this.config.queue, { durable: true });
+      this.queueAsserted = true;
     }
+    channel.sendToQueue(this.config.queue, Buffer.from(JSON.stringify(job)), {
+      persistent: true,
+      contentType: 'application/json',
+    });
+    await channel.waitForConfirms();
   }
 
   async consume(
@@ -56,24 +68,40 @@ export class MediaQueue {
     await channel.assertQueue(this.config.deadLetterQueue, { durable: true });
     await channel.prefetch(1);
 
-    await channel.consume(
+    const inFlight = new Set<Promise<void>>();
+
+    const { consumerTag } = await channel.consume(
       this.config.queue,
       (message) => {
         if (!message) {
           return;
         }
-        void this.handle(channel, message, handler);
+        const task = this.handle(channel, message, handler).finally(() => {
+          inFlight.delete(task);
+        });
+        inFlight.add(task);
       },
       { noAck: false },
     );
 
     this.logger.log(`Consuming ${this.config.queue}`);
     await new Promise<void>((resolve) => {
+      if (signal.aborted) {
+        resolve();
+        return;
+      }
       signal.addEventListener('abort', () => resolve(), { once: true });
     });
 
-    await channel.close();
-    await connection.close();
+    await channel.cancel(consumerTag).catch(() => undefined);
+    if (inFlight.size > 0) {
+      this.logger.log(
+        `Draining ${inFlight.size} in-flight media job(s) before shutdown`,
+      );
+      await Promise.allSettled([...inFlight]);
+    }
+    await channel.close().catch(() => undefined);
+    await connection.close().catch(() => undefined);
   }
 
   private async handle(
@@ -114,6 +142,33 @@ export class MediaQueue {
       });
       channel.ack(message);
     }
+  }
+
+  private async getPublishChannel(): Promise<ConfirmChannel> {
+    if (this.publishChannel && this.publishConnection) {
+      return this.publishChannel;
+    }
+
+    const connection = await this.connect();
+    connection.on('close', () => {
+      if (this.publishConnection === connection) {
+        this.publishConnection = null;
+        this.publishChannel = null;
+        this.queueAsserted = false;
+      }
+    });
+    connection.on('error', () => {
+      if (this.publishConnection === connection) {
+        this.publishConnection = null;
+        this.publishChannel = null;
+        this.queueAsserted = false;
+      }
+    });
+
+    const channel = await connection.createConfirmChannel();
+    this.publishConnection = connection;
+    this.publishChannel = channel;
+    return channel;
   }
 
   private async connect(): Promise<ChannelModel> {

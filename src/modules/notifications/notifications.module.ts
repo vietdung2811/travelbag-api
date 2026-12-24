@@ -6,6 +6,7 @@ import { Trip, TripSchema } from '../trips/trip.schema';
 import { UsersModule } from '../users/users.module';
 import { Notification, NotificationSchema } from './notification.schema';
 import { NotificationsController } from './notifications.controller';
+import { NotificationsQueue } from './notifications.queue';
 import { NotificationsRepository } from './notifications.repository';
 import { NotificationsService } from './notifications.service';
 import { PushDevicesController } from './push-devices.controller';
@@ -21,7 +22,11 @@ import { PushDevicesController } from './push-devices.controller';
     ]),
   ],
   controllers: [NotificationsController, PushDevicesController],
-  providers: [NotificationsRepository, NotificationsService],
-  exports: [NotificationsService],
+  providers: [
+    NotificationsRepository,
+    NotificationsService,
+    NotificationsQueue,
+  ],
+  exports: [NotificationsService, NotificationsQueue],
 })
 export class NotificationsModule {}

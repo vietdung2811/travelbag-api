@@ -1,8 +1,9 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { ApiError } from '../../common/errors/api-error';
 import { PlaceProvider } from '../../shared/enums/place-provider.enum';
 import { TripStatus } from '../../shared/enums/trip-status.enum';
+import { RealtimeEventsService } from '../realtime/realtime.events';
 import { AddTripPlaceDto } from './dto/add-trip-place.dto';
 import { TripPlaceFieldsDto } from './dto/trip-place-fields.dto';
 import { UpdateTripPlaceDto } from './dto/update-trip-place.dto';
@@ -20,7 +21,10 @@ type PlaceWrite = TripPlaceFieldsDto;
 
 @Injectable()
 export class ItineraryService {
-  constructor(private readonly itinerary: ItineraryRepository) {}
+  constructor(
+    private readonly itinerary: ItineraryRepository,
+    @Optional() private readonly realtime?: RealtimeEventsService,
+  ) {}
 
   findByTrip(tripId: string): Promise<ItineraryDay[]> {
     return this.itinerary.findByTrip(tripId);
@@ -204,6 +208,12 @@ export class ItineraryService {
         current?.version,
       );
     }
+
+    await this.realtime?.emitTripEvent(day.tripId, 'itinerary:updated', {
+      tripId: day.tripId,
+      dayId: day.dayId,
+      version: updated.version,
+    });
 
     return toDayResponse(updated);
   }

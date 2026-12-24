@@ -6,6 +6,7 @@ import { JwtConfig } from '../../config/configuration';
 import { UsersModule } from '../users/users.module';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
+import { EmailQueue } from './email.queue';
 import {
   PasswordResetToken,
   PasswordResetTokenSchema,
@@ -34,7 +35,7 @@ import { RefreshSession, RefreshSessionSchema } from './refresh-session.schema';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, PasswordResetMailer],
-  exports: [AuthService],
+  providers: [AuthService, PasswordResetMailer, EmailQueue],
+  exports: [AuthService, PasswordResetMailer, EmailQueue],
 })
 export class AuthModule {}

@@ -16,6 +16,13 @@ vi.mock('../features/trips/itinerary-map', () => ({
   }) => <div data-testid="mock-map">Map stops: {stops.length}</div>,
 }));
 
+vi.mock('../features/trips/use-trip-realtime', () => ({
+  useTripRealtime: () => ({
+    connected: true,
+    onlineUsers: [{ userId: 'u1', name: 'Dũng' }],
+  }),
+}));
+
 const makeTrip = (role: TripDetail['role']): TripDetail => ({
   id: 'trip-1',
   name: 'Đà Lạt 3 ngày',

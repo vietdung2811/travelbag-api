@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import { isValidObjectId } from 'mongoose';
 import { ApiError } from '../../common/errors/api-error';
@@ -12,6 +12,7 @@ import {
   UnreadCountDto,
 } from './dto/notifications.dto';
 import { NotificationDocument, NotificationKind } from './notification.schema';
+import { NotificationsQueue } from './notifications.queue';
 import { NotificationsRepository } from './notifications.repository';
 
 export type DispatchNotificationInput = {
@@ -43,12 +44,34 @@ const stableEventId = (input: DispatchNotificationInput): string =>
 
 @Injectable()
 export class NotificationsService {
+  private readonly logger = new Logger(NotificationsService.name);
+
   constructor(
     private readonly repository: NotificationsRepository,
     private readonly users: UsersRepository,
+    @Optional() private readonly queue?: NotificationsQueue,
   ) {}
 
   async dispatch(input: DispatchNotificationInput): Promise<boolean> {
+    if (input.recipientId === input.actorId) {
+      return false;
+    }
+
+    if (this.queue?.enabled) {
+      try {
+        await this.queue.publish(input);
+        return true;
+      } catch (error) {
+        this.logger.warn(
+          `Falling back to inline notification write: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+    }
+
+    return this.persist(input);
+  }
+
+  async persist(input: DispatchNotificationInput): Promise<boolean> {
     if (input.recipientId === input.actorId) {
       return false;
     }

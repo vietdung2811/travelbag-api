@@ -1,8 +1,9 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { isValidObjectId } from 'mongoose';
 import { ApiError } from '../../common/errors/api-error';
 import { MemoryKind } from '../../shared/enums/memory-kind.enum';
 import { PlaceProvider } from '../../shared/enums/place-provider.enum';
+import { RealtimeEventsService } from '../realtime/realtime.events';
 import { UserDocument } from '../users/user.schema';
 import { displayNameOf } from '../users/user-names';
 import { UsersRepository } from '../users/users.repository';
@@ -71,6 +72,7 @@ export class TripMemoriesService {
     private readonly media: MediaService,
     private readonly places: PlacesService,
     private readonly notifications: NotificationsService,
+    @Optional() private readonly realtime?: RealtimeEventsService,
   ) {}
 
   async list(trip: Trip, userId: string): Promise<MemoryResponseDto[]> {
@@ -337,6 +339,12 @@ export class TripMemoriesService {
       );
     }
 
+    await this.realtime?.emitTripEvent(trip.id, 'memory:updated', {
+      tripId: trip.id,
+      memoryId: created.id,
+      actorId: userId,
+    });
+
     return this.view(
       trip,
       created,
@@ -397,6 +405,11 @@ export class TripMemoriesService {
       });
     }
     const updated = await this.memories.findOne(trip.id, memoryId);
+    await this.realtime?.emitTripEvent(trip.id, 'memory:updated', {
+      tripId: trip.id,
+      memoryId,
+      actorId: userId,
+    });
 
     return this.reactions(updated?.reactions ?? [], userId);
   }
@@ -469,6 +482,11 @@ export class TripMemoriesService {
       );
     }
     await this.memories.deleteOne(trip.id, memoryId);
+    await this.realtime?.emitTripEvent(trip.id, 'memory:updated', {
+      tripId: trip.id,
+      memoryId,
+      actorId: userId,
+    });
   }
 
   private async required(

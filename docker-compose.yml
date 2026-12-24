@@ -87,8 +87,14 @@ services:
       R2_ACCESS_KEY_ID: travelbag
       R2_SECRET_ACCESS_KEY: travelbag123
       RABBITMQ_URL: amqp://travelbag:travelbag@rabbitmq:5672
+      RABBITMQ_DURABLE_QUEUES: ${RABBITMQ_DURABLE_QUEUES:-true}
+      REALTIME_EXCHANGE: ${REALTIME_EXCHANGE:-travelbag.realtime}
       MEDIA_QUEUE: ${MEDIA_QUEUE:-travelbag.media}
       MEDIA_DLQ: ${MEDIA_DLQ:-travelbag.media.failed}
+      NOTIFICATIONS_QUEUE: ${NOTIFICATIONS_QUEUE:-travelbag.notifications}
+      NOTIFICATIONS_DLQ: ${NOTIFICATIONS_DLQ:-travelbag.notifications.failed}
+      EMAIL_QUEUE: ${EMAIL_QUEUE:-travelbag.emails}
+      EMAIL_DLQ: ${EMAIL_DLQ:-travelbag.emails.failed}
       KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-}
       KAFKA_IMPRESSIONS_TOPIC: ${KAFKA_IMPRESSIONS_TOPIC:-feed-impressions.v1}
       KAFKA_INTERACTIONS_TOPIC: ${KAFKA_INTERACTIONS_TOPIC:-feed-interactions.v1}
@@ -131,9 +137,17 @@ services:
       R2_BUCKET: travelbag-media
       R2_ACCESS_KEY_ID: travelbag
       R2_SECRET_ACCESS_KEY: travelbag123
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      MAIL_FROM: ${MAIL_FROM:-TravelBag <no-reply@travelbag.app>}
       RABBITMQ_URL: amqp://travelbag:travelbag@rabbitmq:5672
+      RABBITMQ_DURABLE_QUEUES: ${RABBITMQ_DURABLE_QUEUES:-true}
+      REALTIME_EXCHANGE: ${REALTIME_EXCHANGE:-travelbag.realtime}
       MEDIA_QUEUE: ${MEDIA_QUEUE:-travelbag.media}
       MEDIA_DLQ: ${MEDIA_DLQ:-travelbag.media.failed}
+      NOTIFICATIONS_QUEUE: ${NOTIFICATIONS_QUEUE:-travelbag.notifications}
+      NOTIFICATIONS_DLQ: ${NOTIFICATIONS_DLQ:-travelbag.notifications.failed}
+      EMAIL_QUEUE: ${EMAIL_QUEUE:-travelbag.emails}
+      EMAIL_DLQ: ${EMAIL_DLQ:-travelbag.emails.failed}
     depends_on:
       mongo:
         condition: service_healthy

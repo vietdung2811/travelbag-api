@@ -155,4 +155,31 @@ export class MediaRepository {
       )
       .exec();
   }
+
+  async findStuckJobs(
+    pendingOlderThan: Date,
+    now: Date,
+    limit = 100,
+  ): Promise<Array<{ id: string; ownerId: string }>> {
+    const docs = await this.model
+      .find(
+        {
+          $or: [
+            {
+              status: MediaStatus.Pending,
+              updatedAt: { $lte: pendingOlderThan },
+            },
+            {
+              status: MediaStatus.Processing,
+              leaseExpiresAt: { $lte: now },
+            },
+          ],
+        },
+        { id: 1, ownerId: 1, _id: 0 },
+      )
+      .limit(limit)
+      .lean<Array<{ id: string; ownerId: string }>>()
+      .exec();
+    return docs;
+  }
 }
