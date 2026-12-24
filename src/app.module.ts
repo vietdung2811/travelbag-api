@@ -6,6 +6,7 @@ import { ApiErrorFilter } from './common/errors/api-error.filter';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { EtagInterceptor } from './common/interceptors/etag.interceptor';
 import { MetricsInterceptor } from './common/interceptors/metrics.interceptor';
+import { RequestLoggingInterceptor } from './common/observability/request-logging.interceptor';
 import { configuration } from './config/configuration';
 import { validateEnv } from './config/env.validation';
 import { DatabaseModule } from './database/database.module';
@@ -63,6 +64,7 @@ import { UsersModule } from './modules/users/users.module';
   providers: [
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_FILTER, useClass: ApiErrorFilter },
+    { provide: APP_INTERCEPTOR, useClass: RequestLoggingInterceptor },
     { provide: APP_INTERCEPTOR, useClass: MetricsInterceptor },
     { provide: APP_INTERCEPTOR, useClass: EtagInterceptor },
   ],

@@ -9,6 +9,10 @@
       "destination": "https://travelbag-api-production.up.railway.app/health"
     },
     {
+      "source": "/health/:path*",
+      "destination": "https://travelbag-api-production.up.railway.app/health/:path*"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }

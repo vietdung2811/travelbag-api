@@ -66,6 +66,26 @@ export class HealthController {
   }
 
   @Public()
+  @Get('health/ready')
+  @ApiTags('health')
+  @ApiOperation({
+    summary: 'Zero-downtime readiness probe (returns 503 while draining)',
+  })
+  async ready(@Res() response: Response): Promise<void> {
+    const result = await this.health.checkReadiness();
+    response
+      .status(result.ready ? HttpStatus.OK : HttpStatus.SERVICE_UNAVAILABLE)
+      .json(result.body);
+  }
+
+  @Public()
+  @Get('v1/health/ready')
+  @ApiExcludeEndpoint()
+  async readyV1(@Res() response: Response): Promise<void> {
+    await this.ready(response);
+  }
+
+  @Public()
   @Get('health/kafka')
   @ApiTags('health')
   @ApiOperation({ summary: 'Kafka broker connectivity probe' })
@@ -89,6 +109,7 @@ export class HealthController {
   @ApiTags('metrics')
   @ApiOperation({ summary: 'Prometheus metrics exposition' })
   async prometheus(@Res() response: Response): Promise<void> {
+    await this.health.refreshDlqMetrics();
     response.setHeader('Content-Type', this.metrics.contentType);
     response.status(HttpStatus.OK).send(await this.metrics.render());
   }

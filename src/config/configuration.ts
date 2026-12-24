@@ -64,6 +64,13 @@ export type QueuesConfig = {
   emailDlq: string;
 };
 
+export type ObservabilityConfig = {
+  appVersion: string;
+  sentryDsn: string;
+  sentryEnvironment: string;
+  jsonLogs: boolean;
+};
+
 export type AppConfig = {
   port: number;
   corsOrigin: string | null;
@@ -77,6 +84,7 @@ export type AppConfig = {
   kafka: KafkaConfig;
   realtime: RealtimeConfig;
   queues: QueuesConfig;
+  observability: ObservabilityConfig;
 };
 
 export const configuration = (): AppConfig => ({
@@ -153,5 +161,16 @@ export const configuration = (): AppConfig => ({
       process.env.NOTIFICATIONS_DLQ ?? 'travelbag.notifications.failed',
     emailQueue: process.env.EMAIL_QUEUE ?? 'travelbag.emails',
     emailDlq: process.env.EMAIL_DLQ ?? 'travelbag.emails.failed',
+  },
+  observability: {
+    appVersion:
+      process.env.APP_VERSION ??
+      process.env.RAILWAY_GIT_COMMIT_SHA?.slice(0, 7) ??
+      '1.0.0',
+    sentryDsn: process.env.SENTRY_DSN ?? '',
+    sentryEnvironment:
+      process.env.SENTRY_ENVIRONMENT ?? process.env.NODE_ENV ?? 'development',
+    jsonLogs:
+      process.env.JSON_LOGS !== 'false' && process.env.NODE_ENV !== 'test',
   },
 });

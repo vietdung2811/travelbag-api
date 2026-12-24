@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import {
   Counter,
+  Gauge,
   Histogram,
   Registry,
   collectDefaultMetrics,
@@ -16,6 +17,8 @@ export class MetricsService {
   private readonly externalQuotaUsed: Counter<string>;
   private readonly externalQuotaBlocked: Counter<string>;
   private readonly placesCacheEvents: Counter<string>;
+  private readonly queueDlqDepth: Gauge<string>;
+  private readonly queueJobsTotal: Counter<string>;
 
   constructor() {
     collectDefaultMetrics({ register: this.registry });
@@ -62,6 +65,18 @@ export class MetricsService {
       labelNames: ['endpoint', 'outcome'],
       registers: [this.registry],
     });
+    this.queueDlqDepth = new Gauge({
+      name: 'travelbag_queue_dlq_messages',
+      help: 'Current message depth in RabbitMQ dead-letter queues.',
+      labelNames: ['queue'],
+      registers: [this.registry],
+    });
+    this.queueJobsTotal = new Counter({
+      name: 'travelbag_queue_jobs_total',
+      help: 'Background queue job outcomes.',
+      labelNames: ['queue', 'outcome'],
+      registers: [this.registry],
+    });
   }
 
   observeHttp(
@@ -97,6 +112,14 @@ export class MetricsService {
 
   recordPlacesCache(endpoint: string, outcome: 'hit' | 'miss'): void {
     this.placesCacheEvents.inc({ endpoint, outcome });
+  }
+
+  setQueueDlqDepth(queue: string, count: number): void {
+    this.queueDlqDepth.set({ queue }, count);
+  }
+
+  recordQueueJob(queue: string, outcome: 'done' | 'retry' | 'failed'): void {
+    this.queueJobsTotal.inc({ queue, outcome });
   }
 
   get contentType(): string {

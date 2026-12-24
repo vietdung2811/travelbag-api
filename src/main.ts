@@ -26,9 +26,11 @@ async function bootstrap(): Promise<void> {
   app.setGlobalPrefix('v1', {
     exclude: [
       { path: 'health', method: RequestMethod.GET },
+      { path: 'health/ready', method: RequestMethod.GET },
       { path: 'health/kafka', method: RequestMethod.GET },
       { path: 'metrics', method: RequestMethod.GET },
       { path: 'v1/health', method: RequestMethod.GET },
+      { path: 'v1/health/ready', method: RequestMethod.GET },
       { path: 'v1/health/kafka', method: RequestMethod.GET },
     ],
   });
