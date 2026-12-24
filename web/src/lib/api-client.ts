@@ -73,6 +73,7 @@ export const refreshSession = async (): Promise<AuthResponse | null> => {
         const response = await fetch(buildUrl('/v1/auth/refresh'), {
           method: 'POST',
           credentials: 'include',
+          cache: 'no-store',
         });
         if (!response.ok) {
           accessToken = null;
@@ -115,6 +116,7 @@ export const apiRequest = async <T>(
     return fetch(buildUrl(path), {
       method: options.method ?? 'GET',
       credentials: 'include',
+      cache: 'no-store',
       headers,
       body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
     });

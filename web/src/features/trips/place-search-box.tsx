@@ -39,6 +39,8 @@ const placesErrorMessage = (error: unknown): string => {
       return 'Dịch vụ tìm kiếm Google tạm thời không khả dụng. Hãy dùng chế độ thêm thủ công.';
     case 'PLACE_SEARCH_RATE_LIMITED':
       return 'Tìm kiếm quá nhanh. Vui lòng đợi vài giây rồi thử lại.';
+    case 'ITINERARY_VERSION_CONFLICT':
+      return 'Lịch trình vừa thay đổi. Hãy tải lại bản mới nhất rồi thử thêm lại.';
     default:
       return error.message;
   }
@@ -293,7 +295,7 @@ export const PlaceSearchBox = ({
       setManualOpen(false);
     } catch (error) {
       if (error instanceof ApiClientError) {
-        setManualError(error.message);
+        setManualError(placesErrorMessage(error));
       } else {
         setManualError('Không thể thêm địa điểm. Vui lòng thử lại.');
       }

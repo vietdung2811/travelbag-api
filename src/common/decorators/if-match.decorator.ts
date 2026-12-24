@@ -17,7 +17,8 @@ export const IfMatch = createParamDecorator(
     }
 
     const candidate = header.replace(/^W\//i, '').replace(/"/g, '').trim();
-    const version = Number(candidate);
+    const match = /^([1-9]\d*)(?:-d\d+(?:\.\d+)*)?$/.exec(candidate);
+    const version = match ? Number(match[1]) : Number.NaN;
 
     if (!Number.isInteger(version) || version < 1) {
       throw new ApiError(

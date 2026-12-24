@@ -74,4 +74,22 @@ describe('api-client', () => {
         err.currentVersion === 4,
     );
   });
+
+  it('disables browser HTTP caching on API requests with cache no-store', async () => {
+    setAccessToken('valid-token');
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(jsonResponse(200, { id: 't1', version: 1 }));
+
+    await apiRequest('/v1/trips/t1');
+
+    expect(fetchSpy).toHaveBeenCalledWith(
+      '/v1/trips/t1',
+      expect.objectContaining({
+        method: 'GET',
+        credentials: 'include',
+        cache: 'no-store',
+      }),
+    );
+  });
 });
