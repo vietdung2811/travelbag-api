@@ -1,8 +1,9 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { ApiError } from '../../common/errors/api-error';
 import { PlaceProvider } from '../../shared/enums/place-provider.enum';
 import { TripRole } from '../../shared/enums/trip-role.enum';
 import { TripStatus } from '../../shared/enums/trip-status.enum';
+import { RealtimeEventsService } from '../realtime/realtime.events';
 import { CreateTripDto, TripDestinationDto } from './dto/create-trip.dto';
 import { TripLifecycleDto } from './dto/trip-lifecycle.dto';
 import { UpdateTripDto } from './dto/update-trip.dto';
@@ -41,6 +42,7 @@ export class TripsService {
     private readonly trips: TripsRepository,
     private readonly itinerary: ItineraryService,
     private readonly memories: TripMemoriesRepository,
+    @Optional() private readonly realtime?: RealtimeEventsService,
   ) {}
 
   async list(userId: string) {
@@ -159,6 +161,11 @@ export class TripsService {
     const days = input.days
       ? await this.itinerary.replaceAll(updated, input.days)
       : await this.itinerary.findByTrip(trip.id);
+    await this.realtime?.emitTripEvent(trip.id, 'trip:updated', {
+      tripId: trip.id,
+      actorId: userId,
+      version: updated.version,
+    });
     return toTripResponse(updated, days, role);
   }
 
@@ -199,6 +206,11 @@ export class TripsService {
       }
     }
 
+    await this.realtime?.emitTripEvent(trip.id, 'trip:updated', {
+      tripId: trip.id,
+      actorId: userId,
+      version: updated.version,
+    });
     return toTripResponse(updated, days, role);
   }
 
@@ -226,6 +238,11 @@ export class TripsService {
       throw versionConflict((await this.trips.findById(trip.id))?.version);
     }
 
+    await this.realtime?.emitTripEvent(trip.id, 'trip:updated', {
+      tripId: trip.id,
+      actorId: userId,
+      version: updated.version,
+    });
     return toTripResponse(
       updated,
       await this.itinerary.findByTrip(trip.id),
@@ -259,6 +276,11 @@ export class TripsService {
 
     await this.itinerary.deleteByTrip(trip.id);
     await this.memories.deleteByTrip(trip.id);
+    await this.realtime?.emitTripEvent(trip.id, 'trip:updated', {
+      tripId: trip.id,
+      actorId: userId,
+      deleted: true,
+    });
   }
 
   private requireEditor(trip: Trip, userId: string): TripRole {

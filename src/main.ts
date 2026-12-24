@@ -21,7 +21,6 @@ async function bootstrap(): Promise<void> {
       crossOriginResourcePolicy: { policy: 'cross-origin' },
     }),
   );
-  app.enableShutdownHooks();
   app.use(cookieParser());
   app.useStaticAssets(join(process.cwd(), 'demo'), { prefix: '/demo/' });
   app.setGlobalPrefix('v1', {

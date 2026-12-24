@@ -51,6 +51,19 @@ export type KafkaConfig = {
   userContextTopic: string;
 };
 
+export type RealtimeConfig = {
+  exchange: string;
+  enabled: boolean;
+};
+
+export type QueuesConfig = {
+  durableAsyncEnabled: boolean;
+  notificationsQueue: string;
+  notificationsDlq: string;
+  emailQueue: string;
+  emailDlq: string;
+};
+
 export type AppConfig = {
   port: number;
   corsOrigin: string | null;
@@ -62,6 +75,8 @@ export type AppConfig = {
   places: PlacesConfig;
   mail: MailConfig;
   kafka: KafkaConfig;
+  realtime: RealtimeConfig;
+  queues: QueuesConfig;
 };
 
 export const configuration = (): AppConfig => ({
@@ -123,5 +138,20 @@ export const configuration = (): AppConfig => ({
     interactionsTopic:
       process.env.KAFKA_INTERACTIONS_TOPIC ?? 'feed-interactions.v1',
     userContextTopic: process.env.KAFKA_USER_CONTEXT_TOPIC ?? 'user-context.v1',
+  },
+  realtime: {
+    exchange: process.env.REALTIME_EXCHANGE ?? 'travelbag.realtime',
+    enabled: process.env.NODE_ENV !== 'test',
+  },
+  queues: {
+    durableAsyncEnabled:
+      process.env.RABBITMQ_DURABLE_QUEUES === 'true' &&
+      process.env.NODE_ENV !== 'test',
+    notificationsQueue:
+      process.env.NOTIFICATIONS_QUEUE ?? 'travelbag.notifications',
+    notificationsDlq:
+      process.env.NOTIFICATIONS_DLQ ?? 'travelbag.notifications.failed',
+    emailQueue: process.env.EMAIL_QUEUE ?? 'travelbag.emails',
+    emailDlq: process.env.EMAIL_DLQ ?? 'travelbag.emails.failed',
   },
 });

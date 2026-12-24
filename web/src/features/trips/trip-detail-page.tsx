@@ -61,6 +61,7 @@ import {
   updateTripApi,
   updateTripPlaceApi,
 } from './trips-api';
+import { useTripRealtime } from './use-trip-realtime';
 
 type WorkspaceTab = 'itinerary' | 'photos' | 'checklist' | 'expenses' | 'members';
 
@@ -102,6 +103,10 @@ export const TripDetailPage = () => {
     queryFn: () => fetchTripDetail(tripId),
     enabled: tripId.length > 0,
   });
+
+  const { connected: realtimeConnected, onlineUsers } = useTripRealtime(
+    trip?.id,
+  );
 
   useEffect(() => {
     if (!trip || trip.days.length === 0) {
@@ -416,6 +421,19 @@ export const TripDetailPage = () => {
                     <span className="font-mono text-[#78716C] tabular-nums">
                       v{trip.version}
                     </span>
+                    {realtimeConnected ? (
+                      <span
+                        data-testid="presence-indicator"
+                        className="inline-flex items-center gap-1.5 rounded-full border border-[#15803D]/25 bg-[#F0FDF4] px-2.5 py-0.5 text-[11px] font-medium text-[#15803D]"
+                      >
+                        <span className="h-1.5 w-1.5 rounded-full bg-[#15803D]" />
+                        <span>
+                          {onlineUsers.length > 0
+                            ? `Đang xem (${onlineUsers.length}): ${onlineUsers.map((entry) => entry.name).join(', ')}`
+                            : 'Đồng bộ trực tiếp'}
+                        </span>
+                      </span>
+                    ) : null}
                   </div>
                 </div>
 

@@ -1,7 +1,8 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { createHash, randomBytes } from 'node:crypto';
 import { ApiError } from '../../common/errors/api-error';
 import { TripRole } from '../../shared/enums/trip-role.enum';
+import { RealtimeEventsService } from '../realtime/realtime.events';
 import { UsersRepository } from '../users/users.repository';
 import { ChangeMemberRoleDto } from './dto/change-member-role.dto';
 import { InviteMemberDto } from './dto/invite-member.dto';
@@ -20,6 +21,7 @@ export class TripSharingService {
   constructor(
     private readonly trips: TripsRepository,
     private readonly users: UsersRepository,
+    @Optional() private readonly realtime?: RealtimeEventsService,
   ) {}
 
   async members(trip: Trip, userId: string) {
@@ -245,6 +247,10 @@ export class TripSharingService {
         'The trip changed. Refresh and try again.',
       );
     }
+    await this.realtime?.emitTripEvent(trip.id, 'trip:updated', {
+      tripId: trip.id,
+      version: updated.version,
+    });
   }
 
   private plainMembers(trip: Trip): TripMember[] {

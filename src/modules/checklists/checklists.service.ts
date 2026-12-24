@@ -1,10 +1,11 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { ApiError } from '../../common/errors/api-error';
 import { ChecklistCategory } from '../../shared/enums/checklist-category.enum';
 import { TripRole } from '../../shared/enums/trip-role.enum';
 import { NotificationKind } from '../notifications/notification.schema';
 import { NotificationsService } from '../notifications/notifications.service';
+import { RealtimeEventsService } from '../realtime/realtime.events';
 import { Trip } from '../trips/trip.schema';
 import { TripsRepository } from '../trips/trips.repository';
 import { displayNameOf } from '../users/user-names';
@@ -33,6 +34,7 @@ export class ChecklistsService {
     private readonly trips: TripsRepository,
     private readonly users: UsersRepository,
     private readonly notifications: NotificationsService,
+    @Optional() private readonly realtime?: RealtimeEventsService,
   ) {}
 
   async list(trip: Trip, userId: string): Promise<ChecklistListResponseDto> {
@@ -129,6 +131,12 @@ export class ChecklistsService {
         dedupeKey: `checklist:${created.id}:assign:${assigneeId}:v1`,
       });
     }
+
+    await this.realtime?.emitTripEvent(trip.id, 'checklist:updated', {
+      tripId: trip.id,
+      itemId: created.id,
+      actorId: userId,
+    });
 
     const names = await this.resolveNames([created]);
     return this.toResponse(created, names);
@@ -258,6 +266,13 @@ export class ChecklistsService {
       });
     }
 
+    await this.realtime?.emitTripEvent(trip.id, 'checklist:updated', {
+      tripId: trip.id,
+      itemId: updated.id,
+      actorId: userId,
+      version: updated.version,
+    });
+
     const names = await this.resolveNames([updated]);
     return this.toResponse(updated, names);
   }
@@ -271,6 +286,10 @@ export class ChecklistsService {
         'The checklist item was not found.',
       );
     }
+    await this.realtime?.emitTripEvent(trip.id, 'checklist:updated', {
+      tripId: trip.id,
+      itemId,
+    });
   }
 
   private normalizeAssignee(

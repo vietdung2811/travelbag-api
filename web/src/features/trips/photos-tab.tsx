@@ -22,6 +22,10 @@ import {
   type DragEvent,
 } from 'react';
 import { ApiClientError } from '../../lib/api-client';
+import {
+  MEDIA_READY_EVENT,
+  type MediaReadyEventDetail,
+} from '../../lib/realtime-client';
 import { formatDateVi } from '../../lib/trip-utils';
 import type { TripDetail, TripMemory } from '../../types/api';
 import {
@@ -67,8 +71,27 @@ const createMemoryId = (): string => {
   return `mem_${suffix}`;
 };
 
-const wait = (ms: number): Promise<void> =>
-  new Promise((resolve) => window.setTimeout(resolve, ms));
+const waitForPollOrMediaReady = (
+  mediaId: string,
+  ms: number,
+): Promise<MediaReadyEventDetail | null> =>
+  new Promise((resolve) => {
+    const onReady = (event: Event) => {
+      const detail = (event as CustomEvent<MediaReadyEventDetail>).detail;
+      if (detail?.mediaId === mediaId) {
+        window.clearTimeout(timer);
+        window.removeEventListener(MEDIA_READY_EVENT, onReady);
+        resolve(detail);
+      }
+    };
+
+    const timer = window.setTimeout(() => {
+      window.removeEventListener(MEDIA_READY_EVENT, onReady);
+      resolve(null);
+    }, ms);
+
+    window.addEventListener(MEDIA_READY_EVENT, onReady);
+  });
 
 const PhotoGridCard = ({
   tripId,
@@ -439,7 +462,23 @@ export const PhotosTab = ({
 
         let finalStatus = 'pending';
         for (let attempt = 0; attempt < MAX_POLL_ATTEMPTS; attempt += 1) {
-          await wait(pollIntervalMs);
+          const pushed = await waitForPollOrMediaReady(
+            session.mediaId,
+            pollIntervalMs,
+          );
+          if (pushed) {
+            finalStatus = pushed.status;
+            if (finalStatus === 'ready') {
+              break;
+            }
+            if (finalStatus === 'failed') {
+              throw new Error(
+                pushed.errorCode
+                  ? `Xử lý ảnh thất bại (${pushed.errorCode}).`
+                  : 'Worker xử lý ảnh thất bại.',
+              );
+            }
+          }
           const statusRes = await fetchMediaStatusApi(session.mediaId);
           finalStatus = statusRes.status;
           if (finalStatus === 'ready') {
