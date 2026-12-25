@@ -94,7 +94,17 @@
       "^.+\\.(t|j)s$": "ts-jest"
     },
     "collectCoverageFrom": [
-      "**/*.(t|j)s"
+      "**/*.(t|j)s",
+      "!main.ts",
+      "!worker.ts",
+      "!**/*.module.ts",
+      "!**/*.dto.ts",
+      "!**/*.schema.ts"
+    ],
+    "coverageReporters": [
+      "text",
+      "lcov",
+      "cobertura"
     ],
     "coverageDirectory": "../coverage",
     "testEnvironment": "node"

@@ -67,13 +67,27 @@ backend:unit:
   extends: .node_job
   stage: test
   script:
-    - npm test -- --ci
+    - npm run test:cov -- --ci
+  coverage: '/All files[^|]*\|[^|]*\s+([\d\.]+)/'
+  artifacts:
+    when: always
+    reports:
+      coverage_report:
+        coverage_format: cobertura
+        path: coverage/cobertura-coverage.xml
 
 frontend:unit:
   extends: .frontend_job
   stage: test
   script:
-    - npm test
+    - npm run test:cov
+  coverage: '/All files[^|]*\|[^|]*\s+([\d\.]+)/'
+  artifacts:
+    when: always
+    reports:
+      coverage_report:
+        coverage_format: cobertura
+        path: web/coverage/cobertura-coverage.xml
 
 secret_detection:
   stage: test
