@@ -1,6 +1,7 @@
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import {
+  AlertTriangle,
   Clock,
   GripVertical,
   MapPin,
@@ -9,6 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
+import { validatePlaceTimeRange } from '../../lib/itinerary-time';
 import type {
   PlaceActivity,
   TripPlace,
@@ -23,6 +25,7 @@ export const SortableStopCard = ({
   canEdit,
   selected,
   busy,
+  timeWarning,
   onSelect,
   onUpdate,
   onDelete,
@@ -33,6 +36,7 @@ export const SortableStopCard = ({
   canEdit: boolean;
   selected: boolean;
   busy: boolean;
+  timeWarning?: string;
   onSelect: () => void;
   onUpdate: (placeId: string, input: UpdateTripPlaceInput) => Promise<void>;
   onDelete: (placeId: string) => void;
@@ -69,13 +73,18 @@ export const SortableStopCard = ({
     setEditing(true);
   };
 
+  const timeError = validatePlaceTimeRange(startTime, endTime);
+
   const handleSave = async (event: FormEvent) => {
     event.preventDefault();
+    if (timeError) {
+      return;
+    }
     try {
       await onUpdate(place.id, {
         ...(name.trim() ? { name: name.trim() } : {}),
-        ...(startTime ? { startTime } : {}),
-        ...(endTime ? { endTime } : {}),
+        startTime,
+        endTime,
         ...(activity ? { activity } : {}),
         note: note.trim(),
         expectedVersion: dayVersion,
@@ -165,6 +174,16 @@ export const SortableStopCard = ({
               </p>
             ) : null}
 
+            {timeWarning ? (
+              <p
+                data-testid="time-warning"
+                className="inline-flex items-center gap-1 rounded-md border border-[#C2410C]/25 bg-[#FFF7ED] px-2 py-0.5 text-[11px] font-medium text-[#9A3412]"
+              >
+                <AlertTriangle className="h-3 w-3 shrink-0" strokeWidth={1.7} />
+                <span>{timeWarning}</span>
+              </p>
+            ) : null}
+
             {place.note ? (
               <p className="text-xs leading-relaxed text-[#57534E]">
                 {place.note}
@@ -228,12 +247,14 @@ export const SortableStopCard = ({
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             <input
               type="time"
+              aria-label="Sửa giờ bắt đầu"
               value={startTime}
               onChange={(event) => setStartTime(event.target.value)}
               className="rounded-lg border border-black/12 bg-white px-2.5 py-1.5 font-mono text-xs text-[#1A1917] focus:border-[#C2410C] focus:outline-none"
             />
             <input
               type="time"
+              aria-label="Sửa giờ kết thúc"
               value={endTime}
               onChange={(event) => setEndTime(event.target.value)}
               className="rounded-lg border border-black/12 bg-white px-2.5 py-1.5 font-mono text-xs text-[#1A1917] focus:border-[#C2410C] focus:outline-none"
@@ -254,6 +275,12 @@ export const SortableStopCard = ({
             </select>
           </div>
 
+          {timeError ? (
+            <p role="alert" className="text-xs text-[#B91C1C]">
+              {timeError}
+            </p>
+          ) : null}
+
           <textarea
             rows={2}
             maxLength={2000}
@@ -273,7 +300,7 @@ export const SortableStopCard = ({
             </button>
             <button
               type="submit"
-              disabled={busy}
+              disabled={busy || Boolean(timeError)}
               className="rounded-lg bg-[#C2410C] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#9A3412] disabled:opacity-60"
             >
               Lưu thay đổi

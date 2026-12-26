@@ -1,7 +1,13 @@
 import { AlertCircle } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { authErrorMessage } from './auth-api';
+import { useToast } from '../../components/toast-store';
+import {
+  authErrorMessage,
+  isPasswordAuthError,
+  validateEmailInput,
+  validatePasswordInput,
+} from './auth-api';
 import { useAuth } from './auth-store';
 import { AuthLayout } from './auth-layout';
 
@@ -12,6 +18,7 @@ type LocationState = {
 
 export const LoginPage = () => {
   const { login } = useAuth();
+  const toast = useToast();
   const navigate = useNavigate();
   const location = useLocation();
   const state = (location.state ?? {}) as LocationState;
@@ -24,16 +31,37 @@ export const LoginPage = () => {
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     setError(null);
+
+    const emailError = validateEmailInput(email);
+    if (emailError) {
+      setError(emailError);
+      toast.error(emailError, { title: 'Thông tin chưa hợp lệ' });
+      return;
+    }
+
+    const passwordError = validatePasswordInput(password);
+    if (passwordError) {
+      setError(passwordError);
+      toast.error(passwordError, { title: 'Lỗi mật khẩu' });
+      return;
+    }
+
     setSubmitting(true);
 
     try {
-      await login(email, password);
+      await login(email.trim(), password);
       const target = state.from?.pathname
         ? `${state.from.pathname}${state.from.search ?? ''}`
         : '/trips';
       navigate(target, { replace: true });
     } catch (err) {
-      setError(authErrorMessage(err));
+      const message = authErrorMessage(err);
+      setError(message);
+      toast.error(message, {
+        title: isPasswordAuthError(err)
+          ? 'Lỗi mật khẩu'
+          : 'Đăng nhập thất bại',
+      });
     } finally {
       setSubmitting(false);
     }
@@ -63,7 +91,7 @@ export const LoginPage = () => {
         </div>
       ) : null}
 
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} noValidate className="space-y-4">
         <div className="space-y-1.5">
           <label
             htmlFor="login-email"

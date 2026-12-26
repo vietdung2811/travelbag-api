@@ -89,7 +89,12 @@ export class ItineraryService {
     }
 
     const places = this.plainPlaces(day);
-    places.push(this.buildPlace(input, day.dayId, places.length, undefined));
+    const created = this.buildPlace(input, day.dayId, places.length, undefined);
+    const insertIndex = this.resolveInsertIndex(places, created.startTime);
+    places.splice(insertIndex, 0, created);
+    places.forEach((place, position) => {
+      place.position = position;
+    });
 
     return this.writeDay(day, places, input.expectedVersion);
   }
@@ -248,6 +253,32 @@ export class ItineraryService {
   private plainPlaces(day: ItineraryDayDocument): ItineraryPlace[] {
     const raw = day.toObject() as { places: ItineraryPlace[] };
     return raw.places.map((place) => ({ ...place }));
+  }
+
+  private resolveInsertIndex(
+    places: ItineraryPlace[],
+    startTime: string | null,
+  ): number {
+    if (!startTime) {
+      return places.length;
+    }
+
+    const firstLaterIndex = places.findIndex(
+      (place) => place.startTime !== null && place.startTime > startTime,
+    );
+    if (firstLaterIndex >= 0) {
+      return firstLaterIndex;
+    }
+
+    let lastTimedIndex = -1;
+    for (let index = places.length - 1; index >= 0; index -= 1) {
+      if (places[index].startTime !== null) {
+        lastTimedIndex = index;
+        break;
+      }
+    }
+
+    return lastTimedIndex >= 0 ? lastTimedIndex + 1 : 0;
   }
 
   private mergePlaces(

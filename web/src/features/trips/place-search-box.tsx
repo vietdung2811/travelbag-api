@@ -1,10 +1,20 @@
-import { AlertCircle, Loader2, MapPin, Plus, Search, X } from 'lucide-react';
+import {
+  AlertCircle,
+  Clock,
+  Loader2,
+  MapPin,
+  Plus,
+  Search,
+  X,
+} from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ApiClientError } from '../../lib/api-client';
+import { validatePlaceTimeRange } from '../../lib/itinerary-time';
 import type {
   AddTripPlaceInput,
   PlaceActivity,
   PlaceAutocompleteSuggestion,
+  PlaceDetailsResponse,
   PlaceLocationBias,
 } from '../../types/api';
 import {
@@ -56,6 +66,19 @@ export const PlaceSearchBox = ({
   const [searchError, setSearchError] = useState<string | null>(null);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [manualOpen, setManualOpen] = useState(false);
+
+  const [pendingPlace, setPendingPlace] = useState<PlaceDetailsResponse | null>(
+    null,
+  );
+  const [pendingStartTime, setPendingStartTime] = useState('');
+  const [pendingEndTime, setPendingEndTime] = useState('');
+  const [pendingActivity, setPendingActivity] = useState<PlaceActivity | ''>(
+    '',
+  );
+  const [pendingNote, setPendingNote] = useState('');
+  const [pendingSubmitError, setPendingSubmitError] = useState<string | null>(
+    null,
+  );
 
   const [manualName, setManualName] = useState('');
   const [manualAddress, setManualAddress] = useState('');
@@ -129,11 +152,30 @@ export const PlaceSearchBox = ({
     };
   }, [query, locationBias]);
 
+  const pendingTimeError = validatePlaceTimeRange(
+    pendingStartTime,
+    pendingEndTime,
+  );
+  const manualTimeError = validatePlaceTimeRange(
+    manualStartTime,
+    manualEndTime,
+  );
+
+  const clearPendingPlace = () => {
+    setPendingPlace(null);
+    setPendingStartTime('');
+    setPendingEndTime('');
+    setPendingActivity('');
+    setPendingNote('');
+    setPendingSubmitError(null);
+  };
+
   const handleSelectSuggestion = async (
     suggestion: PlaceAutocompleteSuggestion,
   ) => {
     setSelectingId(suggestion.providerPlaceId);
     setSearchError(null);
+    setPendingSubmitError(null);
     try {
       const details = await fetchPlaceDetailsApi({
         providerPlaceId: suggestion.providerPlaceId,
@@ -141,21 +183,12 @@ export const PlaceSearchBox = ({
       });
       sessionTokenRef.current = createSessionToken();
 
-      await onAddPlace({
-        name: details.name,
-        provider: 'google',
-        providerPlaceId: details.providerPlaceId,
-        ...(details.address ? { address: details.address } : {}),
-        ...(typeof details.latitude === 'number'
-          ? { latitude: details.latitude }
-          : {}),
-        ...(typeof details.longitude === 'number'
-          ? { longitude: details.longitude }
-          : {}),
-        ...(details.photo ? { photo: details.photo } : {}),
-        expectedVersion: dayVersion,
-      });
-
+      setPendingPlace(details);
+      setPendingStartTime('');
+      setPendingEndTime('');
+      setPendingActivity('');
+      setPendingNote('');
+      setManualOpen(false);
       setQuery('');
       setSuggestions([]);
       setDropdownOpen(false);
@@ -166,6 +199,48 @@ export const PlaceSearchBox = ({
     }
   };
 
+  const handleConfirmPendingPlace = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!pendingPlace) {
+      return;
+    }
+    setPendingSubmitError(null);
+
+    if (pendingTimeError) {
+      setPendingSubmitError(pendingTimeError);
+      return;
+    }
+
+    try {
+      await onAddPlace({
+        name: pendingPlace.name,
+        provider: 'google',
+        providerPlaceId: pendingPlace.providerPlaceId,
+        ...(pendingPlace.address ? { address: pendingPlace.address } : {}),
+        ...(typeof pendingPlace.latitude === 'number'
+          ? { latitude: pendingPlace.latitude }
+          : {}),
+        ...(typeof pendingPlace.longitude === 'number'
+          ? { longitude: pendingPlace.longitude }
+          : {}),
+        ...(pendingPlace.photo ? { photo: pendingPlace.photo } : {}),
+        ...(pendingStartTime ? { startTime: pendingStartTime } : {}),
+        ...(pendingEndTime ? { endTime: pendingEndTime } : {}),
+        ...(pendingActivity ? { activity: pendingActivity } : {}),
+        ...(pendingNote.trim() ? { note: pendingNote.trim() } : {}),
+        expectedVersion: dayVersion,
+      });
+
+      clearPendingPlace();
+    } catch (error) {
+      if (error instanceof ApiClientError) {
+        setPendingSubmitError(error.message);
+      } else {
+        setPendingSubmitError('Không thể thêm địa điểm. Vui lòng thử lại.');
+      }
+    }
+  };
+
   const handleManualSubmit = async (event: FormEvent) => {
     event.preventDefault();
     setManualError(null);
@@ -173,6 +248,11 @@ export const PlaceSearchBox = ({
     const name = manualName.trim();
     if (!name) {
       setManualError('Vui lòng nhập tên địa điểm.');
+      return;
+    }
+
+    if (manualTimeError) {
+      setManualError(manualTimeError);
       return;
     }
 
@@ -303,7 +383,7 @@ export const PlaceSearchBox = ({
                               ) : null}
                             </div>
                             <span className="shrink-0 text-xs font-medium text-[#C2410C]">
-                              {busy ? 'Đang thêm' : 'Thêm'}
+                              {busy ? 'Đang tải' : 'Chọn'}
                             </span>
                           </button>
                         </li>
@@ -321,13 +401,145 @@ export const PlaceSearchBox = ({
 
         <button
           type="button"
-          onClick={() => setManualOpen((prev) => !prev)}
+          onClick={() => {
+            clearPendingPlace();
+            setManualOpen((prev) => !prev);
+          }}
           className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-black/12 bg-white px-3.5 py-2.5 text-sm font-medium text-[#1A1917] transition-colors hover:bg-[#EFEDE6]"
         >
           <Plus className="h-4 w-4 text-[#57534E]" strokeWidth={1.7} />
           <span>Thêm thủ công</span>
         </button>
       </div>
+
+      {pendingPlace ? (
+        <form
+          onSubmit={handleConfirmPendingPlace}
+          data-testid="place-staging-panel"
+          className="space-y-3 rounded-xl border border-[#C2410C]/25 bg-[#FFF7ED]/50 p-4"
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <p className="flex items-center gap-1.5 text-sm font-semibold text-[#1A1917]">
+                <MapPin
+                  className="h-4 w-4 shrink-0 text-[#C2410C]"
+                  strokeWidth={1.7}
+                />
+                <span className="truncate">{pendingPlace.name}</span>
+              </p>
+              {pendingPlace.address ? (
+                <p className="mt-0.5 truncate text-xs text-[#57534E]">
+                  {pendingPlace.address}
+                </p>
+              ) : null}
+            </div>
+            <button
+              type="button"
+              onClick={clearPendingPlace}
+              aria-label="Huỷ chọn địa điểm"
+              className="rounded p-1 text-[#78716C] hover:bg-black/5 hover:text-[#1A1917]"
+            >
+              <X className="h-4 w-4" strokeWidth={1.6} />
+            </button>
+          </div>
+
+          {pendingTimeError || pendingSubmitError ? (
+            <div
+              role="alert"
+              className="rounded-lg border border-[#B91C1C]/20 bg-[#FEF2F2] px-3 py-2 text-xs text-[#B91C1C]"
+            >
+              {pendingTimeError ?? pendingSubmitError}
+            </div>
+          ) : null}
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <label className="space-y-1">
+              <span className="flex items-center gap-1 text-xs font-medium text-[#57534E]">
+                <Clock className="h-3.5 w-3.5 text-[#78716C]" strokeWidth={1.6} />
+                Giờ bắt đầu (tuỳ chọn)
+              </span>
+              <input
+                type="time"
+                value={pendingStartTime}
+                onChange={(event) => {
+                  setPendingStartTime(event.target.value);
+                  setPendingSubmitError(null);
+                }}
+                aria-label="Giờ bắt đầu"
+                className="w-full rounded-lg border border-black/12 bg-white px-3 py-2 font-mono text-xs text-[#1A1917] focus:border-[#C2410C] focus:outline-none"
+              />
+            </label>
+
+            <label className="space-y-1">
+              <span className="flex items-center gap-1 text-xs font-medium text-[#57534E]">
+                <Clock className="h-3.5 w-3.5 text-[#78716C]" strokeWidth={1.6} />
+                Giờ kết thúc (tuỳ chọn)
+              </span>
+              <input
+                type="time"
+                value={pendingEndTime}
+                onChange={(event) => {
+                  setPendingEndTime(event.target.value);
+                  setPendingSubmitError(null);
+                }}
+                aria-label="Giờ kết thúc"
+                className="w-full rounded-lg border border-black/12 bg-white px-3 py-2 font-mono text-xs text-[#1A1917] focus:border-[#C2410C] focus:outline-none"
+              />
+            </label>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <select
+              value={pendingActivity}
+              onChange={(event) =>
+                setPendingActivity(event.target.value as PlaceActivity | '')
+              }
+              aria-label="Loại hoạt động"
+              className="rounded-lg border border-black/12 bg-white px-3 py-2 text-xs text-[#1A1917] focus:border-[#C2410C] focus:outline-none"
+            >
+              <option value="">Chọn hoạt động (tuỳ chọn)</option>
+              {PLACE_ACTIVITY_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+
+            <input
+              type="text"
+              maxLength={2000}
+              value={pendingNote}
+              onChange={(event) => setPendingNote(event.target.value)}
+              placeholder="Ghi chú ngắn (tuỳ chọn)"
+              aria-label="Ghi chú địa điểm"
+              className="rounded-lg border border-black/12 bg-white px-3 py-2 text-xs text-[#1A1917] focus:border-[#C2410C] focus:outline-none"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+            <p className="text-[11px] text-[#78716C]">
+              Nếu nhập giờ bắt đầu, địa điểm sẽ tự động được chèn đúng thứ tự
+              thời gian trong ngày.
+            </p>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={clearPendingPlace}
+                className="rounded-lg border border-black/12 bg-white px-3 py-2 text-xs font-medium text-[#1A1917] hover:bg-[#F7F6F2]"
+              >
+                Huỷ
+              </button>
+              <button
+                type="submit"
+                disabled={isAdding || Boolean(pendingTimeError)}
+                className="rounded-lg bg-[#C2410C] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-[#9A3412] disabled:opacity-60"
+              >
+                {isAdding ? 'Đang lưu' : 'Thêm vào lịch trình'}
+              </button>
+            </div>
+          </div>
+        </form>
+      ) : null}
 
       {manualOpen ? (
         <form
@@ -347,12 +559,12 @@ export const PlaceSearchBox = ({
             </button>
           </div>
 
-          {manualError ? (
+          {manualTimeError || manualError ? (
             <div
               role="alert"
               className="rounded-lg border border-[#B91C1C]/20 bg-[#FEF2F2] px-3 py-2 text-xs text-[#B91C1C]"
             >
-              {manualError}
+              {manualTimeError ?? manualError}
             </div>
           ) : null}
 
@@ -439,7 +651,7 @@ export const PlaceSearchBox = ({
           <div className="flex justify-end">
             <button
               type="submit"
-              disabled={isAdding}
+              disabled={isAdding || Boolean(manualTimeError)}
               className="rounded-lg bg-[#C2410C] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-[#9A3412] disabled:opacity-60"
             >
               {isAdding ? 'Đang lưu' : 'Thêm vào lịch trình'}

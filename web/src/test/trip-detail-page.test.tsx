@@ -210,4 +210,68 @@ describe('TripDetailPage', () => {
       expectedVersion: 1,
     });
   });
+
+  it('shows time-order warning and allows one-click chronological sorting', async () => {
+    setAccessToken('token');
+    let reorderPayload: Record<string, unknown> | null = null;
+
+    const unorderedTrip = makeTrip('owner');
+    unorderedTrip.days[0].places = [
+      {
+        ...unorderedTrip.days[0].places[0],
+        id: 'stop-afternoon',
+        position: 0,
+        name: 'Đồi chè Cầu Đất',
+        startTime: '14:00',
+        endTime: '16:00',
+      },
+      {
+        ...unorderedTrip.days[0].places[0],
+        id: 'stop-morning',
+        position: 1,
+        name: 'Bánh căn Tăng Bạt Hổ',
+        startTime: '08:00',
+        endTime: '09:00',
+      },
+    ];
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.endsWith('/places/order') && init?.method === 'POST') {
+        reorderPayload = JSON.parse(String(init.body ?? '{}')) as Record<
+          string,
+          unknown
+        >;
+        return new Response(
+          JSON.stringify({
+            ...unorderedTrip.days[0],
+            version: 3,
+            places: [
+              { ...unorderedTrip.days[0].places[1], position: 0 },
+              { ...unorderedTrip.days[0].places[0], position: 1 },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      return new Response(JSON.stringify(unorderedTrip), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    });
+
+    const user = userEvent.setup();
+    renderDetail();
+
+    expect(await screen.findByTestId('time-warning')).toHaveTextContent(
+      'Giờ bắt đầu sớm hơn điểm #1 (14:00).',
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Sắp xếp theo giờ' }));
+
+    expect(reorderPayload).toEqual({
+      placeIds: ['stop-morning', 'stop-afternoon'],
+      expectedVersion: 2,
+    });
+  });
 });

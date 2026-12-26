@@ -139,6 +139,59 @@ describe('ItineraryService', () => {
       );
     });
 
+    it('inserts a timed stop in chronological order and renumbers positions', async () => {
+      const { service, repository } = makeService();
+      const morning = { ...place('a', 0, 'Sáng'), startTime: '08:00' };
+      const afternoon = { ...place('b', 1, 'Chiều'), startTime: '14:00' };
+      const flexible = place('c', 2, 'Tự do');
+
+      repository.findDay.mockResolvedValue(day([morning, afternoon, flexible]));
+      repository.replacePlaces.mockImplementation(
+        (_tripId: string, _dayId: string, _version: number, places) =>
+          Promise.resolve(day(places as ItineraryPlace[], { version: 2 })),
+      );
+
+      const result = (await service.addPlace(trip(), 'day-1', {
+        expectedVersion: 1,
+        id: 'midday',
+        name: 'Trưa',
+        startTime: '11:30',
+        endTime: '13:00',
+      })) as { places: ItineraryPlace[] };
+
+      expect(result.places.map((entry) => [entry.id, entry.position])).toEqual([
+        ['a', 0],
+        ['midday', 1],
+        ['b', 2],
+        ['c', 3],
+      ]);
+    });
+
+    it('inserts a timed stop before trailing untimed stops', async () => {
+      const { service, repository } = makeService();
+      const morning = { ...place('a', 0, 'Sáng'), startTime: '08:00' };
+      const flexible = place('b', 1, 'Tự do');
+
+      repository.findDay.mockResolvedValue(day([morning, flexible]));
+      repository.replacePlaces.mockImplementation(
+        (_tripId: string, _dayId: string, _version: number, places) =>
+          Promise.resolve(day(places as ItineraryPlace[], { version: 2 })),
+      );
+
+      const result = (await service.addPlace(trip(), 'day-1', {
+        expectedVersion: 1,
+        id: 'lunch',
+        name: 'Ăn trưa',
+        startTime: '12:00',
+      })) as { places: ItineraryPlace[] };
+
+      expect(result.places.map((entry) => [entry.id, entry.position])).toEqual([
+        ['a', 0],
+        ['lunch', 1],
+        ['b', 2],
+      ]);
+    });
+
     it('returns 409 with the current version when the day moved on', async () => {
       const { service, repository } = makeService();
       repository.findDay

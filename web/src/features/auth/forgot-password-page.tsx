@@ -1,10 +1,16 @@
 import { AlertCircle, CheckCircle2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { authErrorMessage, forgotPasswordApi } from './auth-api';
+import { useToast } from '../../components/toast-store';
+import {
+  authErrorMessage,
+  forgotPasswordApi,
+  validateEmailInput,
+} from './auth-api';
 import { AuthLayout } from './auth-layout';
 
 export const ForgotPasswordPage = () => {
+  const toast = useToast();
   const [email, setEmail] = useState('');
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -13,13 +19,24 @@ export const ForgotPasswordPage = () => {
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     setError(null);
+
+    const emailError = validateEmailInput(email);
+    if (emailError) {
+      setError(emailError);
+      toast.error(emailError, { title: 'Thông tin chưa hợp lệ' });
+      return;
+    }
+
     setSubmitting(true);
 
     try {
-      await forgotPasswordApi(email);
+      await forgotPasswordApi(email.trim());
       setSubmitted(true);
+      toast.success('Yêu cầu đặt lại mật khẩu đã được gửi.');
     } catch (err) {
-      setError(authErrorMessage(err));
+      const message = authErrorMessage(err);
+      setError(message);
+      toast.error(message, { title: 'Không thể gửi yêu cầu' });
     } finally {
       setSubmitting(false);
     }
@@ -65,7 +82,7 @@ export const ForgotPasswordPage = () => {
             </div>
           ) : null}
 
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleSubmit} noValidate className="space-y-4">
             <div className="space-y-1.5">
               <label
                 htmlFor="forgot-email"

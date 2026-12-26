@@ -1,12 +1,19 @@
 import { AlertCircle } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { authErrorMessage, resetPasswordApi } from './auth-api';
+import { useToast } from '../../components/toast-store';
+import {
+  authErrorMessage,
+  isPasswordAuthError,
+  resetPasswordApi,
+  validatePasswordPair,
+} from './auth-api';
 import { AuthLayout } from './auth-layout';
 
 export const ResetPasswordPage = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const toast = useToast();
 
   const token = searchParams.get('token') ?? '';
   const [newPassword, setNewPassword] = useState('');
@@ -19,21 +26,32 @@ export const ResetPasswordPage = () => {
     setError(null);
 
     if (!token) {
-      setError('Thiếu mã xác thực đặt lại mật khẩu từ liên kết email.');
+      const message = 'Thiếu mã xác thực đặt lại mật khẩu từ liên kết email.';
+      setError(message);
+      toast.error(message, { title: 'Lỗi mật khẩu' });
       return;
     }
 
-    if (newPassword !== confirmPassword) {
-      setError('Mật khẩu xác nhận không khớp.');
+    const passwordError = validatePasswordPair(newPassword, confirmPassword);
+    if (passwordError) {
+      setError(passwordError);
+      toast.error(passwordError, { title: 'Lỗi mật khẩu' });
       return;
     }
 
     setSubmitting(true);
     try {
       await resetPasswordApi(token, newPassword);
+      toast.success('Mật khẩu đã được cập nhật. Hãy đăng nhập bằng mật khẩu mới.');
       navigate('/login', { replace: true, state: { resetSuccess: true } });
     } catch (err) {
-      setError(authErrorMessage(err));
+      const message = authErrorMessage(err);
+      setError(message);
+      toast.error(message, {
+        title: isPasswordAuthError(err)
+          ? 'Lỗi mật khẩu'
+          : 'Đặt lại mật khẩu thất bại',
+      });
     } finally {
       setSubmitting(false);
     }
@@ -68,7 +86,7 @@ export const ResetPasswordPage = () => {
           </Link>
         </div>
       ) : (
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} noValidate className="space-y-4">
           <div className="space-y-1.5">
             <label
               htmlFor="reset-password"

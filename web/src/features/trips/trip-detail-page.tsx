@@ -17,6 +17,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
   ArrowLeft,
+  ArrowUpDown,
   Calendar,
   CheckCircle2,
   Map as MapIcon,
@@ -29,6 +30,11 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { AppShell } from '../../components/app-shell';
 import { ApiClientError } from '../../lib/api-client';
+import {
+  getPlaceTimeWarnings,
+  isDayChronological,
+  sortPlacesByTime,
+} from '../../lib/itinerary-time';
 import {
   formatDateRangeVi,
   formatDateVi,
@@ -122,6 +128,16 @@ export const TripDetailPage = () => {
     [trip, selectedDayId],
   );
 
+  const timeWarnings = useMemo(
+    () => getPlaceTimeWarnings(activeDay?.places ?? []),
+    [activeDay],
+  );
+
+  const needsTimeSort = useMemo(
+    () => Boolean(activeDay && !isDayChronological(activeDay.places)),
+    [activeDay],
+  );
+
   const canEditItinerary =
     Boolean(trip) &&
     (trip?.role === 'owner' || trip?.role === 'editor') &&
@@ -201,11 +217,20 @@ export const TripDetailPage = () => {
   const addPlaceMutation = useMutation({
     mutationFn: (params: { dayId: string; input: AddTripPlaceInput }) =>
       addTripPlaceApi(tripId, params.dayId, params.input),
-    onSuccess: (updatedDay) => {
+    onMutate: (params) => {
+      const currentTrip = queryClient.getQueryData<TripDetail>(queryKey);
+      const currentDay = currentTrip?.days.find((d) => d.id === params.dayId);
+      return {
+        existingIds: new Set((currentDay?.places ?? []).map((p) => p.id)),
+      };
+    },
+    onSuccess: (updatedDay, _variables, context) => {
       applyDayUpdate(updatedDay);
-      const last = updatedDay.places[updatedDay.places.length - 1];
-      if (last) {
-        setSelectedPlaceId(last.id);
+      const added =
+        updatedDay.places.find((item) => !context?.existingIds.has(item.id)) ??
+        updatedDay.places[updatedDay.places.length - 1];
+      if (added) {
+        setSelectedPlaceId(added.id);
       }
     },
     onError: handleMutationError,
@@ -603,9 +628,30 @@ export const TripDetailPage = () => {
                             : 'Chế độ chỉ xem lịch trình'}
                         </p>
                       </div>
-                      <span className="font-mono text-xs text-[#78716C] tabular-nums">
-                        {activeDay.places.length} điểm · v{activeDay.version}
-                      </span>
+                      <div className="flex items-center gap-2">
+                        {canEditItinerary && needsTimeSort ? (
+                          <button
+                            type="button"
+                            disabled={anyMutating}
+                            onClick={() =>
+                              reorderMutation.mutate({
+                                dayId: activeDay.id,
+                                placeIds: sortPlacesByTime(activeDay.places).map(
+                                  (item) => item.id,
+                                ),
+                                expectedVersion: activeDay.version,
+                              })
+                            }
+                            className="inline-flex items-center gap-1 rounded-lg border border-[#C2410C]/30 bg-[#FFF7ED] px-2.5 py-1 text-xs font-medium text-[#9A3412] transition-colors hover:bg-[#FFEDD5] disabled:opacity-60"
+                          >
+                            <ArrowUpDown className="h-3.5 w-3.5" strokeWidth={1.7} />
+                            <span>Sắp xếp theo giờ</span>
+                          </button>
+                        ) : null}
+                        <span className="font-mono text-xs text-[#78716C] tabular-nums">
+                          {activeDay.places.length} điểm · v{activeDay.version}
+                        </span>
+                      </div>
                     </div>
 
                     <div className="mt-4">
@@ -654,6 +700,7 @@ export const TripDetailPage = () => {
                                 canEdit={canEditItinerary}
                                 selected={selectedPlaceId === place.id}
                                 busy={anyMutating}
+                                timeWarning={timeWarnings[place.id]}
                                 onSelect={() => setSelectedPlaceId(place.id)}
                                 onUpdate={async (placeId, input) => {
                                   await updatePlaceMutation.mutateAsync({
