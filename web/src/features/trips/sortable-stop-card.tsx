@@ -10,6 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
+import { ApiClientError } from '../../lib/api-client';
 import { validatePlaceTimeRange } from '../../lib/itinerary-time';
 import type {
   PlaceActivity,
@@ -58,6 +59,7 @@ export const SortableStopCard = ({
     (place.activity as PlaceActivity | null) ?? '',
   );
   const [note, setNote] = useState(place.note ?? '');
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const style = {
     transform: CSS.Transform.toString(transform),
@@ -70,6 +72,7 @@ export const SortableStopCard = ({
     setEndTime(place.endTime ?? '');
     setActivity((place.activity as PlaceActivity | null) ?? '');
     setNote(place.note ?? '');
+    setSaveError(null);
     setEditing(true);
   };
 
@@ -77,21 +80,26 @@ export const SortableStopCard = ({
 
   const handleSave = async (event: FormEvent) => {
     event.preventDefault();
+    setSaveError(null);
     if (timeError) {
       return;
     }
     try {
       await onUpdate(place.id, {
         ...(name.trim() ? { name: name.trim() } : {}),
-        startTime,
-        endTime,
+        ...(startTime || place.startTime ? { startTime } : {}),
+        ...(endTime || place.endTime ? { endTime } : {}),
         ...(activity ? { activity } : {}),
         note: note.trim(),
         expectedVersion: dayVersion,
       });
       setEditing(false);
-    } catch {
-      return;
+    } catch (error) {
+      if (error instanceof ApiClientError) {
+        setSaveError(error.message);
+      } else {
+        setSaveError('Không thể lưu thay đổi. Vui lòng thử lại.');
+      }
     }
   };
 
@@ -165,8 +173,14 @@ export const SortableStopCard = ({
             ) : null}
 
             {place.startTime ? (
-              <p className="flex items-center gap-1 font-mono text-xs text-[#57534E] tabular-nums">
-                <Clock className="h-3 w-3 shrink-0 text-[#78716C]" strokeWidth={1.6} />
+              <p
+                data-testid="stop-time-badge"
+                className="inline-flex items-center gap-1 rounded-md bg-[#F7F6F2] px-2 py-0.5 font-mono text-xs font-medium text-[#1A1917] tabular-nums"
+              >
+                <Clock
+                  className="h-3 w-3 shrink-0 text-[#C2410C]"
+                  strokeWidth={1.7}
+                />
                 <span>
                   {place.startTime}
                   {place.endTime ? ` – ${place.endTime}` : ''}
@@ -245,39 +259,60 @@ export const SortableStopCard = ({
           />
 
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-            <input
-              type="time"
-              aria-label="Sửa giờ bắt đầu"
-              value={startTime}
-              onChange={(event) => setStartTime(event.target.value)}
-              className="rounded-lg border border-black/12 bg-white px-2.5 py-1.5 font-mono text-xs text-[#1A1917] focus:border-[#C2410C] focus:outline-none"
-            />
-            <input
-              type="time"
-              aria-label="Sửa giờ kết thúc"
-              value={endTime}
-              onChange={(event) => setEndTime(event.target.value)}
-              className="rounded-lg border border-black/12 bg-white px-2.5 py-1.5 font-mono text-xs text-[#1A1917] focus:border-[#C2410C] focus:outline-none"
-            />
-            <select
-              value={activity}
-              onChange={(event) =>
-                setActivity(event.target.value as PlaceActivity | '')
-              }
-              className="col-span-2 rounded-lg border border-black/12 bg-white px-2.5 py-1.5 text-xs text-[#1A1917] focus:border-[#C2410C] focus:outline-none sm:col-span-1"
-            >
-              <option value="">Hoạt động</option>
-              {PLACE_ACTIVITY_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
+            <label className="space-y-1">
+              <span className="block text-[11px] font-medium text-[#57534E]">
+                Giờ bắt đầu
+              </span>
+              <input
+                type="time"
+                aria-label="Sửa giờ bắt đầu"
+                value={startTime}
+                onChange={(event) => {
+                  setStartTime(event.target.value);
+                  setSaveError(null);
+                }}
+                className="w-full rounded-lg border border-black/12 bg-white px-2.5 py-1.5 font-mono text-xs text-[#1A1917] focus:border-[#C2410C] focus:outline-none"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="block text-[11px] font-medium text-[#57534E]">
+                Giờ kết thúc
+              </span>
+              <input
+                type="time"
+                aria-label="Sửa giờ kết thúc"
+                value={endTime}
+                onChange={(event) => {
+                  setEndTime(event.target.value);
+                  setSaveError(null);
+                }}
+                className="w-full rounded-lg border border-black/12 bg-white px-2.5 py-1.5 font-mono text-xs text-[#1A1917] focus:border-[#C2410C] focus:outline-none"
+              />
+            </label>
+            <label className="col-span-2 space-y-1 sm:col-span-1">
+              <span className="block text-[11px] font-medium text-[#57534E]">
+                Hoạt động
+              </span>
+              <select
+                value={activity}
+                onChange={(event) =>
+                  setActivity(event.target.value as PlaceActivity | '')
+                }
+                className="w-full rounded-lg border border-black/12 bg-white px-2.5 py-1.5 text-xs text-[#1A1917] focus:border-[#C2410C] focus:outline-none"
+              >
+                <option value="">Hoạt động</option>
+                {PLACE_ACTIVITY_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </label>
           </div>
 
-          {timeError ? (
+          {timeError || saveError ? (
             <p role="alert" className="text-xs text-[#B91C1C]">
-              {timeError}
+              {timeError ?? saveError}
             </p>
           ) : null}
 

@@ -1,6 +1,9 @@
+import { plainToInstance } from 'class-transformer';
+import { validate } from 'class-validator';
 import { ApiError } from '../../common/errors/api-error';
 import { PlaceProvider } from '../../shared/enums/place-provider.enum';
 import { TripStatus } from '../../shared/enums/trip-status.enum';
+import { UpdateTripPlaceDto } from './dto/update-trip-place.dto';
 import { ItineraryDayDocument, ItineraryPlace } from './itinerary-day.schema';
 import { ItineraryRepository } from './itinerary.repository';
 import { ItineraryService } from './itinerary.service';
@@ -316,6 +319,27 @@ describe('ItineraryService', () => {
         404,
         'PLACE_NOT_FOUND',
       );
+    });
+
+    it('accepts empty strings for startTime and endTime in UpdateTripPlaceDto to clear stored times', async () => {
+      const onlyStart = plainToInstance(UpdateTripPlaceDto, {
+        expectedVersion: 1,
+        startTime: '09:00',
+        endTime: '',
+      });
+      const cleared = plainToInstance(UpdateTripPlaceDto, {
+        expectedVersion: 1,
+        startTime: '',
+        endTime: '',
+      });
+      const invalid = plainToInstance(UpdateTripPlaceDto, {
+        expectedVersion: 1,
+        startTime: '25:99',
+      });
+
+      expect(await validate(onlyStart)).toHaveLength(0);
+      expect(await validate(cleared)).toHaveLength(0);
+      expect(await validate(invalid)).not.toHaveLength(0);
     });
   });
 
