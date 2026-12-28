@@ -313,4 +313,40 @@ describe('PhotosTab', () => {
       });
     });
   });
+
+  it('keeps focus inside PhotoLightbox, ignores Escape while editing, and closes on Escape when viewing', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(photosApi, 'fetchTripMemoriesApi').mockResolvedValue([
+      makePhotoMemory({
+        id: 'mem_focus',
+        text: 'Sương sớm',
+      }),
+    ]);
+    vi.spyOn(photosApi, 'fetchMemoryPhotoUrlsApi').mockResolvedValue({
+      id: 'media_1',
+      url: 'https://storage.example/orig.jpg',
+      feedUrl: 'https://storage.example/feed.jpg',
+      thumbnailUrl: 'https://storage.example/thumb.jpg',
+      expiresAt: '2026-12-18T12:00:00.000Z',
+      processingStatus: 'ready',
+    });
+
+    renderPhotosTab();
+
+    const trigger = await screen.findByText('Sương sớm');
+    await user.click(trigger);
+
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Xem ảnh chuyến đi',
+    });
+    expect(dialog.contains(document.activeElement)).toBe(true);
+
+    await user.click(screen.getByRole('button', { name: 'Sửa mô tả' }));
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Huỷ' }));
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
 });

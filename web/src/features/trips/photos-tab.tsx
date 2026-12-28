@@ -33,6 +33,7 @@ import {
   type MediaReadyEventDetail,
 } from '../../lib/realtime-client';
 import { formatDateVi } from '../../lib/trip-utils';
+import { useDialogFocus } from '../../lib/use-dialog-focus';
 import type { MemorySortOption, TripDetail, TripMemory } from '../../types/api';
 import {
   MAX_PHOTO_BYTES,
@@ -427,6 +428,14 @@ const PhotoLightbox = ({
   const [draftText, setDraftText] = useState('');
   const [draftCollectionTitle, setDraftCollectionTitle] = useState('');
   const [editError, setEditError] = useState<string | null>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  useDialogFocus({
+    open: Boolean(memory),
+    containerRef: dialogRef,
+    onClose,
+    closeOnEscape: !editing,
+  });
 
   const { data: photo } = useQuery({
     queryKey: ['trips', 'memory-photo', tripId, memory?.id],
@@ -445,9 +454,7 @@ const PhotoLightbox = ({
       if (editing) {
         return;
       }
-      if (event.key === 'Escape') {
-        onClose();
-      } else if (event.key === 'ArrowLeft' && activeIndex > 0) {
+      if (event.key === 'ArrowLeft' && activeIndex > 0) {
         onChangeIndex(activeIndex - 1);
       } else if (
         event.key === 'ArrowRight' &&
@@ -458,7 +465,7 @@ const PhotoLightbox = ({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activeIndex, editing, memories.length, onChangeIndex, onClose]);
+  }, [activeIndex, editing, memories.length, onChangeIndex]);
 
   if (!memory) {
     return null;
@@ -502,7 +509,11 @@ const PhotoLightbox = ({
       aria-label="Xem ảnh chuyến đi"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
     >
-      <div className="relative flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-white shadow-xl">
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        className="relative flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-white shadow-xl focus:outline-none"
+      >
         <div className="flex items-center justify-between border-b border-black/8 px-5 py-3">
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold text-[#1A1917]">
@@ -1286,9 +1297,17 @@ export const PhotosTab = ({
                     item.stage === 'processing' ? (
                       <div className="h-1.5 w-full overflow-hidden rounded-full bg-black/8">
                         <div
-                          className="h-full rounded-full bg-[#C2410C] transition-[width] duration-150"
+                          className="h-full w-full origin-left rounded-full bg-[#C2410C] transition-transform duration-150 ease-out"
                           style={{
-                            width: `${item.stage === 'processing' ? 100 : item.progress}%`,
+                            transform: `scaleX(${Math.min(
+                              1,
+                              Math.max(
+                                0,
+                                (item.stage === 'processing'
+                                  ? 100
+                                  : item.progress) / 100,
+                              ),
+                            )})`,
                           }}
                         />
                       </div>

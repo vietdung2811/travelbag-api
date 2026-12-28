@@ -1,7 +1,8 @@
 import { AlertCircle, Trash2, X } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { ApiClientError } from '../../lib/api-client';
 import { buildUpdatedTripDays } from '../../lib/trip-utils';
+import { useDialogFocus } from '../../lib/use-dialog-focus';
 import type { TripDetail, UpdateTripInput } from '../../types/api';
 
 export const EditTripModal = ({
@@ -29,6 +30,9 @@ export const EditTripModal = ({
   const [note, setNote] = useState(trip.note ?? '');
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  useDialogFocus({ open, containerRef: dialogRef, onClose });
 
   if (!open) {
     return null;
@@ -84,7 +88,11 @@ export const EditTripModal = ({
       aria-labelledby="edit-trip-title"
       className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4"
     >
-      <div className="w-full max-w-lg rounded-2xl border border-black/10 bg-white p-6 shadow-lg">
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        className="w-full max-w-lg rounded-2xl border border-black/10 bg-white p-6 shadow-lg focus:outline-none"
+      >
         <div className="flex items-center justify-between border-b border-black/8 pb-4">
           <h2
             id="edit-trip-title"
@@ -98,7 +106,7 @@ export const EditTripModal = ({
             aria-label="Đóng hộp thoại"
             className="rounded-lg p-1.5 text-[#78716C] transition-colors hover:bg-black/5 hover:text-[#1A1917]"
           >
-            <X className="h-4 w-4" strokeWidth={1.6} />
+            <X className="h-4 w-4" strokeWidth={1.6} aria-hidden="true" />
           </button>
         </div>
 
@@ -110,6 +118,7 @@ export const EditTripModal = ({
             <AlertCircle
               className="mt-0.5 h-4 w-4 shrink-0"
               strokeWidth={1.6}
+              aria-hidden="true"
             />
             <span>{error}</span>
           </div>
@@ -237,7 +246,11 @@ export const EditTripModal = ({
                   onClick={() => setConfirmDelete(true)}
                   className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-medium text-[#B91C1C] transition-colors hover:bg-[#FEF2F2]"
                 >
-                  <Trash2 className="h-3.5 w-3.5" strokeWidth={1.6} />
+                  <Trash2
+                    className="h-3.5 w-3.5"
+                    strokeWidth={1.6}
+                    aria-hidden="true"
+                  />
                   <span>Xoá chuyến đi</span>
                 </button>
               )

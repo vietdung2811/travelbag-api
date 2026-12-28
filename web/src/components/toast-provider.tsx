@@ -28,31 +28,39 @@ const VARIANT_STYLES: Record<
   { container: string; icon: string; title: string }
 > = {
   error: {
-    container: 'border-[#B91C1C]/25 bg-[#FEF2F2] text-[#991B1B]',
-    icon: 'text-[#B91C1C]',
-    title: 'text-[#991B1B]',
+    container: 'border-danger/25 bg-danger-soft text-danger',
+    icon: 'text-danger',
+    title: 'text-danger',
   },
   success: {
-    container: 'border-[#15803D]/25 bg-[#F0FDF4] text-[#166534]',
-    icon: 'text-[#15803D]',
-    title: 'text-[#166534]',
+    container: 'border-success/25 bg-success-soft text-success',
+    icon: 'text-success',
+    title: 'text-success',
   },
   info: {
-    container: 'border-black/12 bg-white text-[#1A1917]',
-    icon: 'text-[#C2410C]',
-    title: 'text-[#1A1917]',
+    container: 'border-black/12 bg-surface text-ink',
+    icon: 'text-accent',
+    title: 'text-ink',
   },
 };
 
 const ToastIcon = ({ variant }: { variant: ToastVariant }) => {
-  const className = `mt-0.5 h-4 w-4 shrink-0 ${VARIANT_STYLES[variant].icon}`;
+  const className = `mt-0.5 size-4 shrink-0 ${VARIANT_STYLES[variant].icon}`;
   if (variant === 'error') {
-    return <AlertCircle className={className} strokeWidth={1.7} />;
+    return (
+      <AlertCircle className={className} strokeWidth={1.7} aria-hidden="true" />
+    );
   }
   if (variant === 'success') {
-    return <CheckCircle2 className={className} strokeWidth={1.7} />;
+    return (
+      <CheckCircle2
+        className={className}
+        strokeWidth={1.7}
+        aria-hidden="true"
+      />
+    );
   }
-  return <Info className={className} strokeWidth={1.7} />;
+  return <Info className={className} strokeWidth={1.7} aria-hidden="true" />;
 };
 
 export const ToastProvider = ({ children }: { children: ReactNode }) => {
@@ -147,7 +155,11 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
       {children}
       <div
         aria-label="Thông báo"
-        className="pointer-events-none fixed top-4 right-4 z-[60] flex w-full max-w-sm flex-col gap-2.5 px-4 sm:px-0"
+        style={{
+          top: 'max(1rem, env(safe-area-inset-top))',
+          right: 'max(1rem, env(safe-area-inset-right))',
+        }}
+        className="pointer-events-none fixed z-50 flex w-full max-w-sm flex-col gap-2.5 px-4 sm:px-0"
       >
         {toasts.map((item) => {
           const style = VARIANT_STYLES[item.variant];
@@ -175,7 +187,7 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
                 aria-label="Đóng thông báo"
                 className="-mr-1 rounded-md p-1 opacity-70 transition-opacity hover:opacity-100"
               >
-                <X className="h-3.5 w-3.5" strokeWidth={1.8} />
+                <X className="size-3.5" strokeWidth={1.8} aria-hidden="true" />
               </button>
             </div>
           );

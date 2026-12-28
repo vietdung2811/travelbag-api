@@ -580,4 +580,42 @@ describe('TripDetailPage', () => {
     expect(approved).toBe(true);
     expect(await screen.findByText('Quán bánh căn')).toBeInTheDocument();
   });
+
+  it('closes EditTripModal on Escape, restores trigger focus, and labels the stop editor close button', async () => {
+    setAccessToken('token');
+    vi.spyOn(globalThis, 'fetch').mockImplementation(
+      async () =>
+        new Response(JSON.stringify(makeTrip('owner')), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+    );
+
+    const user = userEvent.setup();
+    renderDetail();
+
+    expect(await screen.findByText('Hồ Xuân Hương')).toBeInTheDocument();
+
+    const editTripButton = screen.getByRole('button', { name: 'Chỉnh sửa' });
+    await user.click(editTripButton);
+
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Chỉnh sửa chuyến đi',
+    });
+    expect(dialog.contains(document.activeElement)).toBe(true);
+
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(editTripButton).toHaveFocus();
+
+    await user.click(screen.getByLabelText('Sửa Hồ Xuân Hương'));
+    const closeStopEditorButton = screen.getByRole('button', {
+      name: 'Đóng chỉnh sửa điểm dừng',
+    });
+    expect(closeStopEditorButton).toBeInTheDocument();
+    await user.click(closeStopEditorButton);
+    expect(
+      screen.queryByRole('button', { name: 'Đóng chỉnh sửa điểm dừng' }),
+    ).not.toBeInTheDocument();
+  });
 });

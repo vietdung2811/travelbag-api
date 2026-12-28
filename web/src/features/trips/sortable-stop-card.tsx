@@ -242,9 +242,10 @@ export const SortableStopCard = ({
             <button
               type="button"
               onClick={() => setEditing(false)}
+              aria-label="Đóng chỉnh sửa điểm dừng"
               className="rounded p-0.5 text-[#78716C] hover:text-[#1A1917]"
             >
-              <X className="h-3.5 w-3.5" strokeWidth={1.6} />
+              <X className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
             </button>
           </div>
 

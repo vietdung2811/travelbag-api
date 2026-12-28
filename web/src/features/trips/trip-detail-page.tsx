@@ -594,64 +594,70 @@ export const TripDetailPage = () => {
       <div className="space-y-6">
         <Link
           to="/trips"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-[#57534E] transition-colors hover:text-[#1A1917]"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-secondary transition-colors hover:text-ink"
         >
-          <ArrowLeft className="h-4 w-4" strokeWidth={1.6} />
+          <ArrowLeft className="size-4" strokeWidth={1.6} aria-hidden="true" />
           <span>Quay lại danh sách chuyến đi</span>
         </Link>
 
         {isLoading ? (
-          <div className="rounded-2xl border border-black/8 bg-white p-6 text-sm text-[#57534E]">
+          <div className="rounded-2xl border border-black/8 bg-surface p-6 text-sm text-ink-secondary">
             Đang tải chi tiết chuyến đi
           </div>
         ) : isError || !trip ? (
-          <div className="flex items-center gap-2 rounded-2xl border border-[#B91C1C]/20 bg-[#FEF2F2] p-6 text-sm text-[#B91C1C]">
-            <AlertCircle className="h-4 w-4" strokeWidth={1.6} />
+          <div className="flex items-center gap-2 rounded-2xl border border-danger/20 bg-danger-soft p-6 text-sm text-danger">
+            <AlertCircle
+              className="size-4"
+              strokeWidth={1.6}
+              aria-hidden="true"
+            />
             <span>
               Không tìm thấy chuyến đi hoặc bạn không có quyền truy cập.
             </span>
           </div>
         ) : (
           <>
-            <section className="rounded-2xl border border-black/8 bg-white p-6">
+            <section className="rounded-2xl border border-black/8 bg-surface p-6">
               <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                 <div>
                   <div className="flex flex-wrap items-center gap-2.5">
-                    <h1 className="text-2xl font-semibold tracking-tight text-[#1A1917]">
+                    <h1 className="text-2xl font-semibold text-balance text-ink">
                       {trip.name}
                     </h1>
-                    <span className="rounded-md bg-[#EFEDE6] px-2.5 py-0.5 text-xs font-medium text-[#57534E]">
+                    <span className="rounded-md bg-subtle px-2.5 py-0.5 text-xs font-medium text-ink-secondary">
                       {tripStatusLabel(trip.status)}
                     </span>
                   </div>
-                  <div className="mt-2 flex flex-wrap items-center gap-4 text-xs text-[#57534E]">
+                  <div className="mt-2 flex flex-wrap items-center gap-4 text-xs text-ink-secondary">
                     <span className="inline-flex items-center gap-1.5 font-mono tabular-nums">
                       <Calendar
-                        className="h-3.5 w-3.5 text-[#78716C]"
+                        className="size-3.5 text-ink-muted"
                         strokeWidth={1.6}
+                        aria-hidden="true"
                       />
                       {formatDateRangeVi(trip.startDate, trip.numberOfDays)} (
                       {trip.numberOfDays} ngày)
                     </span>
                     <span className="inline-flex items-center gap-1.5 tabular-nums">
                       <Users
-                        className="h-3.5 w-3.5 text-[#78716C]"
+                        className="size-3.5 text-ink-muted"
                         strokeWidth={1.6}
+                        aria-hidden="true"
                       />
                       {trip.memberCount} thành viên
                     </span>
-                    <span className="text-[#78716C]">
+                    <span className="text-ink-muted">
                       Vai trò: {tripRoleLabel(trip.role)}
                     </span>
-                    <span className="font-mono text-[#78716C] tabular-nums">
+                    <span className="font-mono text-ink-muted tabular-nums">
                       v{trip.version}
                     </span>
                     {realtimeConnected ? (
                       <span
                         data-testid="presence-indicator"
-                        className="inline-flex items-center gap-1.5 rounded-full border border-[#15803D]/25 bg-[#F0FDF4] px-2.5 py-0.5 text-[11px] font-medium text-[#15803D]"
+                        className="inline-flex items-center gap-1.5 rounded-full border border-success/25 bg-success-soft px-2.5 py-0.5 text-[11px] font-medium text-success"
                       >
-                        <span className="h-1.5 w-1.5 rounded-full bg-[#15803D]" />
+                        <span className="size-1.5 rounded-full bg-success" />
                         <span>
                           {onlineUsers.length > 0
                             ? `Đang xem (${onlineUsers.length}): ${onlineUsers.map((entry) => entry.name).join(', ')}`
@@ -687,13 +693,14 @@ export const TripDetailPage = () => {
                         }
                         className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition-colors disabled:opacity-60 ${
                           requireApproval
-                            ? 'border-[#15803D]/30 bg-[#F0FDF4] text-[#15803D] hover:bg-[#DCFCE7]'
-                            : 'border-black/12 bg-white text-[#57534E] hover:bg-[#F7F6F2]'
+                            ? 'border-success/30 bg-success-soft text-success hover:bg-green-100'
+                            : 'border-black/12 bg-surface text-ink-secondary hover:bg-paper'
                         }`}
                       >
                         <ShieldCheck
-                          className="h-3.5 w-3.5"
+                          className="size-3.5"
                           strokeWidth={1.7}
+                          aria-hidden="true"
                         />
                         <span>
                           {requireApproval
@@ -706,11 +713,12 @@ export const TripDetailPage = () => {
                       <button
                         type="button"
                         onClick={() => setEditModalOpen(true)}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-black/12 bg-white px-3.5 py-2 text-xs font-medium text-[#1A1917] transition-colors hover:bg-[#F7F6F2]"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-black/12 bg-surface px-3.5 py-2 text-xs font-medium text-ink transition-colors hover:bg-paper"
                       >
                         <Pencil
-                          className="h-3.5 w-3.5 text-[#57534E]"
+                          className="size-3.5 text-ink-secondary"
                           strokeWidth={1.7}
+                          aria-hidden="true"
                         />
                         <span>Chỉnh sửa</span>
                       </button>
@@ -725,11 +733,12 @@ export const TripDetailPage = () => {
                             version: trip.version,
                           })
                         }
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-black/12 bg-white px-3.5 py-2 text-xs font-medium text-[#1A1917] transition-colors hover:bg-[#F7F6F2] disabled:opacity-60"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-black/12 bg-surface px-3.5 py-2 text-xs font-medium text-ink transition-colors hover:bg-paper disabled:opacity-60"
                       >
                         <Play
-                          className="h-3.5 w-3.5 text-[#C2410C]"
+                          className="size-3.5 text-accent"
                           strokeWidth={1.7}
+                          aria-hidden="true"
                         />
                         <span>Bắt đầu chuyến đi</span>
                       </button>
@@ -744,11 +753,12 @@ export const TripDetailPage = () => {
                             version: trip.version,
                           })
                         }
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-black/12 bg-white px-3.5 py-2 text-xs font-medium text-[#1A1917] transition-colors hover:bg-[#F7F6F2] disabled:opacity-60"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-black/12 bg-surface px-3.5 py-2 text-xs font-medium text-ink transition-colors hover:bg-paper disabled:opacity-60"
                       >
                         <CheckCircle2
-                          className="h-3.5 w-3.5 text-[#15803D]"
+                          className="size-3.5 text-success"
                           strokeWidth={1.7}
+                          aria-hidden="true"
                         />
                         <span>Hoàn thành chuyến đi</span>
                       </button>
@@ -758,7 +768,7 @@ export const TripDetailPage = () => {
               </div>
 
               {trip.note ? (
-                <p className="mt-4 border-t border-black/6 pt-4 text-sm text-[#57534E]">
+                <p className="mt-4 border-t border-black/6 pt-4 text-sm text-ink-secondary">
                   {trip.note}
                 </p>
               ) : null}
@@ -779,8 +789,8 @@ export const TripDetailPage = () => {
                       onClick={() => setActiveTab(tab.id)}
                       className={`rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
                         active
-                          ? 'bg-[#1A1917] text-white'
-                          : 'text-[#57534E] hover:bg-black/5 hover:text-[#1A1917]'
+                          ? 'bg-ink text-white'
+                          : 'text-ink-secondary hover:bg-black/5 hover:text-ink'
                       }`}
                     >
                       {tab.label}
@@ -793,12 +803,13 @@ export const TripDetailPage = () => {
             {conflictMessage ? (
               <div
                 role="alert"
-                className="flex flex-col items-start justify-between gap-3 rounded-xl border border-[#C2410C]/30 bg-[#FFF7ED] px-4 py-3 text-sm text-[#9A3412] sm:flex-row sm:items-center"
+                className="flex flex-col items-start justify-between gap-3 rounded-xl border border-accent/30 bg-accent-soft px-4 py-3 text-sm text-accent-hover sm:flex-row sm:items-center"
               >
                 <div className="flex items-start gap-2">
                   <AlertCircle
-                    className="mt-0.5 h-4 w-4 shrink-0"
+                    className="mt-0.5 size-4 shrink-0"
                     strokeWidth={1.7}
+                    aria-hidden="true"
                   />
                   <span>{conflictMessage}</span>
                 </div>
@@ -808,9 +819,13 @@ export const TripDetailPage = () => {
                     setConflictMessage(null);
                     void refetch();
                   }}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#C2410C] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#9A3412]"
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-xs font-medium text-white hover:bg-accent-hover"
                 >
-                  <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.7} />
+                  <RefreshCw
+                    className="size-3.5"
+                    strokeWidth={1.7}
+                    aria-hidden="true"
+                  />
                   <span>Tải bản mới nhất</span>
                 </button>
               </div>
@@ -819,10 +834,14 @@ export const TripDetailPage = () => {
             {actionError ? (
               <div
                 role="alert"
-                className="flex items-center justify-between gap-2 rounded-xl border border-[#B91C1C]/20 bg-[#FEF2F2] px-4 py-3 text-sm text-[#B91C1C]"
+                className="flex items-center justify-between gap-2 rounded-xl border border-danger/20 bg-danger-soft px-4 py-3 text-sm text-danger"
               >
                 <div className="flex items-center gap-2">
-                  <AlertCircle className="h-4 w-4 shrink-0" strokeWidth={1.6} />
+                  <AlertCircle
+                    className="size-4 shrink-0"
+                    strokeWidth={1.6}
+                    aria-hidden="true"
+                  />
                   <span>{actionError}</span>
                 </div>
                 <button
@@ -853,15 +872,15 @@ export const TripDetailPage = () => {
                             }}
                             className={`rounded-lg border px-3 py-1.5 text-left transition-colors ${
                               active
-                                ? 'border-[#C2410C] bg-[#FFF7ED] text-[#9A3412]'
-                                : 'border-black/8 bg-white text-[#57534E] hover:border-black/20 hover:text-[#1A1917]'
+                                ? 'border-accent bg-accent-soft text-accent-hover'
+                                : 'border-black/8 bg-surface text-ink-secondary hover:border-black/20 hover:text-ink'
                             }`}
                           >
                             <span className="flex items-center gap-1 text-xs font-semibold">
                               <span>Ngày {day.dayNumber}</span>
                               {day.isFinalized ? (
                                 <Lock
-                                  className="h-3 w-3 text-[#15803D]"
+                                  className="size-3 text-success"
                                   strokeWidth={2}
                                   aria-label="Đã chốt"
                                 />
@@ -879,7 +898,7 @@ export const TripDetailPage = () => {
                     {totalDayPages > 1 ? (
                       <div
                         data-testid="days-pagination"
-                        className="flex items-center justify-between text-xs text-[#57534E]"
+                        className="flex items-center justify-between text-xs text-ink-secondary"
                       >
                         <span className="font-mono tabular-nums">
                           Ngày {(safeDayPage - 1) * DAYS_PER_PAGE + 1}–
@@ -897,11 +916,12 @@ export const TripDetailPage = () => {
                               setDayPage((current) => Math.max(1, current - 1))
                             }
                             aria-label="Trang ngày trước"
-                            className="inline-flex items-center gap-1 rounded-md border border-black/12 bg-white px-2 py-1 text-xs font-medium text-[#1A1917] hover:bg-[#F7F6F2] disabled:opacity-45"
+                            className="inline-flex items-center gap-1 rounded-md border border-black/12 bg-surface px-2 py-1 text-xs font-medium text-ink hover:bg-paper disabled:opacity-45"
                           >
                             <ChevronLeft
-                              className="h-3.5 w-3.5"
+                              className="size-3.5"
                               strokeWidth={1.7}
+                              aria-hidden="true"
                             />
                             <span>Trước</span>
                           </button>
@@ -917,12 +937,13 @@ export const TripDetailPage = () => {
                               )
                             }
                             aria-label="Trang ngày sau"
-                            className="inline-flex items-center gap-1 rounded-md border border-black/12 bg-white px-2 py-1 text-xs font-medium text-[#1A1917] hover:bg-[#F7F6F2] disabled:opacity-45"
+                            className="inline-flex items-center gap-1 rounded-md border border-black/12 bg-surface px-2 py-1 text-xs font-medium text-ink hover:bg-paper disabled:opacity-45"
                           >
                             <span>Sau</span>
                             <ChevronRight
-                              className="h-3.5 w-3.5"
+                              className="size-3.5"
                               strokeWidth={1.7}
+                              aria-hidden="true"
                             />
                           </button>
                         </div>
@@ -930,25 +951,29 @@ export const TripDetailPage = () => {
                     ) : null}
                   </div>
 
-                  <div className="rounded-2xl border border-black/8 bg-white p-5">
+                  <div className="rounded-2xl border border-black/8 bg-surface p-5">
                     <div className="flex flex-wrap items-start justify-between gap-2 border-b border-black/6 pb-3.5">
                       <div>
                         <div className="flex flex-wrap items-center gap-2">
-                          <h2 className="text-base font-semibold text-[#1A1917]">
+                          <h2 className="text-base font-semibold text-balance text-ink">
                             Ngày {activeDay.dayNumber} —{' '}
                             {formatDateVi(activeDay.date)}
                           </h2>
                           {isDayFinalized ? (
                             <span
                               data-testid="day-finalized-badge"
-                              className="inline-flex items-center gap-1 rounded-full border border-[#15803D]/25 bg-[#F0FDF4] px-2 py-0.5 text-[11px] font-medium text-[#15803D]"
+                              className="inline-flex items-center gap-1 rounded-full border border-success/25 bg-success-soft px-2 py-0.5 text-[11px] font-medium text-success"
                             >
-                              <Lock className="h-3 w-3" strokeWidth={2} />
+                              <Lock
+                                className="size-3"
+                                strokeWidth={2}
+                                aria-hidden="true"
+                              />
                               <span>Đã chốt</span>
                             </span>
                           ) : null}
                         </div>
-                        <p className="mt-0.5 text-xs text-[#78716C]">
+                        <p className="mt-0.5 text-xs text-ink-muted">
                           {canProposeItinerary
                             ? 'Chế độ đề xuất: thay đổi của bạn sẽ gửi để cả nhóm bình chọn (👍/👎) và chủ chuyến đi duyệt.'
                             : isDayFinalized
@@ -984,11 +1009,12 @@ export const TripDetailPage = () => {
                                 expectedVersion: activeDay.version,
                               });
                             }}
-                            className="inline-flex items-center gap-1 rounded-lg border border-[#C2410C]/30 bg-[#FFF7ED] px-2.5 py-1 text-xs font-medium text-[#9A3412] transition-colors hover:bg-[#FFEDD5] disabled:opacity-60"
+                            className="inline-flex items-center gap-1 rounded-lg border border-accent/30 bg-accent-soft px-2.5 py-1 text-xs font-medium text-accent-hover transition-colors hover:bg-orange-100 disabled:opacity-60"
                           >
                             <ArrowUpDown
-                              className="h-3.5 w-3.5"
+                              className="size-3.5"
                               strokeWidth={1.7}
+                              aria-hidden="true"
                             />
                             <span>Sắp xếp theo giờ</span>
                           </button>
@@ -998,15 +1024,16 @@ export const TripDetailPage = () => {
                           onClick={() => setProposalsOpen((prev) => !prev)}
                           className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors ${
                             proposalsOpen
-                              ? 'border-[#C2410C] bg-[#C2410C] text-white'
+                              ? 'border-accent bg-accent text-white'
                               : pendingProposalCount > 0
-                                ? 'border-[#C2410C]/40 bg-[#FFF7ED] text-[#9A3412] hover:bg-[#FFEDD5]'
-                                : 'border-black/12 bg-white text-[#57534E] hover:bg-[#F7F6F2] hover:text-[#1A1917]'
+                                ? 'border-accent/40 bg-accent-soft text-accent-hover hover:bg-orange-100'
+                                : 'border-black/12 bg-surface text-ink-secondary hover:bg-paper hover:text-ink'
                           }`}
                         >
                           <GitPullRequest
-                            className="h-3.5 w-3.5"
+                            className="size-3.5"
                             strokeWidth={1.7}
+                            aria-hidden="true"
                           />
                           <span>
                             Đề xuất
@@ -1026,9 +1053,13 @@ export const TripDetailPage = () => {
                                 expectedVersion: activeDay.version,
                               })
                             }
-                            className="inline-flex items-center gap-1 rounded-lg border border-[#15803D]/30 bg-[#F0FDF4] px-2.5 py-1 text-xs font-medium text-[#15803D] transition-colors hover:bg-[#DCFCE7] disabled:opacity-60"
+                            className="inline-flex items-center gap-1 rounded-lg border border-success/30 bg-success-soft px-2.5 py-1 text-xs font-medium text-success transition-colors hover:bg-green-100 disabled:opacity-60"
                           >
-                            <Lock className="h-3.5 w-3.5" strokeWidth={1.7} />
+                            <Lock
+                              className="size-3.5"
+                              strokeWidth={1.7}
+                              aria-hidden="true"
+                            />
                             <span>Chốt ngày</span>
                           </button>
                         ) : null}
@@ -1043,11 +1074,12 @@ export const TripDetailPage = () => {
                                 expectedVersion: activeDay.version,
                               })
                             }
-                            className="inline-flex items-center gap-1 rounded-lg border border-black/15 bg-white px-2.5 py-1 text-xs font-medium text-[#1A1917] transition-colors hover:bg-[#F7F6F2] disabled:opacity-60"
+                            className="inline-flex items-center gap-1 rounded-lg border border-black/15 bg-surface px-2.5 py-1 text-xs font-medium text-ink transition-colors hover:bg-paper disabled:opacity-60"
                           >
                             <Unlock
-                              className="h-3.5 w-3.5 text-[#C2410C]"
+                              className="size-3.5 text-accent"
                               strokeWidth={1.7}
+                              aria-hidden="true"
                             />
                             <span>Mở khoá</span>
                           </button>
@@ -1057,14 +1089,18 @@ export const TripDetailPage = () => {
                           onClick={() => setHistoryOpen((prev) => !prev)}
                           className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors ${
                             historyOpen
-                              ? 'border-[#1A1917] bg-[#1A1917] text-white'
-                              : 'border-black/12 bg-white text-[#57534E] hover:bg-[#F7F6F2] hover:text-[#1A1917]'
+                              ? 'border-ink bg-ink text-white'
+                              : 'border-black/12 bg-surface text-ink-secondary hover:bg-paper hover:text-ink'
                           }`}
                         >
-                          <History className="h-3.5 w-3.5" strokeWidth={1.7} />
+                          <History
+                            className="size-3.5"
+                            strokeWidth={1.7}
+                            aria-hidden="true"
+                          />
                           <span>Lịch sử</span>
                         </button>
-                        <span className="font-mono text-xs text-[#78716C] tabular-nums">
+                        <span className="font-mono text-xs text-ink-muted tabular-nums">
                           {activeDay.places.length} điểm · v{activeDay.version}
                         </span>
                       </div>
@@ -1125,11 +1161,11 @@ export const TripDetailPage = () => {
                     </div>
 
                     {activeDay.places.length === 0 ? (
-                      <div className="mt-5 rounded-xl border border-dashed border-black/12 bg-[#F7F6F2]/60 p-8 text-center">
-                        <p className="text-sm font-medium text-[#1A1917]">
+                      <div className="mt-5 rounded-xl border border-dashed border-black/12 bg-paper/60 p-8 text-center">
+                        <p className="text-sm font-medium text-ink">
                           Chưa có địa điểm nào trong Ngày {activeDay.dayNumber}
                         </p>
-                        <p className="mt-1 text-xs text-[#78716C]">
+                        <p className="mt-1 text-xs text-ink-muted">
                           {canEditItinerary
                             ? 'Nhập tên địa điểm vào ô tìm kiếm phía trên hoặc bấm Thêm thủ công.'
                             : isDayFinalized
@@ -1203,7 +1239,7 @@ export const TripDetailPage = () => {
                         {activeDay.places.length > PLACES_PER_PAGE ? (
                           <div
                             data-testid="places-pagination"
-                            className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-black/6 pt-3 text-xs text-[#57534E]"
+                            className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-black/6 pt-3 text-xs text-ink-secondary"
                           >
                             <span className="font-mono tabular-nums">
                               {showAllPlaces
@@ -1225,11 +1261,12 @@ export const TripDetailPage = () => {
                                       )
                                     }
                                     aria-label="Trang điểm dừng trước"
-                                    className="inline-flex items-center gap-1 rounded-md border border-black/12 bg-white px-2 py-1 text-xs font-medium text-[#1A1917] hover:bg-[#F7F6F2] disabled:opacity-45"
+                                    className="inline-flex items-center gap-1 rounded-md border border-black/12 bg-surface px-2 py-1 text-xs font-medium text-ink hover:bg-paper disabled:opacity-45"
                                   >
                                     <ChevronLeft
-                                      className="h-3.5 w-3.5"
+                                      className="size-3.5"
                                       strokeWidth={1.7}
+                                      aria-hidden="true"
                                     />
                                     <span>Trước</span>
                                   </button>
@@ -1247,12 +1284,13 @@ export const TripDetailPage = () => {
                                       )
                                     }
                                     aria-label="Trang điểm dừng sau"
-                                    className="inline-flex items-center gap-1 rounded-md border border-black/12 bg-white px-2 py-1 text-xs font-medium text-[#1A1917] hover:bg-[#F7F6F2] disabled:opacity-45"
+                                    className="inline-flex items-center gap-1 rounded-md border border-black/12 bg-surface px-2 py-1 text-xs font-medium text-ink hover:bg-paper disabled:opacity-45"
                                   >
                                     <span>Sau</span>
                                     <ChevronRight
-                                      className="h-3.5 w-3.5"
+                                      className="size-3.5"
                                       strokeWidth={1.7}
+                                      aria-hidden="true"
                                     />
                                   </button>
                                 </>
@@ -1262,7 +1300,7 @@ export const TripDetailPage = () => {
                                 onClick={() =>
                                   setShowAllPlaces((prev) => !prev)
                                 }
-                                className="rounded-md border border-black/12 bg-white px-2.5 py-1 text-xs font-medium text-[#1A1917] hover:bg-[#F7F6F2]"
+                                className="rounded-md border border-black/12 bg-surface px-2.5 py-1 text-xs font-medium text-ink hover:bg-paper"
                               >
                                 {showAllPlaces
                                   ? 'Thu gọn theo trang'
@@ -1278,21 +1316,22 @@ export const TripDetailPage = () => {
 
                 <aside className="space-y-3 lg:sticky lg:top-20 lg:self-start">
                   <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-1.5 text-sm font-medium text-[#1A1917]">
+                    <div className="flex items-center gap-1.5 text-sm font-medium text-ink">
                       <MapIcon
-                        className="h-4 w-4 text-[#C2410C]"
+                        className="size-4 text-accent"
                         strokeWidth={1.6}
+                        aria-hidden="true"
                       />
                       <span>Bản đồ tuyến đi</span>
                     </div>
-                    <div className="inline-flex rounded-lg border border-black/10 bg-white p-0.5 text-xs">
+                    <div className="inline-flex rounded-lg border border-black/10 bg-surface p-0.5 text-xs">
                       <button
                         type="button"
                         onClick={() => setMapScope('day')}
                         className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
                           mapScope === 'day'
-                            ? 'bg-[#1A1917] text-white'
-                            : 'text-[#57534E] hover:text-[#1A1917]'
+                            ? 'bg-ink text-white'
+                            : 'text-ink-secondary hover:text-ink'
                         }`}
                       >
                         Ngày {activeDay.dayNumber}
@@ -1302,8 +1341,8 @@ export const TripDetailPage = () => {
                         onClick={() => setMapScope('trip')}
                         className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
                           mapScope === 'trip'
-                            ? 'bg-[#1A1917] text-white'
-                            : 'text-[#57534E] hover:text-[#1A1917]'
+                            ? 'bg-ink text-white'
+                            : 'text-ink-secondary hover:text-ink'
                         }`}
                       >
                         Cả chuyến
@@ -1330,11 +1369,11 @@ export const TripDetailPage = () => {
             ) : activeTab === 'members' ? (
               <MembersTab trip={trip} />
             ) : (
-              <section className="rounded-2xl border border-dashed border-black/12 bg-white p-8 text-center">
-                <p className="text-sm font-medium text-[#1A1917]">
+              <section className="rounded-2xl border border-dashed border-black/12 bg-surface p-8 text-center">
+                <p className="text-sm font-medium text-ink">
                   Phân mục này sẽ được hoàn thiện ở MR tiếp theo
                 </p>
-                <p className="mt-1 text-xs text-[#78716C]">
+                <p className="mt-1 text-xs text-ink-muted">
                   Chuyển về tab Lịch trình & Bản đồ để tiếp tục lên kế hoạch địa
                   điểm.
                 </p>

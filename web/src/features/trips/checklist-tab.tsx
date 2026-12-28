@@ -308,8 +308,10 @@ export const ChecklistTab = ({ trip }: { trip: TripDetail }) => {
             </div>
             <div className="h-2 w-24 overflow-hidden rounded-full bg-[#EFEDE6]">
               <div
-                className="h-full rounded-full bg-[#15803D] transition-[width] duration-200"
-                style={{ width: `${progressPercent}%` }}
+                className="h-full w-full origin-left rounded-full bg-[#15803D] transition-transform duration-200 ease-out"
+                style={{
+                  transform: `scaleX(${Math.min(1, Math.max(0, progressPercent / 100))})`,
+                }}
               />
             </div>
           </div>
