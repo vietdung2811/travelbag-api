@@ -192,9 +192,7 @@ describe('ToastProvider and auth password error toasts', () => {
       screen.getByLabelText('Xác nhận mật khẩu mới'),
       'newpass123',
     );
-    await user.click(
-      screen.getByRole('button', { name: 'Cập nhật mật khẩu' }),
-    );
+    await user.click(screen.getByRole('button', { name: 'Cập nhật mật khẩu' }));
 
     const toast = await screen.findByTestId('toast-item');
     expect(toast).toHaveAttribute('data-toast-variant', 'error');

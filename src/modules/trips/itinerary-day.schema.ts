@@ -87,6 +87,18 @@ export class ItineraryDay {
   @Prop({ required: true, default: 1 })
   version!: number;
 
+  @Prop({ type: Boolean, default: false })
+  isFinalized!: boolean;
+
+  @Prop({ type: Date, default: null })
+  finalizedAt!: Date | null;
+
+  @Prop({ type: String, default: null })
+  finalizedBy!: string | null;
+
+  @Prop({ type: String, default: null })
+  finalizedByName!: string | null;
+
   @Prop({ type: [ItineraryPlaceSchema], default: [] })
   places!: ItineraryPlace[];
 

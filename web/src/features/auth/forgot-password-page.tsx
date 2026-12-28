@@ -53,7 +53,10 @@ export const ForgotPasswordPage = () => {
             role="status"
             className="flex items-start gap-2.5 rounded-lg border border-[#15803D]/20 bg-[#F0FDF4] p-4 text-sm text-[#15803D]"
           >
-            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.6} />
+            <CheckCircle2
+              className="mt-0.5 h-4 w-4 shrink-0"
+              strokeWidth={1.6}
+            />
             <p>
               Nếu email <span className="font-medium">{email}</span> đã đăng ký,
               liên kết đặt lại mật khẩu có hiệu lực trong 15 phút đã được gửi

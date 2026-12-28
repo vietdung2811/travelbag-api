@@ -13,11 +13,7 @@ import {
 } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
 import { ApiClientError } from '../../lib/api-client';
-import {
-  formatDateVi,
-  formatVnd,
-  todayIsoDate,
-} from '../../lib/trip-utils';
+import { formatDateVi, formatVnd, todayIsoDate } from '../../lib/trip-utils';
 import type {
   CreateExpenseInput,
   CreateSettlementInput,
@@ -139,7 +135,9 @@ export const ExpensesTab = ({ trip }: { trip: TripDetail }) => {
       includedMembers.reduce((sum, member) => {
         const raw = (exactInputs[member.userId] ?? '').replace(/[^\d]/g, '');
         const numeric = Number(raw);
-        return sum + (Number.isSafeInteger(numeric) && numeric >= 0 ? numeric : 0);
+        return (
+          sum + (Number.isSafeInteger(numeric) && numeric >= 0 ? numeric : 0)
+        );
       }, 0),
     [exactInputs, includedMembers],
   );
@@ -298,7 +296,11 @@ export const ExpensesTab = ({ trip }: { trip: TripDetail }) => {
     event.preventDefault();
     const cleaned = editAmountInput.replace(/[^\d]/g, '');
     const nextAmount = Number(cleaned);
-    if (!editTitle.trim() || !Number.isSafeInteger(nextAmount) || nextAmount <= 0) {
+    if (
+      !editTitle.trim() ||
+      !Number.isSafeInteger(nextAmount) ||
+      nextAmount <= 0
+    ) {
       setErrorMessage('Tên khoản chi và số tiền nguyên dương là bắt buộc.');
       return;
     }
@@ -316,7 +318,9 @@ export const ExpensesTab = ({ trip }: { trip: TripDetail }) => {
     updateExpenseMutation.mutate({ expenseId: expense.id, input });
   };
 
-  const myBalance = summary?.balances.find((entry) => entry.userId === user?.id);
+  const myBalance = summary?.balances.find(
+    (entry) => entry.userId === user?.id,
+  );
   const expenses = ledger?.expenses ?? [];
   const settlements = ledger?.settlements ?? [];
   const transfers = summary?.transfers ?? [];
@@ -334,8 +338,8 @@ export const ExpensesTab = ({ trip }: { trip: TripDetail }) => {
             {formatVnd(summary?.totalSpentMinor ?? 0)}
           </p>
           <p className="mt-1 font-mono text-xs text-[#78716C] tabular-nums">
-            {summary?.expenseCount ?? 0} khoản chi · {summary?.settlementCount ?? 0}{' '}
-            lần trả nợ
+            {summary?.expenseCount ?? 0} khoản chi ·{' '}
+            {summary?.settlementCount ?? 0} lần trả nợ
           </p>
         </section>
 
@@ -389,7 +393,10 @@ export const ExpensesTab = ({ trip }: { trip: TripDetail }) => {
           className="flex flex-col items-start justify-between gap-3 rounded-xl border border-[#C2410C]/30 bg-[#FFF7ED] px-4 py-3 text-sm text-[#9A3412] sm:flex-row sm:items-center"
         >
           <div className="flex items-start gap-2">
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.7} />
+            <AlertCircle
+              className="mt-0.5 h-4 w-4 shrink-0"
+              strokeWidth={1.7}
+            />
             <span>{conflictMessage}</span>
           </div>
           <button
@@ -924,7 +931,10 @@ export const ExpensesTab = ({ trip }: { trip: TripDetail }) => {
                               aria-label={`Sửa ${expense.title}`}
                               className="rounded-md p-1.5 text-[#78716C] transition-colors hover:bg-[#F7F6F2] hover:text-[#1A1917]"
                             >
-                              <Pencil className="h-3.5 w-3.5" strokeWidth={1.6} />
+                              <Pencil
+                                className="h-3.5 w-3.5"
+                                strokeWidth={1.6}
+                              />
                             </button>
                             <button
                               type="button"
@@ -935,7 +945,10 @@ export const ExpensesTab = ({ trip }: { trip: TripDetail }) => {
                               aria-label={`Xóa ${expense.title}`}
                               className="rounded-md p-1.5 text-[#78716C] transition-colors hover:bg-[#FEF2F2] hover:text-[#B91C1C]"
                             >
-                              <Trash2 className="h-3.5 w-3.5" strokeWidth={1.6} />
+                              <Trash2
+                                className="h-3.5 w-3.5"
+                                strokeWidth={1.6}
+                              />
                             </button>
                           </div>
                         ) : null}

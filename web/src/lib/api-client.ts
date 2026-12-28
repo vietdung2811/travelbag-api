@@ -80,8 +80,7 @@ export const refreshSession = async (): Promise<AuthResponse | null> => {
           return null;
         }
         const data = (await parseJsonSafe(response)) as
-          | AuthResponse
-          | undefined;
+          AuthResponse | undefined;
         if (!data?.accessToken) {
           accessToken = null;
           return null;
@@ -118,7 +117,8 @@ export const apiRequest = async <T>(
       credentials: 'include',
       cache: 'no-store',
       headers,
-      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+      body:
+        options.body !== undefined ? JSON.stringify(options.body) : undefined,
     });
   };
 

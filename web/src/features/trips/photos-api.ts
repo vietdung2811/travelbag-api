@@ -3,6 +3,7 @@ import type {
   MediaUploadSession,
   MediaUploadStatus,
   MemoryReaction,
+  MemorySortOption,
   PhotoUrlsResponse,
   TripMemory,
 } from '../../types/api';
@@ -50,7 +51,9 @@ export const uploadFileToPresignedUrl = (
 
     xhr.upload.onprogress = (event) => {
       if (event.lengthComputable && event.total > 0) {
-        onProgress(Math.min(100, Math.round((event.loaded / event.total) * 100)));
+        onProgress(
+          Math.min(100, Math.round((event.loaded / event.total) * 100)),
+        );
       }
     };
 
@@ -76,8 +79,29 @@ export const uploadFileToPresignedUrl = (
     xhr.send(file);
   });
 
-export const fetchTripMemoriesApi = (tripId: string) =>
-  apiRequest<TripMemory[]>(`/v1/trips/${encodeURIComponent(tripId)}/memories`);
+export const fetchTripMemoriesApi = (
+  tripId: string,
+  params?: {
+    sort?: MemorySortOption;
+    collectionId?: string;
+    authorId?: string;
+  },
+) => {
+  const search = new URLSearchParams();
+  if (params?.sort && params.sort !== 'newest') {
+    search.set('sort', params.sort);
+  }
+  if (params?.collectionId) {
+    search.set('collectionId', params.collectionId);
+  }
+  if (params?.authorId) {
+    search.set('authorId', params.authorId);
+  }
+  const query = search.toString();
+  return apiRequest<TripMemory[]>(
+    `/v1/trips/${encodeURIComponent(tripId)}/memories${query ? `?${query}` : ''}`,
+  );
+};
 
 export const addTripPhotoMemoryApi = (
   tripId: string,
@@ -86,6 +110,8 @@ export const addTripPhotoMemoryApi = (
     photoId: string;
     stopId?: string | null;
     text?: string | null;
+    collectionId?: string | null;
+    collectionTitle?: string | null;
   },
 ) =>
   apiRequest<TripMemory>(`/v1/trips/${encodeURIComponent(tripId)}/memories`, {
@@ -96,8 +122,29 @@ export const addTripPhotoMemoryApi = (
       photoId: input.photoId,
       ...(input.stopId ? { stopId: input.stopId } : {}),
       ...(input.text?.trim() ? { text: input.text.trim() } : {}),
+      ...(input.collectionId ? { collectionId: input.collectionId } : {}),
+      ...(input.collectionTitle?.trim()
+        ? { collectionTitle: input.collectionTitle.trim() }
+        : {}),
     },
   });
+
+export const updateMemoryApi = (
+  tripId: string,
+  memoryId: string,
+  input: {
+    text?: string | null;
+    collectionId?: string | null;
+    collectionTitle?: string | null;
+  },
+) =>
+  apiRequest<TripMemory>(
+    `/v1/trips/${encodeURIComponent(tripId)}/memories/${encodeURIComponent(memoryId)}`,
+    {
+      method: 'PATCH',
+      body: input,
+    },
+  );
 
 export const fetchMemoryPhotoUrlsApi = (tripId: string, memoryId: string) =>
   apiRequest<PhotoUrlsResponse>(

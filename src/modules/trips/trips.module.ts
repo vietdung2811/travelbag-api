@@ -15,6 +15,12 @@ import { FriendTripInvitationsRepository } from './friend-trip-invitations.repos
 import { FriendTripInvitationsService } from './friend-trip-invitations.service';
 import { InvitationsController } from './invitations.controller';
 import { ItineraryDay, ItineraryDaySchema } from './itinerary-day.schema';
+import {
+  ItineraryDayRevision,
+  ItineraryDayRevisionSchema,
+} from './itinerary-day-revision.schema';
+import { ItineraryDaysController } from './itinerary-days.controller';
+import { ItineraryRevisionsRepository } from './itinerary-revisions.repository';
 import { ItineraryController } from './itinerary.controller';
 import { ItineraryRepository } from './itinerary.repository';
 import { ItineraryService } from './itinerary.service';
@@ -41,6 +47,7 @@ import { TripsService } from './trips.service';
     MongooseModule.forFeature([
       { name: Trip.name, schema: TripSchema },
       { name: ItineraryDay.name, schema: ItineraryDaySchema },
+      { name: ItineraryDayRevision.name, schema: ItineraryDayRevisionSchema },
       { name: FriendTripInvitation.name, schema: FriendTripInvitationSchema },
       { name: TripMemory.name, schema: TripMemorySchema },
     ]),
@@ -50,6 +57,7 @@ import { TripsService } from './trips.service';
     TripSharingController,
     InvitationsController,
     ItineraryController,
+    ItineraryDaysController,
     FriendTripInvitationsController,
     TripInvitationsController,
     TripMemoriesController,
@@ -60,6 +68,7 @@ import { TripsService } from './trips.service';
     TripsRepository,
     ItineraryService,
     ItineraryRepository,
+    ItineraryRevisionsRepository,
     TripSharingService,
     FriendTripInvitationsService,
     FriendTripInvitationsRepository,

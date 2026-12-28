@@ -91,14 +91,20 @@ export const InvitePage = () => {
 
               <div className="space-y-2 rounded-xl border border-black/8 bg-[#F7F6F2] p-4 text-xs text-[#57534E]">
                 <p className="flex items-center gap-2 font-mono tabular-nums">
-                  <Calendar className="h-3.5 w-3.5 text-[#78716C]" strokeWidth={1.6} />
+                  <Calendar
+                    className="h-3.5 w-3.5 text-[#78716C]"
+                    strokeWidth={1.6}
+                  />
                   <span>
                     {formatDateRangeVi(preview.startDate, preview.numberOfDays)}{' '}
                     ({preview.numberOfDays} ngày)
                   </span>
                 </p>
                 <p className="flex items-center gap-2">
-                  <UserCheck className="h-3.5 w-3.5 text-[#78716C]" strokeWidth={1.6} />
+                  <UserCheck
+                    className="h-3.5 w-3.5 text-[#78716C]"
+                    strokeWidth={1.6}
+                  />
                   <span>Người tổ chức: {preview.organizer}</span>
                 </p>
                 <p className="font-mono text-[11px] text-[#78716C] tabular-nums">

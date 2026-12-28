@@ -5,6 +5,7 @@ import {
   Get,
   HttpCode,
   Param,
+  Patch,
   Post,
   Put,
   Query,
@@ -30,9 +31,11 @@ import {
   MemoryResponseDto,
 } from './dto/memory-response.dto';
 import {
+  MemoriesListQueryDto,
   MemoryReactionDto,
   MemoryReactorsQueryDto,
   MemoryRequestDto,
+  UpdateMemoryDto,
 } from './dto/memory.dto';
 import { TripMemoriesService } from './trip-memories.service';
 
@@ -45,13 +48,16 @@ export class TripMemoriesController {
   constructor(private readonly memories: TripMemoriesService) {}
 
   @Get()
-  @ApiOperation({ summary: 'List the group album, newest first' })
+  @ApiOperation({
+    summary: 'List the group album with optional sorting and filtering',
+  })
   @ApiErrors(401, 404)
   list(
     @Req() request: AuthenticatedRequest,
     @CurrentUser() user: AuthUser,
+    @Query() query: MemoriesListQueryDto,
   ): Promise<MemoryResponseDto[]> {
-    return this.memories.list(request.trip!, user.id);
+    return this.memories.list(request.trip!, user.id, query);
   }
 
   @Post()
@@ -126,6 +132,21 @@ export class TripMemoriesController {
       memoryId,
       input.emoji ?? null,
     );
+  }
+
+  @Patch(':memoryId')
+  @ApiOperation({
+    summary:
+      'Edit description or collection of your own memory (or any as owner)',
+  })
+  @ApiErrors(400, 401, 403, 404)
+  update(
+    @Req() request: AuthenticatedRequest,
+    @CurrentUser() user: AuthUser,
+    @Param('memoryId') memoryId: string,
+    @Body() input: UpdateMemoryDto,
+  ): Promise<MemoryResponseDto> {
+    return this.memories.update(request.trip!, user.id, memoryId, input);
   }
 
   @Delete(':memoryId')

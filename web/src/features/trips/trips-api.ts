@@ -2,6 +2,7 @@ import { apiRequest } from '../../lib/api-client';
 import type {
   AddTripPlaceInput,
   CreateTripInput,
+  DayHistoryPage,
   TripDay,
   TripDetail,
   TripSummary,
@@ -97,5 +98,55 @@ export const reorderTripPlacesApi = (
     {
       method: 'POST',
       body: { placeIds, expectedVersion },
+    },
+  );
+
+export const finalizeTripDayApi = (
+  tripId: string,
+  dayId: string,
+  expectedVersion: number,
+) =>
+  apiRequest<TripDay>(
+    `/v1/trips/${encodeURIComponent(tripId)}/days/${encodeURIComponent(dayId)}/finalize`,
+    {
+      method: 'POST',
+      body: { expectedVersion },
+    },
+  );
+
+export const unfinalizeTripDayApi = (
+  tripId: string,
+  dayId: string,
+  expectedVersion: number,
+) =>
+  apiRequest<TripDay>(
+    `/v1/trips/${encodeURIComponent(tripId)}/days/${encodeURIComponent(dayId)}/unfinalize`,
+    {
+      method: 'POST',
+      body: { expectedVersion },
+    },
+  );
+
+export const fetchDayHistoryApi = (
+  tripId: string,
+  dayId: string,
+  page = 1,
+  limit = 10,
+) =>
+  apiRequest<DayHistoryPage>(
+    `/v1/trips/${encodeURIComponent(tripId)}/days/${encodeURIComponent(dayId)}/history?page=${page}&limit=${limit}`,
+  );
+
+export const restoreDayRevisionApi = (
+  tripId: string,
+  dayId: string,
+  targetVersion: number,
+  expectedVersion: number,
+) =>
+  apiRequest<TripDay>(
+    `/v1/trips/${encodeURIComponent(tripId)}/days/${encodeURIComponent(dayId)}/history/${targetVersion}/restore`,
+    {
+      method: 'POST',
+      body: { expectedVersion },
     },
   );

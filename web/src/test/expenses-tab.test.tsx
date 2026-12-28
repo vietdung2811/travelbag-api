@@ -73,7 +73,12 @@ describe('ExpensesTab', () => {
             jsonResponse({
               members: [
                 { userId: 'u1', name: 'Dũng', role: 'owner', isYou: true },
-                { userId: 'u2', name: 'Quốc Bảo', role: 'member', isYou: false },
+                {
+                  userId: 'u2',
+                  name: 'Quốc Bảo',
+                  role: 'member',
+                  isYou: false,
+                },
               ],
               invitationExpiresAt: null,
             }),
@@ -137,8 +142,18 @@ describe('ExpensesTab', () => {
                 paidByName: 'Dũng',
                 splitType: 'equal',
                 splits: [
-                  { userId: 'u1', userName: 'Dũng', amountMinor: 150_000, share: null },
-                  { userId: 'u2', userName: 'Quốc Bảo', amountMinor: 150_000, share: null },
+                  {
+                    userId: 'u1',
+                    userName: 'Dũng',
+                    amountMinor: 150_000,
+                    share: null,
+                  },
+                  {
+                    userId: 'u2',
+                    userName: 'Quốc Bảo',
+                    amountMinor: 150_000,
+                    share: null,
+                  },
                 ],
                 expenseDate: '2026-12-18',
                 note: null,

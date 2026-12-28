@@ -12,6 +12,9 @@ export enum NotificationKind {
   PostSave = 'post_save',
   ItineraryCopy = 'itinerary_copy',
   ChecklistAssigned = 'checklist_assigned',
+  ItineraryDayFinalized = 'itinerary_day_finalized',
+  TripExpenseAdded = 'trip_expense_added',
+  TripPhotoAdded = 'trip_photo_added',
 }
 
 export type NotificationDocument = HydratedDocument<Notification>;

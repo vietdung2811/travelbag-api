@@ -2,6 +2,7 @@ import { Compass, LogOut } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../features/auth/auth-store';
+import { NotificationBell } from '../features/notifications/notification-bell';
 
 export const AppShell = ({ children }: { children: ReactNode }) => {
   const { user, logout } = useAuth();
@@ -37,6 +38,7 @@ export const AppShell = ({ children }: { children: ReactNode }) => {
           </div>
 
           <div className="flex items-center gap-3">
+            <NotificationBell />
             {user ? (
               <span className="hidden max-w-[220px] truncate text-xs text-[#57534E] sm:inline">
                 {user.email}
@@ -47,7 +49,10 @@ export const AppShell = ({ children }: { children: ReactNode }) => {
               onClick={handleLogout}
               className="inline-flex items-center gap-1.5 rounded-lg border border-black/10 bg-white px-3 py-1.5 text-xs font-medium text-[#1A1917] transition-colors hover:bg-[#EFEDE6]"
             >
-              <LogOut className="h-3.5 w-3.5 text-[#57534E]" strokeWidth={1.6} />
+              <LogOut
+                className="h-3.5 w-3.5 text-[#57534E]"
+                strokeWidth={1.6}
+              />
               <span>Đăng xuất</span>
             </button>
           </div>

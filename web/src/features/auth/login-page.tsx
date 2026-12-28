@@ -58,9 +58,7 @@ export const LoginPage = () => {
       const message = authErrorMessage(err);
       setError(message);
       toast.error(message, {
-        title: isPasswordAuthError(err)
-          ? 'Lỗi mật khẩu'
-          : 'Đăng nhập thất bại',
+        title: isPasswordAuthError(err) ? 'Lỗi mật khẩu' : 'Đăng nhập thất bại',
       });
     } finally {
       setSubmitting(false);

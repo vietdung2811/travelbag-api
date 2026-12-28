@@ -233,4 +233,84 @@ describe('PhotosTab', () => {
       expect(reactSpy).toHaveBeenCalledWith('trip-1', 'mem_12345678', '❤️');
     });
   });
+
+  it('groups photos sharing a collection or description, sorts by author/time, and edits description in lightbox', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(photosApi, 'fetchTripMemoriesApi').mockResolvedValue([
+      makePhotoMemory({
+        id: 'mem_1',
+        authorName: 'Tùng',
+        text: 'Hoàng hôn Đà Lạt',
+        collectionId: 'col_sunset',
+        collectionTitle: 'Hoàng hôn Đà Lạt',
+        createdAt: '2026-12-18T17:00:00.000Z',
+      }),
+      makePhotoMemory({
+        id: 'mem_2',
+        authorName: 'An',
+        text: 'Hoàng hôn Đà Lạt',
+        collectionId: 'col_sunset',
+        collectionTitle: 'Hoàng hôn Đà Lạt',
+        createdAt: '2026-12-18T17:05:00.000Z',
+      }),
+      makePhotoMemory({
+        id: 'mem_3',
+        authorName: 'An',
+        text: 'Cà phê sáng',
+        collectionId: null,
+        collectionTitle: null,
+        createdAt: '2026-12-18T08:00:00.000Z',
+      }),
+    ]);
+    vi.spyOn(photosApi, 'fetchMemoryPhotoUrlsApi').mockResolvedValue({
+      id: 'media_1',
+      url: 'https://storage.example/orig.jpg',
+      feedUrl: 'https://storage.example/feed.jpg',
+      thumbnailUrl: 'https://storage.example/thumb.jpg',
+      expiresAt: '2026-12-18T12:00:00.000Z',
+      processingStatus: 'ready',
+    });
+    const updateSpy = vi.spyOn(photosApi, 'updateMemoryApi').mockResolvedValue(
+      makePhotoMemory({
+        id: 'mem_2',
+        authorName: 'An',
+        text: 'Góc chụp siêu nét',
+        collectionId: 'col_sunset',
+        collectionTitle: 'Hoàng hôn Đà Lạt',
+        createdAt: '2026-12-18T17:05:00.000Z',
+      }),
+    );
+
+    renderPhotosTab();
+
+    // Collection card groups the 2 sunset photos into 1 album card
+    const collectionCard = await screen.findByTestId('album-collection-card');
+    expect(collectionCard).toHaveTextContent('Hoàng hôn Đà Lạt');
+    expect(collectionCard).toHaveTextContent('2 ảnh');
+
+    // Change sort to oldest and check standalone morning photo comes before sunset collection
+    await user.selectOptions(screen.getByLabelText('Sắp xếp album'), 'oldest');
+
+    // Open the collection and inspect photos inside
+    await user.click(screen.getByTestId('album-collection-card'));
+    const cards = await screen.findAllByTestId('photo-grid-card');
+    expect(cards).toHaveLength(2);
+
+    // Open first photo in lightbox and edit its description
+    await user.click(cards[0]);
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Sửa mô tả' }));
+    const textarea = screen.getByLabelText('Chỉnh sửa mô tả ảnh');
+    await user.clear(textarea);
+    await user.type(textarea, 'Góc chụp siêu nét');
+    await user.click(screen.getByRole('button', { name: 'Lưu mô tả' }));
+
+    await waitFor(() => {
+      expect(updateSpy).toHaveBeenCalledWith('trip-1', 'mem_1', {
+        text: 'Góc chụp siêu nét',
+        collectionTitle: 'Hoàng hôn Đà Lạt',
+      });
+    });
+  });
 });

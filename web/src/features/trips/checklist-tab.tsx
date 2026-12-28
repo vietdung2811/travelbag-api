@@ -45,6 +45,32 @@ const CATEGORY_LABELS: Record<ChecklistCategory, string> = {
   other: 'Khác',
 };
 
+const MIN_QUANTITY = 1;
+const MAX_QUANTITY = 999;
+
+const validateChecklistQuantity = (
+  raw: string,
+): { value: number | null; error: string | null } => {
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return { value: null, error: 'Vui lòng nhập số lượng.' };
+  }
+  if (/^-?\d+[.,]\d+$/.test(trimmed)) {
+    return { value: null, error: 'Số lượng phải là số nguyên.' };
+  }
+  if (!/^-?\d+$/.test(trimmed)) {
+    return { value: null, error: 'Số lượng chỉ được chứa chữ số.' };
+  }
+  const parsed = Number.parseInt(trimmed, 10);
+  if (parsed < MIN_QUANTITY || parsed > MAX_QUANTITY) {
+    return {
+      value: null,
+      error: `Số lượng phải từ ${MIN_QUANTITY} đến ${MAX_QUANTITY}.`,
+    };
+  }
+  return { value: parsed, error: null };
+};
+
 const checklistErrorMessage = (error: unknown): string => {
   if (!(error instanceof ApiClientError)) {
     return 'Không thể cập nhật checklist lúc này. Vui lòng thử lại.';
@@ -66,7 +92,10 @@ export const ChecklistTab = ({ trip }: { trip: TripDetail }) => {
   const queryClient = useQueryClient();
 
   const canManage = trip.role === 'owner' || trip.role === 'editor';
-  const checklistKey = useMemo(() => ['trips', 'checklist', trip.id], [trip.id]);
+  const checklistKey = useMemo(
+    () => ['trips', 'checklist', trip.id],
+    [trip.id],
+  );
 
   const [viewFilter, setViewFilter] = useState<ViewFilter>('all');
   const [categoryFilter, setCategoryFilter] = useState<
@@ -74,15 +103,24 @@ export const ChecklistTab = ({ trip }: { trip: TripDetail }) => {
   >('all');
   const [newTitle, setNewTitle] = useState('');
   const [newCategory, setNewCategory] = useState<ChecklistCategory>('shared');
-  const [newQuantity, setNewQuantity] = useState(1);
+  const [newQuantityInput, setNewQuantityInput] = useState('1');
   const [newAssigneeId, setNewAssigneeId] = useState('');
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState('');
   const [editCategory, setEditCategory] = useState<ChecklistCategory>('other');
-  const [editQuantity, setEditQuantity] = useState(1);
+  const [editQuantityInput, setEditQuantityInput] = useState('1');
   const [editAssigneeId, setEditAssigneeId] = useState('');
   const [editVersion, setEditVersion] = useState(1);
+
+  const newQuantityValidation = useMemo(
+    () => validateChecklistQuantity(newQuantityInput),
+    [newQuantityInput],
+  );
+  const editQuantityValidation = useMemo(
+    () => validateChecklistQuantity(editQuantityInput),
+    [editQuantityInput],
+  );
 
   const [conflictMessage, setConflictMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -119,16 +157,16 @@ export const ChecklistTab = ({ trip }: { trip: TripDetail }) => {
   };
 
   const createMutation = useMutation({
-    mutationFn: () =>
+    mutationFn: (quantity: number) =>
       createChecklistItemApi(trip.id, {
         title: newTitle.trim(),
         category: newCategory,
-        quantity: newQuantity,
+        quantity,
         assigneeId: newAssigneeId || null,
       }),
     onSuccess: () => {
       setNewTitle('');
-      setNewQuantity(1);
+      setNewQuantityInput('1');
       setErrorMessage(null);
       setConflictMessage(null);
       void queryClient.invalidateQueries({ queryKey: checklistKey });
@@ -137,10 +175,8 @@ export const ChecklistTab = ({ trip }: { trip: TripDetail }) => {
   });
 
   const updateMutation = useMutation({
-    mutationFn: (params: {
-      itemId: string;
-      input: UpdateChecklistItemInput;
-    }) => updateChecklistItemApi(trip.id, params.itemId, params.input),
+    mutationFn: (params: { itemId: string; input: UpdateChecklistItemInput }) =>
+      updateChecklistItemApi(trip.id, params.itemId, params.input),
     onSuccess: () => {
       setEditingId(null);
       setErrorMessage(null);
@@ -162,18 +198,18 @@ export const ChecklistTab = ({ trip }: { trip: TripDetail }) => {
 
   const handleCreateSubmit = (event: FormEvent) => {
     event.preventDefault();
-    if (!newTitle.trim()) {
+    if (!newTitle.trim() || newQuantityValidation.value === null) {
       return;
     }
     setErrorMessage(null);
-    createMutation.mutate();
+    createMutation.mutate(newQuantityValidation.value);
   };
 
   const startEditing = (item: ChecklistItem) => {
     setEditingId(item.id);
     setEditTitle(item.title);
     setEditCategory(item.category);
-    setEditQuantity(item.quantity);
+    setEditQuantityInput(String(item.quantity));
     setEditAssigneeId(item.assigneeId ?? '');
     setEditVersion(item.version);
     setErrorMessage(null);
@@ -181,7 +217,7 @@ export const ChecklistTab = ({ trip }: { trip: TripDetail }) => {
 
   const handleEditSubmit = (event: FormEvent, itemId: string) => {
     event.preventDefault();
-    if (!editTitle.trim()) {
+    if (!editTitle.trim() || editQuantityValidation.value === null) {
       return;
     }
     updateMutation.mutate({
@@ -189,7 +225,7 @@ export const ChecklistTab = ({ trip }: { trip: TripDetail }) => {
       input: {
         title: editTitle.trim(),
         category: editCategory,
-        quantity: editQuantity,
+        quantity: editQuantityValidation.value,
         assigneeId: editAssigneeId || null,
         expectedVersion: editVersion,
       },
@@ -225,10 +261,14 @@ export const ChecklistTab = ({ trip }: { trip: TripDetail }) => {
   );
 
   const groupedItems = useMemo(() => {
-    const groups: Array<{ category: ChecklistCategory; items: ChecklistItem[] }> =
-      [];
+    const groups: Array<{
+      category: ChecklistCategory;
+      items: ChecklistItem[];
+    }> = [];
     for (const category of CATEGORY_ORDER) {
-      const matched = filteredItems.filter((item) => item.category === category);
+      const matched = filteredItems.filter(
+        (item) => item.category === category,
+      );
       if (matched.length > 0) {
         groups.push({ category, items: matched });
       }
@@ -278,69 +318,86 @@ export const ChecklistTab = ({ trip }: { trip: TripDetail }) => {
         {canManage ? (
           <form
             onSubmit={handleCreateSubmit}
-            className="mt-5 grid grid-cols-1 gap-2.5 border-t border-black/6 pt-4 md:grid-cols-[1.6fr_0.9fr_0.45fr_1fr_auto]"
+            noValidate
+            className="mt-5 border-t border-black/6 pt-4"
           >
-            <input
-              type="text"
-              required
-              maxLength={160}
-              value={newTitle}
-              onChange={(event) => setNewTitle(event.target.value)}
-              placeholder="Tên vật dụng (vd: Sạc dự phòng, Hộ chiếu...)"
-              aria-label="Tên vật dụng"
-              className="rounded-lg border border-black/12 bg-white px-3 py-2 text-sm text-[#1A1917] placeholder:text-[#78716C] focus:border-[#C2410C] focus:outline-none focus:ring-2 focus:ring-[#C2410C]/20"
-            />
+            <div className="grid grid-cols-1 gap-2.5 md:grid-cols-[1.6fr_0.9fr_0.55fr_1fr_auto]">
+              <input
+                type="text"
+                required
+                maxLength={160}
+                value={newTitle}
+                onChange={(event) => setNewTitle(event.target.value)}
+                placeholder="Tên vật dụng (vd: Sạc dự phòng, Hộ chiếu...)"
+                aria-label="Tên vật dụng"
+                className="rounded-lg border border-black/12 bg-white px-3 py-2 text-sm text-[#1A1917] placeholder:text-[#78716C] focus:border-[#C2410C] focus:outline-none focus:ring-2 focus:ring-[#C2410C]/20"
+              />
 
-            <select
-              aria-label="Nhóm vật dụng"
-              value={newCategory}
-              onChange={(event) =>
-                setNewCategory(event.target.value as ChecklistCategory)
-              }
-              className="rounded-lg border border-black/12 bg-white px-3 py-2 text-sm text-[#1A1917] focus:border-[#C2410C] focus:outline-none"
-            >
-              {CATEGORY_ORDER.map((category) => (
-                <option key={category} value={category}>
-                  {CATEGORY_LABELS[category]}
-                </option>
-              ))}
-            </select>
+              <select
+                aria-label="Nhóm vật dụng"
+                value={newCategory}
+                onChange={(event) =>
+                  setNewCategory(event.target.value as ChecklistCategory)
+                }
+                className="rounded-lg border border-black/12 bg-white px-3 py-2 text-sm text-[#1A1917] focus:border-[#C2410C] focus:outline-none"
+              >
+                {CATEGORY_ORDER.map((category) => (
+                  <option key={category} value={category}>
+                    {CATEGORY_LABELS[category]}
+                  </option>
+                ))}
+              </select>
 
-            <input
-              type="number"
-              min={1}
-              max={999}
-              value={newQuantity}
-              onChange={(event) =>
-                setNewQuantity(Math.max(1, Number(event.target.value) || 1))
-              }
-              aria-label="Số lượng"
-              className="rounded-lg border border-black/12 bg-white px-3 py-2 font-mono text-sm text-[#1A1917] tabular-nums focus:border-[#C2410C] focus:outline-none"
-            />
+              <input
+                type="text"
+                inputMode="numeric"
+                value={newQuantityInput}
+                onChange={(event) => setNewQuantityInput(event.target.value)}
+                aria-label="Số lượng"
+                aria-invalid={Boolean(newQuantityValidation.error)}
+                className={`rounded-lg border bg-white px-3 py-2 font-mono text-sm text-[#1A1917] tabular-nums focus:outline-none ${
+                  newQuantityValidation.error
+                    ? 'border-[#B91C1C] focus:border-[#B91C1C] focus:ring-2 focus:ring-[#B91C1C]/20'
+                    : 'border-black/12 focus:border-[#C2410C]'
+                }`}
+              />
 
-            <select
-              aria-label="Người phụ trách"
-              value={newAssigneeId}
-              onChange={(event) => setNewAssigneeId(event.target.value)}
-              className="rounded-lg border border-black/12 bg-white px-3 py-2 text-sm text-[#1A1917] focus:border-[#C2410C] focus:outline-none"
-            >
-              <option value="">Chưa giao ai</option>
-              {members.map((member) => (
-                <option key={member.userId} value={member.userId}>
-                  {member.name}
-                  {member.isYou ? ' (Bạn)' : ''}
-                </option>
-              ))}
-            </select>
+              <select
+                aria-label="Người phụ trách"
+                value={newAssigneeId}
+                onChange={(event) => setNewAssigneeId(event.target.value)}
+                className="rounded-lg border border-black/12 bg-white px-3 py-2 text-sm text-[#1A1917] focus:border-[#C2410C] focus:outline-none"
+              >
+                <option value="">Chưa giao ai</option>
+                {members.map((member) => (
+                  <option key={member.userId} value={member.userId}>
+                    {member.name}
+                    {member.isYou ? ' (Bạn)' : ''}
+                  </option>
+                ))}
+              </select>
 
-            <button
-              type="submit"
-              disabled={createMutation.isPending}
-              className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#C2410C] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#9A3412] disabled:opacity-60"
-            >
-              <Plus className="h-4 w-4" strokeWidth={1.8} />
-              <span>Thêm</span>
-            </button>
+              <button
+                type="submit"
+                disabled={
+                  createMutation.isPending ||
+                  Boolean(newQuantityValidation.error)
+                }
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#C2410C] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#9A3412] disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                <Plus className="h-4 w-4" strokeWidth={1.8} />
+                <span>Thêm</span>
+              </button>
+            </div>
+            {newQuantityValidation.error ? (
+              <p
+                role="alert"
+                data-testid="new-quantity-error"
+                className="mt-1.5 text-xs text-[#B91C1C]"
+              >
+                {newQuantityValidation.error}
+              </p>
+            ) : null}
           </form>
         ) : null}
 
@@ -378,9 +435,7 @@ export const ChecklistTab = ({ trip }: { trip: TripDetail }) => {
             aria-label="Lọc theo nhóm"
             value={categoryFilter}
             onChange={(event) =>
-              setCategoryFilter(
-                event.target.value as ChecklistCategory | 'all',
-              )
+              setCategoryFilter(event.target.value as ChecklistCategory | 'all')
             }
             className="rounded-lg border border-black/12 bg-white px-2.5 py-1.5 text-xs text-[#1A1917] focus:border-[#C2410C] focus:outline-none"
           >
@@ -400,7 +455,10 @@ export const ChecklistTab = ({ trip }: { trip: TripDetail }) => {
           className="flex flex-col items-start justify-between gap-3 rounded-xl border border-[#C2410C]/30 bg-[#FFF7ED] px-4 py-3 text-sm text-[#9A3412] sm:flex-row sm:items-center"
         >
           <div className="flex items-start gap-2">
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.7} />
+            <AlertCircle
+              className="mt-0.5 h-4 w-4 shrink-0"
+              strokeWidth={1.7}
+            />
             <span>{conflictMessage}</span>
           </div>
           <button
@@ -495,81 +553,103 @@ export const ChecklistTab = ({ trip }: { trip: TripDetail }) => {
                       <li key={item.id} className="py-3 first:pt-0 last:pb-0">
                         <form
                           onSubmit={(event) => handleEditSubmit(event, item.id)}
-                          className="grid grid-cols-1 gap-2 md:grid-cols-[1.5fr_0.9fr_0.45fr_1fr_auto]"
+                          noValidate
+                          className="space-y-1.5"
                         >
-                          <input
-                            type="text"
-                            required
-                            maxLength={160}
-                            value={editTitle}
-                            onChange={(event) =>
-                              setEditTitle(event.target.value)
-                            }
-                            aria-label="Sửa tên vật dụng"
-                            className="rounded-lg border border-black/15 bg-white px-2.5 py-1.5 text-sm text-[#1A1917] focus:border-[#C2410C] focus:outline-none"
-                          />
-                          <select
-                            aria-label="Sửa nhóm vật dụng"
-                            value={editCategory}
-                            onChange={(event) =>
-                              setEditCategory(
-                                event.target.value as ChecklistCategory,
-                              )
-                            }
-                            className="rounded-lg border border-black/15 bg-white px-2.5 py-1.5 text-xs text-[#1A1917] focus:border-[#C2410C] focus:outline-none"
-                          >
-                            {CATEGORY_ORDER.map((category) => (
-                              <option key={category} value={category}>
-                                {CATEGORY_LABELS[category]}
-                              </option>
-                            ))}
-                          </select>
-                          <input
-                            type="number"
-                            min={1}
-                            max={999}
-                            value={editQuantity}
-                            onChange={(event) =>
-                              setEditQuantity(
-                                Math.max(1, Number(event.target.value) || 1),
-                              )
-                            }
-                            aria-label="Sửa số lượng"
-                            className="rounded-lg border border-black/15 bg-white px-2.5 py-1.5 font-mono text-xs text-[#1A1917] tabular-nums focus:border-[#C2410C] focus:outline-none"
-                          />
-                          <select
-                            aria-label="Sửa người phụ trách"
-                            value={editAssigneeId}
-                            onChange={(event) =>
-                              setEditAssigneeId(event.target.value)
-                            }
-                            className="rounded-lg border border-black/15 bg-white px-2.5 py-1.5 text-xs text-[#1A1917] focus:border-[#C2410C] focus:outline-none"
-                          >
-                            <option value="">Chưa giao ai</option>
-                            {members.map((member) => (
-                              <option key={member.userId} value={member.userId}>
-                                {member.name}
-                                {member.isYou ? ' (Bạn)' : ''}
-                              </option>
-                            ))}
-                          </select>
-                          <div className="flex items-center gap-1.5">
-                            <button
-                              type="submit"
-                              disabled={updateMutation.isPending}
-                              className="rounded-lg bg-[#1A1917] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#1A1917]/90 disabled:opacity-60"
+                          <div className="grid grid-cols-1 gap-2 md:grid-cols-[1.5fr_0.9fr_0.55fr_1fr_auto]">
+                            <input
+                              type="text"
+                              required
+                              maxLength={160}
+                              value={editTitle}
+                              onChange={(event) =>
+                                setEditTitle(event.target.value)
+                              }
+                              aria-label="Sửa tên vật dụng"
+                              className="rounded-lg border border-black/15 bg-white px-2.5 py-1.5 text-sm text-[#1A1917] focus:border-[#C2410C] focus:outline-none"
+                            />
+                            <select
+                              aria-label="Sửa nhóm vật dụng"
+                              value={editCategory}
+                              onChange={(event) =>
+                                setEditCategory(
+                                  event.target.value as ChecklistCategory,
+                                )
+                              }
+                              className="rounded-lg border border-black/15 bg-white px-2.5 py-1.5 text-xs text-[#1A1917] focus:border-[#C2410C] focus:outline-none"
                             >
-                              Lưu
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setEditingId(null)}
-                              aria-label="Hủy sửa"
-                              className="rounded-lg border border-black/12 p-1.5 text-[#57534E] hover:bg-[#F7F6F2]"
+                              {CATEGORY_ORDER.map((category) => (
+                                <option key={category} value={category}>
+                                  {CATEGORY_LABELS[category]}
+                                </option>
+                              ))}
+                            </select>
+                            <input
+                              type="text"
+                              inputMode="numeric"
+                              value={editQuantityInput}
+                              onChange={(event) =>
+                                setEditQuantityInput(event.target.value)
+                              }
+                              aria-label="Sửa số lượng"
+                              aria-invalid={Boolean(
+                                editQuantityValidation.error,
+                              )}
+                              className={`rounded-lg border bg-white px-2.5 py-1.5 font-mono text-xs text-[#1A1917] tabular-nums focus:outline-none ${
+                                editQuantityValidation.error
+                                  ? 'border-[#B91C1C] focus:border-[#B91C1C]'
+                                  : 'border-black/15 focus:border-[#C2410C]'
+                              }`}
+                            />
+                            <select
+                              aria-label="Sửa người phụ trách"
+                              value={editAssigneeId}
+                              onChange={(event) =>
+                                setEditAssigneeId(event.target.value)
+                              }
+                              className="rounded-lg border border-black/15 bg-white px-2.5 py-1.5 text-xs text-[#1A1917] focus:border-[#C2410C] focus:outline-none"
                             >
-                              <X className="h-3.5 w-3.5" strokeWidth={1.7} />
-                            </button>
+                              <option value="">Chưa giao ai</option>
+                              {members.map((member) => (
+                                <option
+                                  key={member.userId}
+                                  value={member.userId}
+                                >
+                                  {member.name}
+                                  {member.isYou ? ' (Bạn)' : ''}
+                                </option>
+                              ))}
+                            </select>
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="submit"
+                                disabled={
+                                  updateMutation.isPending ||
+                                  Boolean(editQuantityValidation.error)
+                                }
+                                className="rounded-lg bg-[#1A1917] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#1A1917]/90 disabled:cursor-not-allowed disabled:opacity-60"
+                              >
+                                Lưu
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setEditingId(null)}
+                                aria-label="Hủy sửa"
+                                className="rounded-lg border border-black/12 p-1.5 text-[#57534E] hover:bg-[#F7F6F2]"
+                              >
+                                <X className="h-3.5 w-3.5" strokeWidth={1.7} />
+                              </button>
+                            </div>
                           </div>
+                          {editQuantityValidation.error ? (
+                            <p
+                              role="alert"
+                              data-testid="edit-quantity-error"
+                              className="text-xs text-[#B91C1C]"
+                            >
+                              {editQuantityValidation.error}
+                            </p>
+                          ) : null}
                         </form>
                       </li>
                     );

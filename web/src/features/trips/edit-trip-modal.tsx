@@ -107,7 +107,10 @@ export const EditTripModal = ({
             role="alert"
             className="mt-4 flex items-start gap-2 rounded-lg border border-[#B91C1C]/20 bg-[#FEF2F2] px-3.5 py-2.5 text-sm text-[#B91C1C]"
           >
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.6} />
+            <AlertCircle
+              className="mt-0.5 h-4 w-4 shrink-0"
+              strokeWidth={1.6}
+            />
             <span>{error}</span>
           </div>
         ) : null}

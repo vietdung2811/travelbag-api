@@ -1,11 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  AlertCircle,
-  Calendar,
-  MapPin,
-  Plus,
-  Users,
-} from 'lucide-react';
+import { AlertCircle, Calendar, MapPin, Plus, Users } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AppShell } from '../../components/app-shell';
@@ -53,9 +47,7 @@ export const TripsPage = () => {
 
   const filteredTrips = useMemo(
     () =>
-      filter === 'all'
-        ? trips
-        : trips.filter((trip) => trip.status === filter),
+      filter === 'all' ? trips : trips.filter((trip) => trip.status === filter),
     [trips, filter],
   );
 
@@ -174,7 +166,10 @@ export const TripsPage = () => {
                   </div>
 
                   <p className="mt-2 flex items-center gap-1.5 font-mono text-xs text-[#78716C] tabular-nums">
-                    <Calendar className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} />
+                    <Calendar
+                      className="h-3.5 w-3.5 shrink-0"
+                      strokeWidth={1.6}
+                    />
                     <span>
                       {formatDateRangeVi(trip.startDate, trip.numberOfDays)} ·{' '}
                       {trip.numberOfDays} ngày
@@ -183,17 +178,19 @@ export const TripsPage = () => {
 
                   {trip.previewPlaceNames.length > 0 ? (
                     <ol className="mt-4 space-y-1.5 border-t border-black/6 pt-3">
-                      {trip.previewPlaceNames.slice(0, 3).map((place, index) => (
-                        <li
-                          key={`${trip.id}-preview-${index}`}
-                          className="flex items-center gap-2 text-xs text-[#57534E]"
-                        >
-                          <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#FFF7ED] font-mono text-[10px] font-medium text-[#C2410C] tabular-nums">
-                            {index + 1}
-                          </span>
-                          <span className="truncate">{place}</span>
-                        </li>
-                      ))}
+                      {trip.previewPlaceNames
+                        .slice(0, 3)
+                        .map((place, index) => (
+                          <li
+                            key={`${trip.id}-preview-${index}`}
+                            className="flex items-center gap-2 text-xs text-[#57534E]"
+                          >
+                            <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#FFF7ED] font-mono text-[10px] font-medium text-[#C2410C] tabular-nums">
+                              {index + 1}
+                            </span>
+                            <span className="truncate">{place}</span>
+                          </li>
+                        ))}
                     </ol>
                   ) : (
                     <p className="mt-4 border-t border-black/6 pt-3 text-xs text-[#78716C]">
@@ -205,11 +202,17 @@ export const TripsPage = () => {
                 <div className="mt-4 flex items-center justify-between border-t border-black/6 pt-3 text-xs text-[#57534E]">
                   <div className="flex items-center gap-3">
                     <span className="inline-flex items-center gap-1 tabular-nums">
-                      <Users className="h-3.5 w-3.5 text-[#78716C]" strokeWidth={1.6} />
+                      <Users
+                        className="h-3.5 w-3.5 text-[#78716C]"
+                        strokeWidth={1.6}
+                      />
                       {trip.memberCount}
                     </span>
                     <span className="inline-flex items-center gap-1 tabular-nums">
-                      <MapPin className="h-3.5 w-3.5 text-[#78716C]" strokeWidth={1.6} />
+                      <MapPin
+                        className="h-3.5 w-3.5 text-[#78716C]"
+                        strokeWidth={1.6}
+                      />
                       {trip.stopCount} điểm
                     </span>
                   </div>

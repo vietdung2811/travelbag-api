@@ -105,7 +105,12 @@ describe('ChecklistTab', () => {
             jsonResponse({
               members: [
                 { userId: 'u1', name: 'Dũng', role: 'owner', isYou: true },
-                { userId: 'u2', name: 'Quốc Bảo', role: 'member', isYou: false },
+                {
+                  userId: 'u2',
+                  name: 'Quốc Bảo',
+                  role: 'member',
+                  isYou: false,
+                },
               ],
               invitationExpiresAt: null,
             }),
@@ -232,9 +237,7 @@ describe('ChecklistTab', () => {
 
     expect(await screen.findByText('Sạc dự phòng')).toBeInTheDocument();
     expect(screen.queryByLabelText('Tên vật dụng')).not.toBeInTheDocument();
-    expect(
-      screen.queryByLabelText('Xóa Sạc dự phòng'),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Xóa Sạc dự phòng')).not.toBeInTheDocument();
 
     const otherCheckbox = screen.getByRole('checkbox', {
       name: 'Đánh dấu Thuốc say xe',
@@ -323,5 +326,87 @@ describe('ChecklistTab', () => {
     expect(
       screen.getByRole('button', { name: 'Tải bản mới nhất' }),
     ).toBeInTheDocument();
+  });
+
+  it('validates quantity input immediately on typing in both create and edit forms', async () => {
+    setAccessToken('token');
+    const user = userEvent.setup();
+    const item = makeItem({
+      id: 'chk_1',
+      title: 'Sạc dự phòng',
+      quantity: 2,
+      assigneeId: 'u1',
+      assigneeName: 'Dũng',
+    });
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.endsWith('/v1/trips/trip-1/members')) {
+        return Promise.resolve(
+          jsonResponse({ members: [], invitationExpiresAt: null }),
+        );
+      }
+      if (url.endsWith('/v1/trips/trip-1/checklist')) {
+        return Promise.resolve(
+          jsonResponse({
+            items: [item],
+            summary: {
+              total: 1,
+              checked: 0,
+              assignedToMe: 1,
+              uncheckedAssignedToMe: 1,
+            },
+          }),
+        );
+      }
+      return Promise.resolve(jsonResponse({}));
+    });
+
+    renderChecklist('owner', 'u1');
+    expect(await screen.findByText('Sạc dự phòng')).toBeInTheDocument();
+
+    const quantityInput = screen.getByLabelText('Số lượng');
+    const addButton = screen.getByRole('button', { name: 'Thêm' });
+
+    await user.clear(quantityInput);
+    expect(screen.getByTestId('new-quantity-error')).toHaveTextContent(
+      'Vui lòng nhập số lượng.',
+    );
+    expect(addButton).toBeDisabled();
+
+    await user.type(quantityInput, '1000');
+    expect(screen.getByTestId('new-quantity-error')).toHaveTextContent(
+      'Số lượng phải từ 1 đến 999.',
+    );
+    expect(addButton).toBeDisabled();
+
+    await user.clear(quantityInput);
+    await user.type(quantityInput, '1.5');
+    expect(screen.getByTestId('new-quantity-error')).toHaveTextContent(
+      'Số lượng phải là số nguyên.',
+    );
+    expect(addButton).toBeDisabled();
+
+    await user.clear(quantityInput);
+    await user.type(quantityInput, '5');
+    expect(screen.queryByTestId('new-quantity-error')).not.toBeInTheDocument();
+    expect(addButton).toBeEnabled();
+
+    // Inline edit form also validates immediately
+    await user.click(screen.getByLabelText('Sửa Sạc dự phòng'));
+    const editQuantityInput = screen.getByLabelText('Sửa số lượng');
+    const saveButton = screen.getByRole('button', { name: 'Lưu' });
+
+    await user.clear(editQuantityInput);
+    await user.type(editQuantityInput, '0');
+    expect(screen.getByTestId('edit-quantity-error')).toHaveTextContent(
+      'Số lượng phải từ 1 đến 999.',
+    );
+    expect(saveButton).toBeDisabled();
+
+    await user.clear(editQuantityInput);
+    await user.type(editQuantityInput, '3');
+    expect(screen.queryByTestId('edit-quantity-error')).not.toBeInTheDocument();
+    expect(saveButton).toBeEnabled();
   });
 });

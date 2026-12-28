@@ -2,8 +2,18 @@ import { Compass, MapPin, Receipt, Users } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 const SAMPLE_STOPS = [
-  { order: 1, time: '08:30', name: 'Quán bánh căn Nhà Chung', area: 'Phường 3, Đà Lạt' },
-  { order: 2, time: '10:30', name: 'Hồ Xuân Hương', area: 'Trung tâm thành phố' },
+  {
+    order: 1,
+    time: '08:30',
+    name: 'Quán bánh căn Nhà Chung',
+    area: 'Phường 3, Đà Lạt',
+  },
+  {
+    order: 2,
+    time: '10:30',
+    name: 'Hồ Xuân Hương',
+    area: 'Trung tâm thành phố',
+  },
   { order: 3, time: '15:00', name: 'Đồi chè Cầu Đất', area: 'Xuân Trường' },
 ];
 
@@ -50,11 +60,17 @@ export const AuthLayout = ({
             </div>
             <div className="flex items-center gap-3 text-xs text-[#57534E]">
               <span className="inline-flex items-center gap-1">
-                <Users className="h-3.5 w-3.5 text-[#78716C]" strokeWidth={1.6} />
+                <Users
+                  className="h-3.5 w-3.5 text-[#78716C]"
+                  strokeWidth={1.6}
+                />
                 <span className="tabular-nums">4</span>
               </span>
               <span className="inline-flex items-center gap-1">
-                <Receipt className="h-3.5 w-3.5 text-[#78716C]" strokeWidth={1.6} />
+                <Receipt
+                  className="h-3.5 w-3.5 text-[#78716C]"
+                  strokeWidth={1.6}
+                />
                 <span className="font-mono tabular-nums">2.450.000 đ</span>
               </span>
             </div>

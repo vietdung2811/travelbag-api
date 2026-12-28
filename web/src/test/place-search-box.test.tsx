@@ -191,7 +191,10 @@ describe('PlaceSearchBox', () => {
     ).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Thêm thủ công' }));
-    await user.type(screen.getByLabelText('Tên địa điểm thủ công'), 'Quán phở Bát Đàn');
+    await user.type(
+      screen.getByLabelText('Tên địa điểm thủ công'),
+      'Quán phở Bát Đàn',
+    );
     await user.type(screen.getByLabelText('Vĩ độ'), '21.0332');
     await user.type(screen.getByLabelText('Kinh độ'), '105.8470');
     await user.click(

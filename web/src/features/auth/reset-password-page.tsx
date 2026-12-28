@@ -42,7 +42,9 @@ export const ResetPasswordPage = () => {
     setSubmitting(true);
     try {
       await resetPasswordApi(token, newPassword);
-      toast.success('Mật khẩu đã được cập nhật. Hãy đăng nhập bằng mật khẩu mới.');
+      toast.success(
+        'Mật khẩu đã được cập nhật. Hãy đăng nhập bằng mật khẩu mới.',
+      );
       navigate('/login', { replace: true, state: { resetSuccess: true } });
     } catch (err) {
       const message = authErrorMessage(err);

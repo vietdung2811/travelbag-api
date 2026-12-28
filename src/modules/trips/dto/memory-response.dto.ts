@@ -19,11 +19,17 @@ export class MemoryResponseDto {
   @ApiProperty()
   tripId!: string;
 
+  @ApiProperty()
+  authorId!: string;
+
   @ApiProperty({ example: 'Minh' })
   authorName!: string;
 
   @ApiProperty({ example: false })
   isYou!: boolean;
+
+  @ApiProperty({ example: false })
+  canEdit!: boolean;
 
   @ApiProperty({ example: false })
   canDelete!: boolean;
@@ -42,6 +48,12 @@ export class MemoryResponseDto {
 
   @ApiPropertyOptional({ nullable: true })
   text!: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  collectionId!: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  collectionTitle!: string | null;
 
   @ApiProperty({ example: false })
   hasPhoto!: boolean;

@@ -54,6 +54,12 @@ export class TripMemory {
   text!: string | null;
 
   @Prop({ type: String, default: null })
+  collectionId!: string | null;
+
+  @Prop({ type: String, default: null })
+  collectionTitle!: string | null;
+
+  @Prop({ type: String, default: null })
   photoId!: string | null;
 
   @Prop({ type: Number, default: null })
@@ -79,3 +85,4 @@ export const TripMemorySchema = SchemaFactory.createForClass(TripMemory);
 TripMemorySchema.index({ tripId: 1, id: 1 }, { unique: true });
 TripMemorySchema.index({ tripId: 1, createdAt: -1 });
 TripMemorySchema.index({ tripId: 1, authorId: 1 });
+TripMemorySchema.index({ tripId: 1, collectionId: 1, createdAt: -1 });

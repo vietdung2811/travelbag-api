@@ -96,7 +96,9 @@ export const isPasswordAuthError = (error: unknown): boolean => {
     return true;
   }
   if (error.code === 'VALIDATION_FAILED' && error.errors) {
-    return Boolean(error.errors.password?.length || error.errors.newPassword?.length);
+    return Boolean(
+      error.errors.password?.length || error.errors.newPassword?.length,
+    );
   }
   return false;
 };
@@ -117,10 +119,7 @@ export const authErrorMessage = (error: unknown): string => {
     case 'RATE_LIMITED':
       return 'Thao tác quá nhiều lần. Vui lòng thử lại sau ít phút.';
     case 'VALIDATION_FAILED':
-      if (
-        error.errors?.password?.length ||
-        error.errors?.newPassword?.length
-      ) {
+      if (error.errors?.password?.length || error.errors?.newPassword?.length) {
         return `Mật khẩu phải có từ ${PASSWORD_MIN_LENGTH} đến ${PASSWORD_MAX_LENGTH} ký tự.`;
       }
       if (error.errors?.email?.length) {

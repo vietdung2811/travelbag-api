@@ -2,6 +2,8 @@ import { Injectable, Optional } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { ApiError } from '../../common/errors/api-error';
 import { TripRole } from '../../shared/enums/trip-role.enum';
+import { NotificationKind } from '../notifications/notification.schema';
+import { NotificationsService } from '../notifications/notifications.service';
 import { RealtimeEventsService } from '../realtime/realtime.events';
 import { Trip } from '../trips/trip.schema';
 import { TripsRepository } from '../trips/trips.repository';
@@ -42,6 +44,7 @@ export class ExpensesService {
     private readonly trips: TripsRepository,
     private readonly users: UsersRepository,
     @Optional() private readonly realtime?: RealtimeEventsService,
+    @Optional() private readonly notifications?: NotificationsService,
   ) {}
 
   async list(trip: Trip, userId: string): Promise<TripExpensesListResponseDto> {
@@ -192,6 +195,23 @@ export class ExpensesService {
       expenseId: created.id,
       actorId: userId,
     });
+
+    if (this.notifications) {
+      const recipients = new Set<string>([
+        trip.ownerId,
+        ...(trip.members ?? []).map((member) => member.userId),
+      ]);
+      for (const recipientId of recipients) {
+        await this.notifications.dispatch({
+          recipientId,
+          actorId: userId,
+          kind: NotificationKind.TripExpenseAdded,
+          tripId: trip.id,
+          title: `${title} (${trip.name})`,
+          dedupeKey: `expense:${created.id}`,
+        });
+      }
+    }
 
     const names = await this.resolveNames(
       this.collectUserIds(trip, [created], []),

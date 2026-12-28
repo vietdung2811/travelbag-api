@@ -457,7 +457,10 @@ export const PlaceSearchBox = ({
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <label className="space-y-1">
               <span className="flex items-center gap-1 text-xs font-medium text-[#57534E]">
-                <Clock className="h-3.5 w-3.5 text-[#78716C]" strokeWidth={1.6} />
+                <Clock
+                  className="h-3.5 w-3.5 text-[#78716C]"
+                  strokeWidth={1.6}
+                />
                 Giờ bắt đầu (tuỳ chọn)
               </span>
               <input
@@ -474,7 +477,10 @@ export const PlaceSearchBox = ({
 
             <label className="space-y-1">
               <span className="flex items-center gap-1 text-xs font-medium text-[#57534E]">
-                <Clock className="h-3.5 w-3.5 text-[#78716C]" strokeWidth={1.6} />
+                <Clock
+                  className="h-3.5 w-3.5 text-[#78716C]"
+                  strokeWidth={1.6}
+                />
                 Giờ kết thúc (tuỳ chọn)
               </span>
               <input
