@@ -42,6 +42,11 @@ export type MailConfig = {
   from: string;
   appBaseUrl: string;
   resetTokenTtlMinutes: number;
+  smtpHost?: string;
+  smtpPort?: number;
+  smtpSecure?: boolean;
+  smtpUser?: string;
+  smtpPass?: string;
 };
 
 export type KafkaConfig = {
@@ -138,6 +143,13 @@ export const configuration = (): AppConfig => ({
     from: process.env.MAIL_FROM ?? 'TravelBag <no-reply@travelbag.app>',
     appBaseUrl: process.env.APP_BASE_URL ?? 'http://localhost:5173',
     resetTokenTtlMinutes: Number(process.env.PASSWORD_RESET_TTL_MINUTES ?? 15),
+    smtpHost: process.env.SMTP_HOST ?? 'smtp.gmail.com',
+    smtpPort: Number(process.env.SMTP_PORT ?? 465),
+    smtpSecure: process.env.SMTP_SECURE
+      ? process.env.SMTP_SECURE === 'true'
+      : Number(process.env.SMTP_PORT ?? 465) === 465,
+    smtpUser: process.env.SMTP_USER ?? '',
+    smtpPass: process.env.SMTP_PASS ?? '',
   },
   kafka: {
     bootstrapServers: process.env.KAFKA_BOOTSTRAP_SERVERS ?? '',
