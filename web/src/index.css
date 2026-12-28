@@ -19,11 +19,69 @@
   --color-success-soft: #f0fdf4;
 }
 
+:root {
+  --shadow-border:
+    0px 0px 0px 1px oklch(0 0 0 / 0.06), 0px 1px 2px -1px oklch(0 0 0 / 0.06),
+    0px 2px 4px 0px oklch(0 0 0 / 0.04);
+  --shadow-border-hover:
+    0px 0px 0px 1px oklch(0 0 0 / 0.09), 0px 2px 4px -1px oklch(0 0 0 / 0.08),
+    0px 4px 8px 0px oklch(0 0 0 / 0.05);
+  --shadow-elevated:
+    0px 0px 0px 1px oklch(0 0 0 / 0.08), 0px 10px 24px -6px oklch(0 0 0 / 0.14),
+    0px 2px 6px -1px oklch(0 0 0 / 0.06);
+  --image-outline: oklch(0 0 0 / 0.1);
+}
+
 @layer base {
+  html {
+    scroll-padding-block-start: 4.5rem;
+  }
+
   body {
     font-family: var(--font-sans);
     background-color: var(--color-paper);
     color: var(--color-ink);
+  }
+
+  ::selection {
+    background-color: var(--color-accent-soft);
+    color: var(--color-accent-hover);
+  }
+
+  button,
+  a {
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+@layer components {
+  .tb-card {
+    background-color: var(--color-surface);
+    border: 1px solid transparent;
+    box-shadow: var(--shadow-border);
+  }
+
+  .tb-card-interactive {
+    transition-property: box-shadow, border-color;
+    transition-duration: 150ms;
+    transition-timing-function: ease-out;
+  }
+
+  @media (hover: hover) {
+    .tb-card-interactive:hover {
+      box-shadow: var(--shadow-border-hover);
+    }
+  }
+
+  .tb-popover {
+    background-color: var(--color-surface);
+    border: 1px solid transparent;
+    box-shadow: var(--shadow-elevated);
+  }
+
+  .tb-content-image {
+    outline: 1px solid var(--image-outline);
+    outline-offset: -1px;
   }
 }
 

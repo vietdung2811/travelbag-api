@@ -91,12 +91,12 @@ export const EditTripModal = ({
       <div
         ref={dialogRef}
         tabIndex={-1}
-        className="w-full max-w-lg rounded-2xl border border-black/10 bg-white p-6 shadow-lg focus:outline-none"
+        className="tb-popover max-h-[90dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-2xl p-6 focus:outline-none"
       >
-        <div className="flex items-center justify-between border-b border-black/8 pb-4">
+        <div className="flex items-center justify-between gap-2 border-b border-black/8 pb-4">
           <h2
             id="edit-trip-title"
-            className="text-lg font-semibold text-[#1A1917]"
+            className="text-lg leading-[1.25] font-semibold text-balance text-ink"
           >
             Chỉnh sửa chuyến đi
           </h2>
@@ -104,20 +104,24 @@ export const EditTripModal = ({
             type="button"
             onClick={onClose}
             aria-label="Đóng hộp thoại"
-            className="rounded-lg p-1.5 text-[#78716C] transition-colors hover:bg-black/5 hover:text-[#1A1917]"
+            className="shrink-0 rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-black/5 hover:text-ink"
           >
-            <X className="h-4 w-4" strokeWidth={1.6} aria-hidden="true" />
+            <X
+              className="size-4 shrink-0"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
           </button>
         </div>
 
         {error ? (
           <div
             role="alert"
-            className="mt-4 flex items-start gap-2 rounded-lg border border-[#B91C1C]/20 bg-[#FEF2F2] px-3.5 py-2.5 text-sm text-[#B91C1C]"
+            className="mt-4 flex items-start gap-2 rounded-lg border border-danger/20 bg-danger-soft px-3.5 py-2.5 text-sm leading-normal text-pretty text-danger"
           >
             <AlertCircle
-              className="mt-0.5 h-4 w-4 shrink-0"
-              strokeWidth={1.6}
+              className="mt-0.5 size-4 shrink-0"
+              strokeWidth={1.75}
               aria-hidden="true"
             />
             <span>{error}</span>
@@ -128,7 +132,7 @@ export const EditTripModal = ({
           <div className="space-y-1.5">
             <label
               htmlFor="edit-trip-name"
-              className="block text-sm font-medium text-[#1A1917]"
+              className="block text-sm font-medium text-ink"
             >
               Tên chuyến đi
             </label>
@@ -140,7 +144,7 @@ export const EditTripModal = ({
               maxLength={200}
               value={name}
               onChange={(event) => setName(event.target.value)}
-              className="w-full rounded-lg border border-black/12 bg-white px-3.5 py-2.5 text-sm text-[#1A1917] focus:border-[#C2410C] focus:outline-none focus:ring-2 focus:ring-[#C2410C]/20 disabled:bg-[#F7F6F2] disabled:text-[#78716C]"
+              className="w-full rounded-lg border border-black/15 bg-surface px-3.5 py-2.5 text-base text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20 disabled:bg-paper disabled:text-ink-muted sm:text-sm"
             />
           </div>
 
@@ -148,7 +152,7 @@ export const EditTripModal = ({
             <div className="space-y-1.5">
               <label
                 htmlFor="edit-trip-start"
-                className="block text-sm font-medium text-[#1A1917]"
+                className="block text-sm font-medium text-ink"
               >
                 Ngày khởi hành
               </label>
@@ -159,14 +163,14 @@ export const EditTripModal = ({
                 disabled={!isOwner}
                 value={startDate}
                 onChange={(event) => setStartDate(event.target.value)}
-                className="w-full rounded-lg border border-black/12 bg-white px-3.5 py-2.5 font-mono text-sm text-[#1A1917] focus:border-[#C2410C] focus:outline-none focus:ring-2 focus:ring-[#C2410C]/20 disabled:bg-[#F7F6F2] disabled:text-[#78716C]"
+                className="w-full rounded-lg border border-black/15 bg-surface px-3.5 py-2.5 font-mono text-base text-ink tabular-nums focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20 disabled:bg-paper disabled:text-ink-muted sm:text-sm"
               />
             </div>
 
             <div className="space-y-1.5">
               <label
                 htmlFor="edit-trip-days"
-                className="block text-sm font-medium text-[#1A1917]"
+                className="block text-sm font-medium text-ink"
               >
                 Số ngày (1–30)
               </label>
@@ -183,20 +187,20 @@ export const EditTripModal = ({
                     Math.min(30, Math.max(1, Number(event.target.value) || 1)),
                   )
                 }
-                className="w-full rounded-lg border border-black/12 bg-white px-3.5 py-2.5 font-mono text-sm text-[#1A1917] tabular-nums focus:border-[#C2410C] focus:outline-none focus:ring-2 focus:ring-[#C2410C]/20 disabled:bg-[#F7F6F2] disabled:text-[#78716C]"
+                className="w-full rounded-lg border border-black/15 bg-surface px-3.5 py-2.5 font-mono text-base text-ink tabular-nums focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20 disabled:bg-paper disabled:text-ink-muted sm:text-sm"
               />
             </div>
           </div>
 
           {!isOwner ? (
-            <p className="text-xs text-[#78716C]">
+            <p className="text-xs leading-normal text-pretty text-ink-muted">
               Chỉ chủ chuyến đi mới đổi được tên, ngày khởi hành và số ngày. Bạn
               vẫn có thể cập nhật ghi chú chung.
             </p>
           ) : null}
 
           {isOwner && droppedStopsCount > 0 ? (
-            <div className="rounded-lg border border-[#C2410C]/30 bg-[#FFF7ED] px-3.5 py-2.5 text-xs text-[#9A3412]">
+            <div className="rounded-lg border border-accent/30 bg-accent-soft px-3.5 py-2.5 text-xs leading-normal text-pretty text-accent-hover">
               Giảm còn {numberOfDays} ngày sẽ xoá {droppedStopsCount} địa điểm ở
               các ngày bị cắt.
             </div>
@@ -205,7 +209,7 @@ export const EditTripModal = ({
           <div className="space-y-1.5">
             <label
               htmlFor="edit-trip-note"
-              className="block text-sm font-medium text-[#1A1917]"
+              className="block text-sm font-medium text-ink"
             >
               Ghi chú chung
             </label>
@@ -216,7 +220,7 @@ export const EditTripModal = ({
               value={note}
               onChange={(event) => setNote(event.target.value)}
               placeholder="Ghi nhanh phương tiện, điểm hẹn hoặc ngân sách dự kiến"
-              className="w-full rounded-lg border border-black/12 bg-white px-3.5 py-2.5 text-sm text-[#1A1917] placeholder:text-[#78716C] focus:border-[#C2410C] focus:outline-none focus:ring-2 focus:ring-[#C2410C]/20"
+              className="w-full rounded-lg border border-black/15 bg-surface px-3.5 py-2.5 text-base leading-normal text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20 sm:text-sm"
             />
           </div>
 
@@ -228,14 +232,14 @@ export const EditTripModal = ({
                     type="button"
                     disabled={isDeleting}
                     onClick={onDelete}
-                    className="rounded-lg bg-[#B91C1C] px-3 py-2 text-xs font-medium text-white hover:bg-[#991B1B] disabled:opacity-60"
+                    className="rounded-lg bg-danger px-3 py-2 text-xs font-medium text-white transition-colors hover:bg-red-800 disabled:opacity-60"
                   >
                     {isDeleting ? 'Đang xoá' : 'Xác nhận xoá'}
                   </button>
                   <button
                     type="button"
                     onClick={() => setConfirmDelete(false)}
-                    className="text-xs text-[#57534E] hover:text-[#1A1917]"
+                    className="text-xs text-ink-secondary transition-colors hover:text-ink"
                   >
                     Thôi
                   </button>
@@ -244,11 +248,11 @@ export const EditTripModal = ({
                 <button
                   type="button"
                   onClick={() => setConfirmDelete(true)}
-                  className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-medium text-[#B91C1C] transition-colors hover:bg-[#FEF2F2]"
+                  className="inline-flex items-center gap-1.5 rounded-lg py-2 ps-2 pe-2.5 text-xs font-medium text-danger transition-colors hover:bg-danger-soft"
                 >
                   <Trash2
-                    className="h-3.5 w-3.5"
-                    strokeWidth={1.6}
+                    className="size-3.5 shrink-0"
+                    strokeWidth={1.75}
                     aria-hidden="true"
                   />
                   <span>Xoá chuyến đi</span>
@@ -262,14 +266,14 @@ export const EditTripModal = ({
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-lg border border-black/12 bg-white px-4 py-2 text-sm font-medium text-[#1A1917] transition-colors hover:bg-[#F7F6F2]"
+                className="rounded-lg border border-black/12 bg-surface px-4 py-2 text-sm font-medium text-ink transition-colors hover:bg-paper"
               >
                 Huỷ
               </button>
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="rounded-lg bg-[#C2410C] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#9A3412] disabled:cursor-not-allowed disabled:opacity-60"
+                className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {isSubmitting ? 'Đang lưu' : 'Lưu thay đổi'}
               </button>

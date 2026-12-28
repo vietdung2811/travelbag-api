@@ -68,11 +68,11 @@ export const CreateTripModal = ({
       aria-labelledby="create-trip-title"
       className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4"
     >
-      <div className="w-full max-w-lg rounded-2xl border border-black/10 bg-white p-6 shadow-lg">
-        <div className="flex items-center justify-between border-b border-black/8 pb-4">
+      <div className="tb-popover max-h-[90dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-2xl p-6">
+        <div className="flex items-center justify-between gap-2 border-b border-black/8 pb-4">
           <h2
             id="create-trip-title"
-            className="text-lg font-semibold text-[#1A1917]"
+            className="text-lg leading-[1.25] font-semibold text-balance text-ink"
           >
             Tạo chuyến đi mới
           </h2>
@@ -80,20 +80,25 @@ export const CreateTripModal = ({
             type="button"
             onClick={onClose}
             aria-label="Đóng hộp thoại"
-            className="rounded-lg p-1.5 text-[#78716C] transition-colors hover:bg-black/5 hover:text-[#1A1917]"
+            className="shrink-0 rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-black/5 hover:text-ink"
           >
-            <X className="h-4 w-4" strokeWidth={1.6} />
+            <X
+              className="size-4 shrink-0"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
           </button>
         </div>
 
         {error ? (
           <div
             role="alert"
-            className="mt-4 flex items-start gap-2 rounded-lg border border-[#B91C1C]/20 bg-[#FEF2F2] px-3.5 py-2.5 text-sm text-[#B91C1C]"
+            className="mt-4 flex items-start gap-2 rounded-lg border border-danger/20 bg-danger-soft px-3.5 py-2.5 text-sm leading-normal text-pretty text-danger"
           >
             <AlertCircle
-              className="mt-0.5 h-4 w-4 shrink-0"
-              strokeWidth={1.6}
+              className="mt-0.5 size-4 shrink-0"
+              strokeWidth={1.75}
+              aria-hidden="true"
             />
             <span>{error}</span>
           </div>
@@ -103,7 +108,7 @@ export const CreateTripModal = ({
           <div className="space-y-1.5">
             <label
               htmlFor="trip-name"
-              className="block text-sm font-medium text-[#1A1917]"
+              className="block text-sm font-medium text-ink"
             >
               Tên chuyến đi
             </label>
@@ -115,7 +120,7 @@ export const CreateTripModal = ({
               value={name}
               onChange={(event) => setName(event.target.value)}
               placeholder="Ví dụ: Đà Lạt 3 ngày cùng nhóm"
-              className="w-full rounded-lg border border-black/12 bg-white px-3.5 py-2.5 text-sm text-[#1A1917] placeholder:text-[#78716C] focus:border-[#C2410C] focus:outline-none focus:ring-2 focus:ring-[#C2410C]/20"
+              className="w-full rounded-lg border border-black/15 bg-surface px-3.5 py-2.5 text-base text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20 sm:text-sm"
             />
           </div>
 
@@ -123,7 +128,7 @@ export const CreateTripModal = ({
             <div className="space-y-1.5">
               <label
                 htmlFor="trip-start-date"
-                className="block text-sm font-medium text-[#1A1917]"
+                className="block text-sm font-medium text-ink"
               >
                 Ngày khởi hành
               </label>
@@ -133,14 +138,14 @@ export const CreateTripModal = ({
                 required
                 value={startDate}
                 onChange={(event) => setStartDate(event.target.value)}
-                className="w-full rounded-lg border border-black/12 bg-white px-3.5 py-2.5 font-mono text-sm text-[#1A1917] focus:border-[#C2410C] focus:outline-none focus:ring-2 focus:ring-[#C2410C]/20"
+                className="w-full rounded-lg border border-black/15 bg-surface px-3.5 py-2.5 font-mono text-base text-ink tabular-nums focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20 sm:text-sm"
               />
             </div>
 
             <div className="space-y-1.5">
               <label
                 htmlFor="trip-days"
-                className="block text-sm font-medium text-[#1A1917]"
+                className="block text-sm font-medium text-ink"
               >
                 Số ngày (1–30)
               </label>
@@ -156,7 +161,7 @@ export const CreateTripModal = ({
                     Math.min(30, Math.max(1, Number(event.target.value) || 1)),
                   )
                 }
-                className="w-full rounded-lg border border-black/12 bg-white px-3.5 py-2.5 font-mono text-sm text-[#1A1917] tabular-nums focus:border-[#C2410C] focus:outline-none focus:ring-2 focus:ring-[#C2410C]/20"
+                className="w-full rounded-lg border border-black/15 bg-surface px-3.5 py-2.5 font-mono text-base text-ink tabular-nums focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20 sm:text-sm"
               />
             </div>
           </div>
@@ -164,7 +169,7 @@ export const CreateTripModal = ({
           <div className="space-y-1.5">
             <label
               htmlFor="trip-note"
-              className="block text-sm font-medium text-[#1A1917]"
+              className="block text-sm font-medium text-ink"
             >
               Ghi chú chung (tuỳ chọn)
             </label>
@@ -175,19 +180,19 @@ export const CreateTripModal = ({
               value={note}
               onChange={(event) => setNote(event.target.value)}
               placeholder="Ghi nhanh phương tiện, điểm hẹn hoặc ngân sách dự kiến"
-              className="w-full rounded-lg border border-black/12 bg-white px-3.5 py-2.5 text-sm text-[#1A1917] placeholder:text-[#78716C] focus:border-[#C2410C] focus:outline-none focus:ring-2 focus:ring-[#C2410C]/20"
+              className="w-full rounded-lg border border-black/15 bg-surface px-3.5 py-2.5 text-base leading-normal text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20 sm:text-sm"
             />
           </div>
 
-          <label className="flex items-start gap-2.5 rounded-xl border border-black/8 bg-[#F7F6F2]/70 p-3 text-xs text-[#57534E]">
+          <label className="flex items-start gap-2.5 rounded-xl border border-black/8 bg-paper/80 p-3.5 text-xs leading-relaxed text-ink-secondary">
             <input
               type="checkbox"
               checked={requireApproval}
               onChange={(event) => setRequireApproval(event.target.checked)}
-              className="mt-0.5 h-4 w-4 rounded border-black/20 accent-[#C2410C]"
+              className="mt-0.5 size-4 shrink-0 rounded border-black/20 accent-accent"
             />
-            <span>
-              <strong className="block font-medium text-[#1A1917]">
+            <span className="min-w-0 text-pretty">
+              <strong className="block font-medium text-ink">
                 Yêu cầu duyệt & bình chọn nhóm khi sửa lịch trình
               </strong>
               Mọi thay đổi của thành viên sẽ gửi thành đề xuất để cả nhóm bình
@@ -199,14 +204,14 @@ export const CreateTripModal = ({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-lg border border-black/12 bg-white px-4 py-2 text-sm font-medium text-[#1A1917] transition-colors hover:bg-[#F7F6F2]"
+              className="rounded-lg border border-black/12 bg-surface px-4 py-2 text-sm font-medium text-ink transition-colors hover:bg-paper"
             >
               Huỷ
             </button>
             <button
               type="submit"
               disabled={isSubmitting}
-              className="rounded-lg bg-[#C2410C] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#9A3412] disabled:cursor-not-allowed disabled:opacity-60"
+              className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-60"
             >
               {isSubmitting ? 'Đang tạo' : 'Tạo chuyến đi'}
             </button>

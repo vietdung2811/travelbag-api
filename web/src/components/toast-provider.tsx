@@ -28,17 +28,17 @@ const VARIANT_STYLES: Record<
   { container: string; icon: string; title: string }
 > = {
   error: {
-    container: 'border-danger/25 bg-danger-soft text-danger',
+    container: 'border-danger/25 bg-danger-soft text-danger shadow-md',
     icon: 'text-danger',
     title: 'text-danger',
   },
   success: {
-    container: 'border-success/25 bg-success-soft text-success',
+    container: 'border-success/25 bg-success-soft text-success shadow-md',
     icon: 'text-success',
     title: 'text-success',
   },
   info: {
-    container: 'border-black/12 bg-surface text-ink',
+    container: 'tb-popover text-ink',
     icon: 'text-accent',
     title: 'text-ink',
   },
@@ -170,24 +170,31 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
               aria-live={item.variant === 'error' ? 'assertive' : 'polite'}
               data-testid="toast-item"
               data-toast-variant={item.variant}
-              className={`pointer-events-auto flex items-start gap-2.5 rounded-xl border px-3.5 py-3 text-sm shadow-lg backdrop-blur-xs ${style.container}`}
+              className={`pointer-events-auto flex items-start gap-2.5 rounded-xl border px-3.5 py-3 text-sm backdrop-blur-xs ${style.container}`}
             >
               <ToastIcon variant={item.variant} />
-              <div className="min-w-0 flex-1">
+              <div className="min-w-0 flex-1 space-y-0.5">
                 {item.title ? (
                   <p className={`text-xs font-semibold ${style.title}`}>
                     {item.title}
                   </p>
                 ) : null}
-                <p className="text-sm leading-snug">{item.message}</p>
+                <p className="text-sm leading-normal text-pretty break-words">
+                  {item.message}
+                </p>
               </div>
               <button
                 type="button"
                 onClick={() => dismiss(item.id)}
                 aria-label="Đóng thông báo"
-                className="-mr-1 rounded-md p-1 opacity-70 transition-opacity hover:opacity-100"
+                className="-me-1 shrink-0 rounded-md p-1 opacity-70 transition-opacity hover:opacity-100"
               >
-                <X className="size-3.5" strokeWidth={1.8} aria-hidden="true" />
+                <X
+                  className="size-3.5 shrink-0"
+                  strokeWidth={1.75}
+                  absoluteStrokeWidth
+                  aria-hidden="true"
+                />
               </button>
             </div>
           );

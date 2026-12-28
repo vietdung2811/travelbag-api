@@ -329,38 +329,46 @@ export const ExpensesTab = ({ trip }: { trip: TripDetail }) => {
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <section className="rounded-2xl border border-black/8 bg-white p-5">
-          <div className="flex items-center justify-between text-xs text-[#78716C]">
+        <section className="tb-card rounded-2xl p-5">
+          <div className="flex items-center justify-between gap-2 text-xs text-ink-muted">
             <span>Tổng chi cả nhóm</span>
-            <Receipt className="h-4 w-4 text-[#C2410C]" strokeWidth={1.6} />
+            <Receipt
+              className="size-4 shrink-0 text-accent"
+              strokeWidth={1.6}
+              aria-hidden="true"
+            />
           </div>
-          <p className="mt-2 font-mono text-2xl font-semibold text-[#1A1917] tabular-nums">
+          <p className="mt-2 font-mono text-2xl leading-[1.2] font-semibold tracking-[-0.015em] text-ink tabular-nums">
             {formatVnd(summary?.totalSpentMinor ?? 0)}
           </p>
-          <p className="mt-1 font-mono text-xs text-[#78716C] tabular-nums">
+          <p className="mt-1 font-mono text-xs text-ink-muted tabular-nums">
             {summary?.expenseCount ?? 0} khoản chi ·{' '}
             {summary?.settlementCount ?? 0} lần trả nợ
           </p>
         </section>
 
-        <section className="rounded-2xl border border-black/8 bg-white p-5">
-          <div className="flex items-center justify-between text-xs text-[#78716C]">
+        <section className="tb-card rounded-2xl p-5">
+          <div className="flex items-center justify-between gap-2 text-xs text-ink-muted">
             <span>Số dư của bạn</span>
-            <Wallet className="h-4 w-4 text-[#57534E]" strokeWidth={1.6} />
+            <Wallet
+              className="size-4 shrink-0 text-ink-secondary"
+              strokeWidth={1.6}
+              aria-hidden="true"
+            />
           </div>
           <p
-            className={`mt-2 font-mono text-2xl font-semibold tabular-nums ${
+            className={`mt-2 font-mono text-2xl leading-[1.2] font-semibold tracking-[-0.015em] tabular-nums ${
               (myBalance?.netMinor ?? 0) > 0
-                ? 'text-[#15803D]'
+                ? 'text-success'
                 : (myBalance?.netMinor ?? 0) < 0
-                  ? 'text-[#C2410C]'
-                  : 'text-[#1A1917]'
+                  ? 'text-accent'
+                  : 'text-ink'
             }`}
           >
             {(myBalance?.netMinor ?? 0) > 0 ? '+' : ''}
             {formatVnd(myBalance?.netMinor ?? 0)}
           </p>
-          <p className="mt-1 text-xs text-[#78716C]">
+          <p className="mt-1 text-xs leading-normal text-pretty text-ink-muted">
             {(myBalance?.netMinor ?? 0) > 0
               ? 'Nhóm đang cần chuyển lại cho bạn'
               : (myBalance?.netMinor ?? 0) < 0
@@ -369,17 +377,17 @@ export const ExpensesTab = ({ trip }: { trip: TripDetail }) => {
           </p>
         </section>
 
-        <section className="rounded-2xl border border-black/8 bg-white p-5">
-          <div className="flex items-center justify-between text-xs text-[#78716C]">
+        <section className="tb-card rounded-2xl p-5">
+          <div className="flex items-center justify-between gap-2 text-xs text-ink-muted">
             <span>Lệnh chuyển ít bước nhất</span>
-            <span className="rounded bg-[#EFEDE6] px-1.5 py-0.5 font-mono text-[10px] text-[#57534E]">
+            <span className="shrink-0 rounded bg-subtle px-1.5 py-0.5 font-mono text-[10px] whitespace-nowrap text-ink-secondary">
               {summary?.algorithm === 'greedy' ? 'Greedy' : 'Tối ưu DP'}
             </span>
           </div>
-          <p className="mt-2 font-mono text-2xl font-semibold text-[#1A1917] tabular-nums">
+          <p className="mt-2 font-mono text-2xl leading-[1.2] font-semibold tracking-[-0.015em] text-ink tabular-nums">
             {transfers.length} giao dịch
           </p>
-          <p className="mt-1 text-xs text-[#78716C]">
+          <p className="mt-1 text-xs leading-normal text-pretty text-ink-muted">
             {transfers.length === 0
               ? 'Cả nhóm đã thanh toán xong toàn bộ'
               : 'Tính bằng số nguyên VND, không sai số làm tròn'}
@@ -390,12 +398,13 @@ export const ExpensesTab = ({ trip }: { trip: TripDetail }) => {
       {conflictMessage ? (
         <div
           role="alert"
-          className="flex flex-col items-start justify-between gap-3 rounded-xl border border-[#C2410C]/30 bg-[#FFF7ED] px-4 py-3 text-sm text-[#9A3412] sm:flex-row sm:items-center"
+          className="flex flex-col items-start justify-between gap-3 rounded-xl border border-accent/30 bg-accent-soft px-4 py-3 text-sm text-accent-hover sm:flex-row sm:items-center"
         >
           <div className="flex items-start gap-2">
             <AlertCircle
-              className="mt-0.5 h-4 w-4 shrink-0"
-              strokeWidth={1.7}
+              className="mt-0.5 size-4 shrink-0"
+              strokeWidth={1.75}
+              aria-hidden="true"
             />
             <span>{conflictMessage}</span>
           </div>
@@ -406,9 +415,13 @@ export const ExpensesTab = ({ trip }: { trip: TripDetail }) => {
               void refetchLedger();
               void refetchSummary();
             }}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#C2410C] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#9A3412]"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-accent py-1.5 ps-2.5 pe-3 text-xs font-medium text-white transition-colors hover:bg-accent-hover"
           >
-            <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.7} />
+            <RefreshCw
+              className="size-3.5 shrink-0"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
             <span>Tải bản mới nhất</span>
           </button>
         </div>
@@ -417,29 +430,33 @@ export const ExpensesTab = ({ trip }: { trip: TripDetail }) => {
       {errorMessage ? (
         <div
           role="alert"
-          className="flex items-center justify-between gap-2 rounded-xl border border-[#B91C1C]/20 bg-[#FEF2F2] px-4 py-3 text-sm text-[#B91C1C]"
+          className="flex items-center justify-between gap-2 rounded-xl border border-danger/20 bg-danger-soft px-4 py-3 text-sm text-danger"
         >
           <div className="flex items-center gap-2">
-            <AlertCircle className="h-4 w-4 shrink-0" strokeWidth={1.6} />
+            <AlertCircle
+              className="size-4 shrink-0"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
             <span>{errorMessage}</span>
           </div>
           <button
             type="button"
             onClick={() => setErrorMessage(null)}
-            className="text-xs font-medium underline"
+            className="text-xs font-medium underline [text-underline-position:from-font] decoration-from-font"
           >
             Đóng
           </button>
         </div>
       ) : null}
 
-      <section className="rounded-2xl border border-black/8 bg-white p-5">
+      <section className="tb-card rounded-2xl p-5">
         <div className="flex flex-wrap items-start justify-between gap-2 border-b border-black/6 pb-3.5">
-          <div>
-            <h2 className="text-base font-semibold text-[#1A1917]">
+          <div className="min-w-0">
+            <h2 className="text-base leading-[1.3] font-semibold text-balance text-ink">
               Thêm khoản chi mới
             </h2>
-            <p className="mt-0.5 text-xs text-[#78716C]">
+            <p className="mt-1 max-w-[66ch] text-xs leading-normal text-pretty text-ink-muted">
               {isMemberRole
                 ? 'Vai trò Thành viên: bạn được tự nhập các khoản chi do chính mình trả tiền.'
                 : 'Ghi nhận khoản chi chung và chia đều, chia theo tỷ lệ phần hoặc nhập số tiền cụ thể từng người.'}
@@ -457,7 +474,7 @@ export const ExpensesTab = ({ trip }: { trip: TripDetail }) => {
               onChange={(event) => setTitle(event.target.value)}
               placeholder="Nội dung chi (vd: Lẩu gà lá é)"
               aria-label="Tên khoản chi"
-              className="rounded-lg border border-black/12 bg-white px-3 py-2 text-sm text-[#1A1917] placeholder:text-[#78716C] focus:border-[#C2410C] focus:outline-none focus:ring-2 focus:ring-[#C2410C]/20 md:col-span-2"
+              className="rounded-lg border border-black/15 bg-surface px-3 py-2 text-base text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20 sm:text-sm md:col-span-2"
             />
 
             <input
@@ -470,7 +487,7 @@ export const ExpensesTab = ({ trip }: { trip: TripDetail }) => {
               }
               placeholder="Số tiền (VND)"
               aria-label="Số tiền VND"
-              className="rounded-lg border border-black/12 bg-white px-3 py-2 font-mono text-sm text-[#1A1917] tabular-nums placeholder:text-[#78716C] focus:border-[#C2410C] focus:outline-none focus:ring-2 focus:ring-[#C2410C]/20"
+              className="rounded-lg border border-black/15 bg-surface px-3 py-2 font-mono text-base text-ink tabular-nums placeholder:text-ink-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20 sm:text-sm"
             />
 
             <input
@@ -479,7 +496,7 @@ export const ExpensesTab = ({ trip }: { trip: TripDetail }) => {
               value={expenseDate}
               onChange={(event) => setExpenseDate(event.target.value)}
               aria-label="Ngày chi"
-              className="rounded-lg border border-black/12 bg-white px-3 py-2 font-mono text-sm text-[#1A1917] tabular-nums focus:border-[#C2410C] focus:outline-none"
+              className="rounded-lg border border-black/15 bg-surface px-3 py-2 font-mono text-base text-ink tabular-nums focus:border-accent focus:outline-none sm:text-sm"
             />
           </div>
 
@@ -487,7 +504,7 @@ export const ExpensesTab = ({ trip }: { trip: TripDetail }) => {
             <div className="space-y-1">
               <label
                 htmlFor="expense-payer"
-                className="block text-xs font-medium text-[#57534E]"
+                className="block text-xs font-medium text-ink-secondary"
               >
                 Người trả tiền
               </label>
@@ -497,7 +514,7 @@ export const ExpensesTab = ({ trip }: { trip: TripDetail }) => {
                 disabled={isMemberRole}
                 value={effectivePaidBy}
                 onChange={(event) => setPaidByInput(event.target.value)}
-                className="w-full rounded-lg border border-black/12 bg-white px-3 py-2 text-sm text-[#1A1917] focus:border-[#C2410C] focus:outline-none disabled:bg-[#F7F6F2] disabled:text-[#57534E]"
+                className="w-full rounded-lg border border-black/15 bg-surface px-3 py-2 text-base text-ink focus:border-accent focus:outline-none disabled:bg-paper disabled:text-ink-secondary sm:text-sm"
               >
                 {members.map((member) => (
                   <option key={member.userId} value={member.userId}>
@@ -511,7 +528,7 @@ export const ExpensesTab = ({ trip }: { trip: TripDetail }) => {
             <div className="space-y-1">
               <label
                 htmlFor="expense-note"
-                className="block text-xs font-medium text-[#57534E]"
+                className="block text-xs font-medium text-ink-secondary"
               >
                 Ghi chú (tuỳ chọn)
               </label>
@@ -521,13 +538,13 @@ export const ExpensesTab = ({ trip }: { trip: TripDetail }) => {
                 maxLength={500}
                 value={note}
                 onChange={(event) => setNote(event.target.value)}
-                placeholder="Tên quán, số hóa đơn..."
-                className="w-full rounded-lg border border-black/12 bg-white px-3 py-2 text-sm text-[#1A1917] placeholder:text-[#78716C] focus:border-[#C2410C] focus:outline-none"
+                placeholder="Tên quán, số hóa đơn…"
+                className="w-full rounded-lg border border-black/15 bg-surface px-3 py-2 text-base text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none sm:text-sm"
               />
             </div>
           </div>
 
-          <div className="space-y-2.5 rounded-xl border border-black/8 bg-[#F7F6F2]/60 p-4">
+          <div className="space-y-2.5 rounded-xl border border-black/8 bg-paper/65 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-1.5">
                 {(['equal', 'shares', 'exact'] as const).map((mode) => (
@@ -537,8 +554,8 @@ export const ExpensesTab = ({ trip }: { trip: TripDetail }) => {
                     onClick={() => setSplitType(mode)}
                     className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
                       splitType === mode
-                        ? 'bg-[#1A1917] text-white'
-                        : 'bg-white text-[#57534E] hover:text-[#1A1917]'
+                        ? 'bg-ink text-white'
+                        : 'bg-surface text-ink-secondary hover:text-ink'
                     }`}
                   >
                     {SPLIT_TYPE_LABELS[mode]}
@@ -549,9 +566,7 @@ export const ExpensesTab = ({ trip }: { trip: TripDetail }) => {
               {splitType === 'exact' && parsedAmount > 0 ? (
                 <span
                   className={`font-mono text-xs tabular-nums ${
-                    exactSum === parsedAmount
-                      ? 'text-[#15803D]'
-                      : 'text-[#C2410C]'
+                    exactSum === parsedAmount ? 'text-success' : 'text-accent'
                   }`}
                 >
                   {exactSum === parsedAmount
@@ -569,14 +584,14 @@ export const ExpensesTab = ({ trip }: { trip: TripDetail }) => {
                 return (
                   <div
                     key={member.userId}
-                    className="flex items-center justify-between gap-2 rounded-lg border border-black/8 bg-white px-3 py-2"
+                    className="flex min-w-0 items-center justify-between gap-2 rounded-lg border border-black/8 bg-surface px-3 py-2"
                   >
-                    <label className="flex min-w-0 cursor-pointer items-center gap-2 text-xs font-medium text-[#1A1917]">
+                    <label className="flex min-w-0 cursor-pointer items-center gap-2 text-xs font-medium text-ink">
                       <input
                         type="checkbox"
                         checked={checked}
                         onChange={() => toggleParticipant(member.userId)}
-                        className="h-3.5 w-3.5 accent-[#C2410C]"
+                        className="size-3.5 shrink-0 accent-accent"
                       />
                       <span className="truncate">
                         {member.name}
@@ -585,7 +600,7 @@ export const ExpensesTab = ({ trip }: { trip: TripDetail }) => {
                     </label>
 
                     {checked && splitType === 'equal' && parsedAmount > 0 ? (
-                      <span className="shrink-0 font-mono text-[11px] text-[#78716C] tabular-nums">
+                      <span className="shrink-0 font-mono text-[11px] text-ink-muted tabular-nums">
                         ~
                         {formatVnd(
                           Math.floor(
@@ -608,7 +623,7 @@ export const ExpensesTab = ({ trip }: { trip: TripDetail }) => {
                             [member.userId]: event.target.value,
                           }))
                         }
-                        className="w-16 rounded border border-black/15 px-2 py-1 text-right font-mono text-xs tabular-nums focus:border-[#C2410C] focus:outline-none"
+                        className="w-16 shrink-0 rounded border border-black/15 px-2 py-1 text-end font-mono text-base tabular-nums focus:border-accent focus:outline-none sm:text-xs"
                       />
                     ) : null}
 
@@ -628,7 +643,7 @@ export const ExpensesTab = ({ trip }: { trip: TripDetail }) => {
                             ),
                           }))
                         }
-                        className="w-24 rounded border border-black/15 px-2 py-1 text-right font-mono text-xs tabular-nums focus:border-[#C2410C] focus:outline-none"
+                        className="w-24 shrink-0 rounded border border-black/15 px-2 py-1 text-end font-mono text-base tabular-nums focus:border-accent focus:outline-none sm:text-xs"
                       />
                     ) : null}
                   </div>
@@ -641,9 +656,14 @@ export const ExpensesTab = ({ trip }: { trip: TripDetail }) => {
             <button
               type="submit"
               disabled={createExpenseMutation.isPending}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#C2410C] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#9A3412] disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-accent py-2 ps-3.5 pe-4 text-sm font-medium text-white transition-colors hover:bg-accent-hover disabled:opacity-60"
             >
-              <Plus className="h-4 w-4" strokeWidth={1.8} />
+              <Plus
+                className="size-4 shrink-0"
+                strokeWidth={2}
+                absoluteStrokeWidth
+                aria-hidden="true"
+              />
               <span>
                 {createExpenseMutation.isPending
                   ? 'Đang lưu'
@@ -654,23 +674,24 @@ export const ExpensesTab = ({ trip }: { trip: TripDetail }) => {
         </form>
       </section>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[0.95fr_1.05fr]">
-        <div className="space-y-5">
-          <section className="rounded-2xl border border-black/8 bg-white p-5">
-            <h2 className="text-base font-semibold text-[#1A1917]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
+        <div className="min-w-0 space-y-5">
+          <section className="tb-card rounded-2xl p-5">
+            <h2 className="text-base leading-[1.3] font-semibold text-balance text-ink">
               Đề xuất chuyển tiền tối ưu
             </h2>
-            <p className="mt-0.5 text-xs text-[#78716C]">
+            <p className="mt-1 text-xs leading-normal text-pretty text-ink-muted">
               Số giao dịch tối thiểu để đưa số dư toàn nhóm về 0 ₫.
             </p>
 
             {summaryLoading ? (
-              <p className="mt-4 text-sm text-[#78716C]">Đang tính toán...</p>
+              <p className="mt-4 text-sm text-ink-muted">Đang tính toán…</p>
             ) : transfers.length === 0 ? (
-              <div className="mt-4 flex items-center gap-2 rounded-xl border border-dashed border-black/12 bg-[#F7F6F2]/60 p-4 text-xs text-[#57534E]">
+              <div className="mt-4 flex items-center gap-2 rounded-xl border border-dashed border-black/12 bg-paper/60 p-4 text-xs text-ink-secondary">
                 <CheckCircle2
-                  className="h-4 w-4 shrink-0 text-[#15803D]"
-                  strokeWidth={1.7}
+                  className="size-4 shrink-0 text-success"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
                 />
                 <span>Không có khoản nợ nào cần chuyển thêm.</span>
               </div>
@@ -685,18 +706,19 @@ export const ExpensesTab = ({ trip }: { trip: TripDetail }) => {
                   return (
                     <li
                       key={`${transfer.fromUserId}-${transfer.toUserId}`}
-                      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-black/8 bg-[#F7F6F2]/60 p-3.5"
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-black/8 bg-paper/65 p-3.5"
                     >
                       <div className="min-w-0">
-                        <p className="flex flex-wrap items-center gap-1.5 text-sm font-medium text-[#1A1917]">
+                        <p className="flex flex-wrap items-center gap-1.5 text-sm font-medium text-ink">
                           <span>{transfer.fromUserName}</span>
                           <ArrowRight
-                            className="h-3.5 w-3.5 text-[#78716C]"
-                            strokeWidth={1.8}
+                            className="size-3.5 shrink-0 text-ink-muted"
+                            strokeWidth={1.75}
+                            aria-hidden="true"
                           />
                           <span>{transfer.toUserName}</span>
                         </p>
-                        <p className="mt-0.5 font-mono text-sm font-semibold text-[#C2410C] tabular-nums">
+                        <p className="mt-0.5 font-mono text-sm font-semibold text-accent tabular-nums">
                           {formatVnd(transfer.amountMinor)}
                         </p>
                       </div>
@@ -713,7 +735,7 @@ export const ExpensesTab = ({ trip }: { trip: TripDetail }) => {
                               note: 'Thanh toán theo đề xuất tối ưu',
                             })
                           }
-                          className="rounded-lg bg-[#1A1917] px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[#1A1917]/90 disabled:opacity-60"
+                          className="shrink-0 rounded-lg bg-ink px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-ink/90 disabled:opacity-60"
                         >
                           Đánh dấu đã trả
                         </button>
@@ -725,13 +747,13 @@ export const ExpensesTab = ({ trip }: { trip: TripDetail }) => {
             )}
           </section>
 
-          <section className="rounded-2xl border border-black/8 bg-white p-5">
-            <h2 className="text-base font-semibold text-[#1A1917]">
+          <section className="tb-card rounded-2xl p-5">
+            <h2 className="text-base leading-[1.3] font-semibold text-balance text-ink">
               Bảng cân đối từng thành viên
             </h2>
 
             {balances.length === 0 ? (
-              <p className="mt-4 text-xs text-[#78716C]">Chưa có dữ liệu.</p>
+              <p className="mt-4 text-xs text-ink-muted">Chưa có dữ liệu.</p>
             ) : (
               <ul className="mt-4 divide-y divide-black/6">
                 {balances.map((entry) => (
@@ -740,22 +762,22 @@ export const ExpensesTab = ({ trip }: { trip: TripDetail }) => {
                     className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
                   >
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-[#1A1917]">
+                      <p className="truncate text-sm font-medium text-ink">
                         {entry.userName}
                         {entry.userId === user?.id ? ' (Bạn)' : ''}
                       </p>
-                      <p className="mt-0.5 font-mono text-[11px] text-[#78716C] tabular-nums">
+                      <p className="mt-0.5 font-mono text-[11px] text-ink-muted tabular-nums">
                         Đã chi {formatVnd(entry.paidMinor)} · Phần chia{' '}
                         {formatVnd(entry.owedMinor)}
                       </p>
                     </div>
                     <span
-                      className={`shrink-0 font-mono text-sm font-semibold tabular-nums ${
+                      className={`shrink-0 text-end font-mono text-sm font-semibold whitespace-nowrap tabular-nums ${
                         entry.netMinor > 0
-                          ? 'text-[#15803D]'
+                          ? 'text-success'
                           : entry.netMinor < 0
-                            ? 'text-[#C2410C]'
-                            : 'text-[#57534E]'
+                            ? 'text-accent'
+                            : 'text-ink-secondary'
                       }`}
                     >
                       {entry.netMinor > 0 ? '+' : ''}
@@ -768,36 +790,36 @@ export const ExpensesTab = ({ trip }: { trip: TripDetail }) => {
           </section>
         </div>
 
-        <div className="space-y-5">
-          <section className="rounded-2xl border border-black/8 bg-white p-5">
+        <div className="min-w-0 space-y-5">
+          <section className="tb-card rounded-2xl p-5">
             <div className="flex items-center justify-between border-b border-black/6 pb-3">
-              <h2 className="text-base font-semibold text-[#1A1917]">
+              <h2 className="text-base leading-[1.3] font-semibold text-ink">
                 Lịch sử khoản chi
               </h2>
-              <span className="font-mono text-xs text-[#78716C] tabular-nums">
+              <span className="font-mono text-xs text-ink-muted tabular-nums">
                 {expenses.length} mục
               </span>
             </div>
 
             {ledgerLoading ? (
-              <p className="mt-4 text-sm text-[#78716C]">Đang tải...</p>
+              <p className="mt-4 text-sm text-ink-muted">Đang tải…</p>
             ) : ledgerError ? (
-              <div className="mt-4 flex items-center gap-3 text-sm text-[#B91C1C]">
+              <div className="mt-4 flex items-center gap-3 text-sm text-danger">
                 <span>Không tải được danh sách chi tiêu.</span>
                 <button
                   type="button"
                   onClick={() => void refetchLedger()}
-                  className="underline"
+                  className="underline [text-underline-position:from-font] decoration-from-font"
                 >
                   Thử lại
                 </button>
               </div>
             ) : expenses.length === 0 ? (
-              <div className="mt-4 rounded-xl border border-dashed border-black/12 bg-[#F7F6F2]/60 p-8 text-center">
-                <p className="text-sm font-medium text-[#1A1917]">
+              <div className="mt-4 rounded-xl border border-dashed border-black/12 bg-paper/60 p-8 text-center">
+                <p className="text-sm font-medium text-ink">
                   Chưa có khoản chi nào
                 </p>
-                <p className="mt-1 text-xs text-[#78716C]">
+                <p className="mx-auto mt-1 max-w-[44ch] text-xs leading-normal text-pretty text-ink-muted">
                   Nhập khoản chi đầu tiên ở phía trên để hệ thống tự động cân
                   đối cho cả nhóm.
                 </p>
@@ -826,7 +848,7 @@ export const ExpensesTab = ({ trip }: { trip: TripDetail }) => {
                                 setEditTitle(event.target.value)
                               }
                               aria-label="Sửa tên khoản chi"
-                              className="rounded-lg border border-black/15 px-2.5 py-1.5 text-sm text-[#1A1917] focus:border-[#C2410C] focus:outline-none"
+                              className="rounded-lg border border-black/15 px-2.5 py-1.5 text-base text-ink focus:border-accent focus:outline-none sm:text-sm"
                             />
                             <input
                               type="text"
@@ -839,7 +861,7 @@ export const ExpensesTab = ({ trip }: { trip: TripDetail }) => {
                                 )
                               }
                               aria-label="Sửa số tiền"
-                              className="rounded-lg border border-black/15 px-2.5 py-1.5 font-mono text-sm tabular-nums focus:border-[#C2410C] focus:outline-none disabled:bg-[#F7F6F2]"
+                              className="rounded-lg border border-black/15 px-2.5 py-1.5 font-mono text-base tabular-nums focus:border-accent focus:outline-none disabled:bg-paper sm:text-sm"
                             />
                           </div>
                           <input
@@ -851,13 +873,13 @@ export const ExpensesTab = ({ trip }: { trip: TripDetail }) => {
                             }
                             placeholder="Ghi chú"
                             aria-label="Sửa ghi chú"
-                            className="w-full rounded-lg border border-black/15 px-2.5 py-1.5 text-xs text-[#1A1917] focus:border-[#C2410C] focus:outline-none"
+                            className="w-full rounded-lg border border-black/15 px-2.5 py-1.5 text-base text-ink focus:border-accent focus:outline-none sm:text-xs"
                           />
                           <div className="flex items-center gap-2">
                             <button
                               type="submit"
                               disabled={updateExpenseMutation.isPending}
-                              className="rounded-lg bg-[#1A1917] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#1A1917]/90 disabled:opacity-60"
+                              className="rounded-lg bg-ink px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-ink/90 disabled:opacity-60"
                             >
                               Lưu thay đổi
                             </button>
@@ -865,9 +887,13 @@ export const ExpensesTab = ({ trip }: { trip: TripDetail }) => {
                               type="button"
                               onClick={() => setEditingId(null)}
                               aria-label="Hủy sửa khoản chi"
-                              className="rounded-lg border border-black/12 p-1.5 text-[#57534E] hover:bg-[#F7F6F2]"
+                              className="rounded-lg border border-black/12 p-1.5 text-ink-secondary hover:bg-paper"
                             >
-                              <X className="h-3.5 w-3.5" strokeWidth={1.7} />
+                              <X
+                                className="size-3.5 shrink-0"
+                                strokeWidth={1.75}
+                                aria-hidden="true"
+                              />
                             </button>
                           </div>
                         </form>
@@ -882,16 +908,16 @@ export const ExpensesTab = ({ trip }: { trip: TripDetail }) => {
                     >
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-sm font-medium text-[#1A1917]">
+                          <span className="text-sm font-medium break-words text-ink">
                             {expense.title}
                           </span>
-                          <span className="rounded bg-[#EFEDE6] px-1.5 py-0.5 text-[11px] text-[#57534E]">
+                          <span className="shrink-0 rounded bg-subtle px-1.5 py-0.5 text-[11px] whitespace-nowrap text-ink-secondary">
                             {SPLIT_TYPE_LABELS[expense.splitType]}
                           </span>
                         </div>
 
-                        <p className="mt-1 text-xs text-[#78716C]">
-                          <span className="font-medium text-[#57534E]">
+                        <p className="mt-1 text-xs text-ink-muted">
+                          <span className="font-medium text-ink-secondary">
                             {expense.paidByName}
                           </span>{' '}
                           đã trả ·{' '}
@@ -902,7 +928,7 @@ export const ExpensesTab = ({ trip }: { trip: TripDetail }) => {
                         </p>
 
                         {expense.note ? (
-                          <p className="mt-1 text-xs text-[#78716C]">
+                          <p className="mt-1 text-xs leading-normal text-pretty break-words text-ink-muted">
                             {expense.note}
                           </p>
                         ) : null}
@@ -911,7 +937,7 @@ export const ExpensesTab = ({ trip }: { trip: TripDetail }) => {
                           {expense.splits.map((split) => (
                             <span
                               key={split.userId}
-                              className="rounded bg-[#F7F6F2] px-2 py-0.5 font-mono text-[11px] text-[#57534E] tabular-nums"
+                              className="rounded bg-paper px-2 py-0.5 font-mono text-[11px] text-ink-secondary tabular-nums"
                             >
                               {split.userName}: {formatVnd(split.amountMinor)}
                             </span>
@@ -920,7 +946,7 @@ export const ExpensesTab = ({ trip }: { trip: TripDetail }) => {
                       </div>
 
                       <div className="flex shrink-0 flex-col items-end gap-1.5">
-                        <span className="font-mono text-sm font-semibold text-[#1A1917] tabular-nums">
+                        <span className="text-end font-mono text-sm font-semibold whitespace-nowrap text-ink tabular-nums">
                           {formatVnd(expense.amountMinor)}
                         </span>
                         {expense.canEdit ? (
@@ -929,11 +955,12 @@ export const ExpensesTab = ({ trip }: { trip: TripDetail }) => {
                               type="button"
                               onClick={() => startEditing(expense)}
                               aria-label={`Sửa ${expense.title}`}
-                              className="rounded-md p-1.5 text-[#78716C] transition-colors hover:bg-[#F7F6F2] hover:text-[#1A1917]"
+                              className="rounded-md p-1.5 text-ink-muted transition-colors hover:bg-paper hover:text-ink"
                             >
                               <Pencil
-                                className="h-3.5 w-3.5"
+                                className="size-3.5 shrink-0"
                                 strokeWidth={1.6}
+                                aria-hidden="true"
                               />
                             </button>
                             <button
@@ -943,11 +970,12 @@ export const ExpensesTab = ({ trip }: { trip: TripDetail }) => {
                                 deleteExpenseMutation.mutate(expense.id)
                               }
                               aria-label={`Xóa ${expense.title}`}
-                              className="rounded-md p-1.5 text-[#78716C] transition-colors hover:bg-[#FEF2F2] hover:text-[#B91C1C]"
+                              className="rounded-md p-1.5 text-ink-muted transition-colors hover:bg-danger-soft hover:text-danger"
                             >
                               <Trash2
-                                className="h-3.5 w-3.5"
+                                className="size-3.5 shrink-0"
                                 strokeWidth={1.6}
+                                aria-hidden="true"
                               />
                             </button>
                           </div>
@@ -961,12 +989,12 @@ export const ExpensesTab = ({ trip }: { trip: TripDetail }) => {
           </section>
 
           {settlements.length > 0 ? (
-            <section className="rounded-2xl border border-black/8 bg-white p-5">
+            <section className="tb-card rounded-2xl p-5">
               <div className="flex items-center justify-between border-b border-black/6 pb-3">
-                <h2 className="text-base font-semibold text-[#1A1917]">
+                <h2 className="text-base leading-[1.3] font-semibold text-ink">
                   Lịch sử đã thanh toán
                 </h2>
-                <span className="font-mono text-xs text-[#78716C] tabular-nums">
+                <span className="font-mono text-xs text-ink-muted tabular-nums">
                   {settlements.length} giao dịch
                 </span>
               </div>
@@ -978,19 +1006,20 @@ export const ExpensesTab = ({ trip }: { trip: TripDetail }) => {
                     className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
                   >
                     <div className="min-w-0">
-                      <p className="flex flex-wrap items-center gap-1.5 text-sm text-[#1A1917]">
+                      <p className="flex flex-wrap items-center gap-1.5 text-sm text-ink">
                         <span className="font-medium">
                           {settlement.fromUserName}
                         </span>
                         <ArrowRight
-                          className="h-3.5 w-3.5 text-[#78716C]"
-                          strokeWidth={1.7}
+                          className="size-3.5 shrink-0 text-ink-muted"
+                          strokeWidth={1.75}
+                          aria-hidden="true"
                         />
                         <span className="font-medium">
                           {settlement.toUserName}
                         </span>
                       </p>
-                      <p className="mt-0.5 text-xs text-[#78716C]">
+                      <p className="mt-0.5 text-xs text-ink-muted">
                         <span className="font-mono tabular-nums">
                           {formatDateVi(settlement.settledAt.slice(0, 10))}
                         </span>
@@ -999,7 +1028,7 @@ export const ExpensesTab = ({ trip }: { trip: TripDetail }) => {
                     </div>
 
                     <div className="flex shrink-0 items-center gap-2">
-                      <span className="font-mono text-sm font-semibold text-[#15803D] tabular-nums">
+                      <span className="text-end font-mono text-sm font-semibold whitespace-nowrap text-success tabular-nums">
                         {formatVnd(settlement.amountMinor)}
                       </span>
                       {settlement.canDelete ? (
@@ -1010,9 +1039,13 @@ export const ExpensesTab = ({ trip }: { trip: TripDetail }) => {
                             deleteSettlementMutation.mutate(settlement.id)
                           }
                           aria-label={`Hoàn tác thanh toán ${settlement.id}`}
-                          className="rounded-md p-1.5 text-[#78716C] transition-colors hover:bg-[#FEF2F2] hover:text-[#B91C1C]"
+                          className="rounded-md p-1.5 text-ink-muted transition-colors hover:bg-danger-soft hover:text-danger"
                         >
-                          <Trash2 className="h-3.5 w-3.5" strokeWidth={1.6} />
+                          <Trash2
+                            className="size-3.5 shrink-0"
+                            strokeWidth={1.6}
+                            aria-hidden="true"
+                          />
                         </button>
                       ) : null}
                     </div>

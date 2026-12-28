@@ -151,13 +151,18 @@ export const NotificationBell = () => {
         aria-label="Thông báo"
         aria-expanded={open}
         aria-haspopup="dialog"
-        className="relative inline-flex h-8 w-8 items-center justify-center rounded-lg border border-black/10 bg-white text-[#1A1917] transition-colors hover:bg-[#EFEDE6]"
+        className="relative inline-flex size-8 shrink-0 items-center justify-center rounded-lg border border-black/10 bg-surface text-ink transition-colors hover:bg-subtle"
       >
-        <Bell className="h-4 w-4 text-[#57534E]" strokeWidth={1.7} />
+        <Bell
+          className="size-4 shrink-0 text-ink-secondary"
+          strokeWidth={1.75}
+          absoluteStrokeWidth
+          aria-hidden="true"
+        />
         {unreadCount > 0 ? (
           <span
             data-testid="notification-badge"
-            className="absolute -top-1 -right-1 flex min-w-[18px] items-center justify-center rounded-full bg-[#C2410C] px-1 font-mono text-[10px] font-semibold text-white tabular-nums"
+            className="absolute -top-1 -end-1 flex min-w-[18px] items-center justify-center rounded-full bg-accent px-1 font-mono text-[10px] font-semibold text-white tabular-nums"
           >
             {unreadCount > 99 ? '99+' : unreadCount}
           </span>
@@ -169,15 +174,13 @@ export const NotificationBell = () => {
           role="dialog"
           aria-label="Hộp thông báo"
           data-testid="notification-dropdown"
-          className="absolute right-0 z-40 mt-2 w-80 overflow-hidden rounded-2xl border border-black/10 bg-white shadow-xl sm:w-96"
+          className="tb-popover absolute end-0 z-40 mt-2 w-80 overflow-hidden rounded-2xl sm:w-96"
         >
-          <div className="flex items-center justify-between border-b border-black/8 px-4 py-3">
-            <div className="flex items-center gap-2">
-              <h2 className="text-sm font-semibold text-[#1A1917]">
-                Thông báo
-              </h2>
+          <div className="flex items-center justify-between gap-2 border-b border-black/8 px-4 py-3">
+            <div className="flex min-w-0 items-center gap-2">
+              <h2 className="text-sm font-semibold text-ink">Thông báo</h2>
               {unreadCount > 0 ? (
-                <span className="rounded-full bg-[#FFF7ED] px-2 py-0.5 font-mono text-[11px] font-medium text-[#9A3412] tabular-nums">
+                <span className="shrink-0 rounded-full bg-accent-soft px-2 py-0.5 font-mono text-[11px] font-medium whitespace-nowrap text-accent-hover tabular-nums">
                   {unreadCount} chưa đọc
                 </span>
               ) : null}
@@ -187,37 +190,46 @@ export const NotificationBell = () => {
                 type="button"
                 disabled={markAllReadMutation.isPending}
                 onClick={() => markAllReadMutation.mutate()}
-                className="inline-flex items-center gap-1 text-xs font-medium text-[#C2410C] hover:text-[#9A3412] disabled:opacity-50"
+                className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-accent transition-colors hover:text-accent-hover disabled:opacity-50"
               >
-                <CheckCheck className="h-3.5 w-3.5" strokeWidth={1.7} />
+                <CheckCheck
+                  className="size-3.5 shrink-0"
+                  strokeWidth={1.75}
+                  absoluteStrokeWidth
+                  aria-hidden="true"
+                />
                 <span>Đọc tất cả</span>
               </button>
             ) : null}
           </div>
 
-          <div className="max-h-96 overflow-y-auto">
+          <div className="max-h-96 overflow-y-auto overscroll-contain">
             {isLoading ? (
-              <div className="flex items-center justify-center gap-2 py-8 text-xs text-[#78716C]">
-                <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.7} />
-                <span>Đang tải thông báo...</span>
+              <div className="flex items-center justify-center gap-2 py-8 text-xs text-ink-muted">
+                <Loader2
+                  className="size-4 shrink-0 animate-spin"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+                <span>Đang tải thông báo…</span>
               </div>
             ) : isError ? (
-              <div className="p-4 text-center text-xs text-[#B91C1C]">
+              <div className="p-4 text-center text-xs text-danger">
                 <p>Không tải được danh sách thông báo.</p>
                 <button
                   type="button"
                   onClick={() => void refetch()}
-                  className="mt-1 font-medium underline"
+                  className="mt-1 font-medium underline [text-underline-position:from-font] decoration-from-font"
                 >
                   Thử lại
                 </button>
               </div>
             ) : items.length === 0 ? (
               <div className="px-4 py-8 text-center">
-                <p className="text-sm font-medium text-[#1A1917]">
+                <p className="text-sm font-medium text-ink">
                   Chưa có thông báo nào
                 </p>
-                <p className="mt-1 text-xs text-[#78716C]">
+                <p className="mt-1 text-xs leading-normal text-pretty text-ink-muted">
                   Hoạt động mới từ bạn bè và các chuyến đi sẽ hiển thị tại đây.
                 </p>
               </div>
@@ -228,26 +240,26 @@ export const NotificationBell = () => {
                     <button
                       type="button"
                       onClick={() => handleSelectItem(item)}
-                      className={`flex w-full items-start gap-2.5 px-4 py-3 text-left transition-colors hover:bg-[#F7F6F2] ${
-                        item.isRead ? 'bg-white' : 'bg-[#FFF7ED]/55'
+                      className={`flex w-full items-start gap-2.5 px-4 py-3 text-start transition-colors hover:bg-paper ${
+                        item.isRead ? 'bg-surface' : 'bg-accent-soft/55'
                       }`}
                     >
                       <span
-                        className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${
-                          item.isRead ? 'bg-transparent' : 'bg-[#C2410C]'
+                        className={`mt-1.5 size-2 shrink-0 rounded-full ${
+                          item.isRead ? 'bg-transparent' : 'bg-accent'
                         }`}
                       />
                       <div className="min-w-0 flex-1 space-y-0.5">
                         <p
-                          className={`text-xs leading-relaxed ${
+                          className={`text-xs leading-relaxed text-pretty break-words ${
                             item.available
-                              ? 'text-[#1A1917]'
-                              : 'text-[#78716C] italic'
+                              ? 'text-ink'
+                              : 'text-ink-muted italic'
                           }`}
                         >
                           {formatNotificationItemMessage(item)}
                         </p>
-                        <p className="font-mono text-[11px] text-[#78716C] tabular-nums">
+                        <p className="font-mono text-[11px] text-ink-muted tabular-nums">
                           {formatTimeVi(item.createdAt)}
                         </p>
                       </div>
@@ -259,14 +271,14 @@ export const NotificationBell = () => {
           </div>
 
           {hasNextPage ? (
-            <div className="border-t border-black/8 px-4 py-2 text-center">
+            <div className="border-t border-black/8 px-4 py-2.5 text-center">
               <button
                 type="button"
                 disabled={isFetchingNextPage}
                 onClick={() => void fetchNextPage()}
-                className="text-xs font-medium text-[#C2410C] hover:text-[#9A3412] disabled:opacity-50"
+                className="text-xs font-medium text-accent transition-colors hover:text-accent-hover disabled:opacity-50"
               >
-                {isFetchingNextPage ? 'Đang tải thêm...' : 'Xem thêm thông báo'}
+                {isFetchingNextPage ? 'Đang tải thêm…' : 'Xem thêm thông báo'}
               </button>
             </div>
           ) : null}

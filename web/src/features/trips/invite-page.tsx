@@ -40,31 +40,35 @@ export const InvitePage = () => {
   });
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-[#F7F6F2] p-6 text-[#1A1917]">
+    <div className="flex min-h-dvh flex-col items-center justify-center bg-paper p-6 text-ink">
       <div className="w-full max-w-md space-y-6">
         <Link to="/trips" className="inline-flex items-center gap-2.5">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#C2410C] text-white">
-            <Compass className="h-4 w-4" strokeWidth={1.7} />
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent text-white">
+            <Compass
+              className="size-4 shrink-0"
+              strokeWidth={2}
+              absoluteStrokeWidth
+              aria-hidden="true"
+            />
           </span>
-          <span className="text-base font-semibold tracking-tight text-[#1A1917]">
-            TravelBag
-          </span>
+          <span className="text-base font-semibold text-ink">TravelBag</span>
         </Link>
 
-        <div className="rounded-2xl border border-black/8 bg-white p-6 shadow-xs sm:p-8">
+        <div className="tb-card rounded-2xl p-6 sm:p-8">
           {isLoading || authLoading ? (
-            <p className="text-sm text-[#57534E]">
+            <p className="text-sm text-ink-secondary">
               Đang kiểm tra liên kết lời mời
             </p>
           ) : isError || !preview ? (
             <div className="space-y-4">
               <div
                 role="alert"
-                className="flex items-start gap-2 rounded-lg border border-[#B91C1C]/20 bg-[#FEF2F2] p-3.5 text-sm text-[#B91C1C]"
+                className="flex items-start gap-2 rounded-lg border border-danger/20 bg-danger-soft p-3.5 text-sm leading-normal text-pretty text-danger"
               >
                 <AlertCircle
-                  className="mt-0.5 h-4 w-4 shrink-0"
-                  strokeWidth={1.6}
+                  className="mt-0.5 size-4 shrink-0"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
                 />
                 <span>
                   Liên kết mời này không tồn tại, đã hết hạn hoặc đã bị chủ
@@ -73,7 +77,7 @@ export const InvitePage = () => {
               </div>
               <Link
                 to="/trips"
-                className="block w-full rounded-lg border border-black/12 bg-white px-4 py-2.5 text-center text-sm font-medium text-[#1A1917] hover:bg-[#F7F6F2]"
+                className="block w-full rounded-lg border border-black/12 bg-surface px-4 py-2.5 text-center text-sm font-medium text-ink transition-colors hover:bg-paper"
               >
                 Về danh sách chuyến đi
               </Link>
@@ -81,19 +85,20 @@ export const InvitePage = () => {
           ) : (
             <div className="space-y-5">
               <div className="space-y-1.5">
-                <p className="text-xs font-medium text-[#C2410C]">
+                <p className="text-xs font-medium text-accent">
                   Lời mời tham gia chuyến đi
                 </p>
-                <h1 className="text-2xl font-semibold tracking-tight text-[#1A1917]">
+                <h1 className="text-2xl leading-[1.2] font-semibold tracking-[-0.015em] text-balance text-ink">
                   {preview.name}
                 </h1>
               </div>
 
-              <div className="space-y-2 rounded-xl border border-black/8 bg-[#F7F6F2] p-4 text-xs text-[#57534E]">
+              <div className="space-y-2 rounded-xl border border-black/8 bg-paper p-4 text-xs text-ink-secondary">
                 <p className="flex items-center gap-2 font-mono tabular-nums">
                   <Calendar
-                    className="h-3.5 w-3.5 text-[#78716C]"
+                    className="size-3.5 shrink-0 text-ink-muted"
                     strokeWidth={1.6}
+                    aria-hidden="true"
                   />
                   <span>
                     {formatDateRangeVi(preview.startDate, preview.numberOfDays)}{' '}
@@ -102,12 +107,13 @@ export const InvitePage = () => {
                 </p>
                 <p className="flex items-center gap-2">
                   <UserCheck
-                    className="h-3.5 w-3.5 text-[#78716C]"
+                    className="size-3.5 shrink-0 text-ink-muted"
                     strokeWidth={1.6}
+                    aria-hidden="true"
                   />
                   <span>Người tổ chức: {preview.organizer}</span>
                 </p>
-                <p className="font-mono text-[11px] text-[#78716C] tabular-nums">
+                <p className="font-mono text-[11px] text-ink-muted tabular-nums">
                   Hiệu lực đến {formatDateVi(preview.expiresAt.slice(0, 10))}
                 </p>
               </div>
@@ -115,11 +121,12 @@ export const InvitePage = () => {
               {joinError ? (
                 <div
                   role="alert"
-                  className="flex items-start gap-2 rounded-lg border border-[#B91C1C]/20 bg-[#FEF2F2] px-3.5 py-2.5 text-xs text-[#B91C1C]"
+                  className="flex items-start gap-2 rounded-lg border border-danger/20 bg-danger-soft px-3.5 py-2.5 text-xs leading-normal text-pretty text-danger"
                 >
                   <AlertCircle
-                    className="mt-0.5 h-3.5 w-3.5 shrink-0"
-                    strokeWidth={1.6}
+                    className="mt-0.5 size-3.5 shrink-0"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
                   />
                   <span>{joinError}</span>
                 </div>
@@ -131,13 +138,13 @@ export const InvitePage = () => {
                     type="button"
                     disabled={joinMutation.isPending}
                     onClick={() => joinMutation.mutate()}
-                    className="w-full rounded-lg bg-[#C2410C] px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#9A3412] disabled:opacity-60"
+                    className="w-full rounded-lg bg-accent px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-accent-hover disabled:opacity-60"
                   >
                     {joinMutation.isPending
                       ? 'Đang tham gia'
                       : 'Tham gia chuyến đi'}
                   </button>
-                  <p className="text-center text-xs text-[#78716C]">
+                  <p className="text-center text-xs text-ink-muted">
                     Đang đăng nhập với {user.email}
                   </p>
                 </div>
@@ -146,14 +153,14 @@ export const InvitePage = () => {
                   <Link
                     to="/login"
                     state={{ from: location }}
-                    className="block w-full rounded-lg bg-[#C2410C] px-4 py-2.5 text-center text-sm font-medium text-white transition-colors hover:bg-[#9A3412]"
+                    className="block w-full rounded-lg bg-accent px-4 py-2.5 text-center text-sm font-medium text-white transition-colors hover:bg-accent-hover"
                   >
                     Đăng nhập để tham gia
                   </Link>
                   <Link
                     to="/register"
                     state={{ from: location }}
-                    className="block w-full rounded-lg border border-black/12 bg-white px-4 py-2.5 text-center text-sm font-medium text-[#1A1917] transition-colors hover:bg-[#F7F6F2]"
+                    className="block w-full rounded-lg border border-black/12 bg-surface px-4 py-2.5 text-center text-sm font-medium text-ink transition-colors hover:bg-paper"
                   >
                     Tạo tài khoản mới
                   </Link>

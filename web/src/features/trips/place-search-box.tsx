@@ -309,10 +309,11 @@ export const PlaceSearchBox = ({
   return (
     <div ref={containerRef} className="space-y-3">
       <div className="flex flex-col gap-2 sm:flex-row">
-        <div className="relative flex-1">
+        <div className="relative min-w-0 flex-1">
           <Search
-            className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#78716C]"
+            className="pointer-events-none absolute start-3.5 top-1/2 size-4 -translate-y-1/2 text-ink-muted"
             strokeWidth={1.6}
+            aria-hidden="true"
           />
           <input
             type="text"
@@ -325,12 +326,13 @@ export const PlaceSearchBox = ({
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Tìm địa điểm để thêm vào ngày này (Google Places)"
             aria-label="Tìm địa điểm"
-            className="w-full rounded-lg border border-black/12 bg-white py-2.5 pr-9 pl-10 text-sm text-[#1A1917] placeholder:text-[#78716C] focus:border-[#C2410C] focus:outline-none focus:ring-2 focus:ring-[#C2410C]/20"
+            className="w-full rounded-lg border border-black/15 bg-surface py-2.5 ps-10 pe-9 text-base text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20 sm:text-sm"
           />
           {searching || selectingId ? (
             <Loader2
-              className="absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 animate-spin text-[#78716C]"
-              strokeWidth={1.7}
+              className="absolute end-3 top-1/2 size-4 -translate-y-1/2 animate-spin text-ink-muted"
+              strokeWidth={1.75}
+              aria-hidden="true"
             />
           ) : query ? (
             <button
@@ -341,19 +343,24 @@ export const PlaceSearchBox = ({
                 setSuggestions([]);
                 setSearchError(null);
               }}
-              className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded p-0.5 text-[#78716C] hover:text-[#1A1917]"
+              className="absolute end-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-ink-muted hover:text-ink"
             >
-              <X className="h-3.5 w-3.5" strokeWidth={1.6} />
+              <X
+                className="size-3.5 shrink-0"
+                strokeWidth={1.6}
+                aria-hidden="true"
+              />
             </button>
           ) : null}
 
           {dropdownOpen && (suggestions.length > 0 || searchError) ? (
-            <div className="absolute right-0 left-0 z-30 mt-1.5 overflow-hidden rounded-xl border border-black/10 bg-white shadow-md">
+            <div className="tb-popover absolute inset-x-0 z-30 mt-1.5 max-h-80 overflow-y-auto overscroll-contain rounded-xl">
               {searchError ? (
-                <div className="flex items-start gap-2 px-3.5 py-3 text-xs text-[#B91C1C]">
+                <div className="flex items-start gap-2 px-3.5 py-3 text-xs leading-normal text-pretty text-danger">
                   <AlertCircle
-                    className="mt-0.5 h-3.5 w-3.5 shrink-0"
-                    strokeWidth={1.6}
+                    className="mt-0.5 size-3.5 shrink-0"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
                   />
                   <span>{searchError}</span>
                 </div>
@@ -368,23 +375,24 @@ export const PlaceSearchBox = ({
                             type="button"
                             disabled={Boolean(selectingId) || isAdding}
                             onClick={() => void handleSelectSuggestion(item)}
-                            className="flex w-full items-start gap-2.5 px-3.5 py-2.5 text-left transition-colors hover:bg-[#F7F6F2] disabled:opacity-60"
+                            className="flex w-full items-start gap-2.5 px-3.5 py-2.5 text-start transition-colors hover:bg-paper disabled:opacity-60"
                           >
                             <MapPin
-                              className="mt-0.5 h-4 w-4 shrink-0 text-[#C2410C]"
+                              className="mt-0.5 size-4 shrink-0 text-accent"
                               strokeWidth={1.6}
+                              aria-hidden="true"
                             />
                             <div className="min-w-0 flex-1">
-                              <p className="truncate text-sm font-medium text-[#1A1917]">
+                              <p className="truncate text-sm font-medium text-ink">
                                 {item.mainText}
                               </p>
                               {item.secondaryText ? (
-                                <p className="truncate text-xs text-[#78716C]">
+                                <p className="truncate text-xs text-ink-muted">
                                   {item.secondaryText}
                                 </p>
                               ) : null}
                             </div>
-                            <span className="shrink-0 text-xs font-medium text-[#C2410C]">
+                            <span className="shrink-0 text-xs font-medium text-accent">
                               {busy ? 'Đang tải' : 'Chọn'}
                             </span>
                           </button>
@@ -392,7 +400,7 @@ export const PlaceSearchBox = ({
                       );
                     })}
                   </ul>
-                  <div className="border-t border-black/6 bg-[#F7F6F2] px-3.5 py-1.5 text-right text-[11px] text-[#78716C]">
+                  <div className="border-t border-black/6 bg-paper px-3.5 py-1.5 text-end text-[11px] text-ink-muted">
                     Powered by Google
                   </div>
                 </>
@@ -407,9 +415,14 @@ export const PlaceSearchBox = ({
             clearPendingPlace();
             setManualOpen((prev) => !prev);
           }}
-          className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-black/12 bg-white px-3.5 py-2.5 text-sm font-medium text-[#1A1917] transition-colors hover:bg-[#EFEDE6]"
+          className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-black/12 bg-surface py-2.5 ps-3 pe-3.5 text-sm font-medium text-ink transition-colors hover:bg-subtle"
         >
-          <Plus className="h-4 w-4 text-[#57534E]" strokeWidth={1.7} />
+          <Plus
+            className="size-4 shrink-0 text-ink-secondary"
+            strokeWidth={1.75}
+            absoluteStrokeWidth
+            aria-hidden="true"
+          />
           <span>Thêm thủ công</span>
         </button>
       </div>
@@ -418,19 +431,20 @@ export const PlaceSearchBox = ({
         <form
           onSubmit={handleConfirmPendingPlace}
           data-testid="place-staging-panel"
-          className="space-y-3 rounded-xl border border-[#C2410C]/25 bg-[#FFF7ED]/50 p-4"
+          className="space-y-3 rounded-xl border border-accent/25 bg-accent-soft/50 p-4"
         >
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
-              <p className="flex items-center gap-1.5 text-sm font-semibold text-[#1A1917]">
+              <p className="flex items-center gap-1.5 text-sm font-semibold text-ink">
                 <MapPin
-                  className="h-4 w-4 shrink-0 text-[#C2410C]"
-                  strokeWidth={1.7}
+                  className="size-4 shrink-0 text-accent"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
                 />
                 <span className="truncate">{pendingPlace.name}</span>
               </p>
               {pendingPlace.address ? (
-                <p className="mt-0.5 truncate text-xs text-[#57534E]">
+                <p className="mt-0.5 truncate text-xs text-ink-secondary">
                   {pendingPlace.address}
                 </p>
               ) : null}
@@ -439,16 +453,20 @@ export const PlaceSearchBox = ({
               type="button"
               onClick={clearPendingPlace}
               aria-label="Huỷ chọn địa điểm"
-              className="rounded p-1 text-[#78716C] hover:bg-black/5 hover:text-[#1A1917]"
+              className="shrink-0 rounded p-1 text-ink-muted hover:bg-black/5 hover:text-ink"
             >
-              <X className="h-4 w-4" strokeWidth={1.6} />
+              <X
+                className="size-4 shrink-0"
+                strokeWidth={1.6}
+                aria-hidden="true"
+              />
             </button>
           </div>
 
           {pendingTimeError || pendingSubmitError ? (
             <div
               role="alert"
-              className="rounded-lg border border-[#B91C1C]/20 bg-[#FEF2F2] px-3 py-2 text-xs text-[#B91C1C]"
+              className="rounded-lg border border-danger/20 bg-danger-soft px-3 py-2 text-xs text-danger"
             >
               {pendingTimeError ?? pendingSubmitError}
             </div>
@@ -456,10 +474,11 @@ export const PlaceSearchBox = ({
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <label className="space-y-1">
-              <span className="flex items-center gap-1 text-xs font-medium text-[#57534E]">
+              <span className="flex items-center gap-1 text-xs font-medium text-ink-secondary">
                 <Clock
-                  className="h-3.5 w-3.5 text-[#78716C]"
+                  className="size-3.5 shrink-0 text-ink-muted"
                   strokeWidth={1.6}
+                  aria-hidden="true"
                 />
                 Giờ bắt đầu (tuỳ chọn)
               </span>
@@ -471,15 +490,16 @@ export const PlaceSearchBox = ({
                   setPendingSubmitError(null);
                 }}
                 aria-label="Giờ bắt đầu"
-                className="w-full rounded-lg border border-black/12 bg-white px-3 py-2 font-mono text-xs text-[#1A1917] focus:border-[#C2410C] focus:outline-none"
+                className="w-full rounded-lg border border-black/15 bg-surface px-3 py-2 font-mono text-base text-ink tabular-nums focus:border-accent focus:outline-none sm:text-xs"
               />
             </label>
 
             <label className="space-y-1">
-              <span className="flex items-center gap-1 text-xs font-medium text-[#57534E]">
+              <span className="flex items-center gap-1 text-xs font-medium text-ink-secondary">
                 <Clock
-                  className="h-3.5 w-3.5 text-[#78716C]"
+                  className="size-3.5 shrink-0 text-ink-muted"
                   strokeWidth={1.6}
+                  aria-hidden="true"
                 />
                 Giờ kết thúc (tuỳ chọn)
               </span>
@@ -491,7 +511,7 @@ export const PlaceSearchBox = ({
                   setPendingSubmitError(null);
                 }}
                 aria-label="Giờ kết thúc"
-                className="w-full rounded-lg border border-black/12 bg-white px-3 py-2 font-mono text-xs text-[#1A1917] focus:border-[#C2410C] focus:outline-none"
+                className="w-full rounded-lg border border-black/15 bg-surface px-3 py-2 font-mono text-base text-ink tabular-nums focus:border-accent focus:outline-none sm:text-xs"
               />
             </label>
           </div>
@@ -503,7 +523,7 @@ export const PlaceSearchBox = ({
                 setPendingActivity(event.target.value as PlaceActivity | '')
               }
               aria-label="Loại hoạt động"
-              className="rounded-lg border border-black/12 bg-white px-3 py-2 text-xs text-[#1A1917] focus:border-[#C2410C] focus:outline-none"
+              className="rounded-lg border border-black/15 bg-surface px-3 py-2 text-base text-ink focus:border-accent focus:outline-none sm:text-xs"
             >
               <option value="">Chọn hoạt động (tuỳ chọn)</option>
               {PLACE_ACTIVITY_OPTIONS.map((opt) => (
@@ -520,12 +540,12 @@ export const PlaceSearchBox = ({
               onChange={(event) => setPendingNote(event.target.value)}
               placeholder="Ghi chú ngắn (tuỳ chọn)"
               aria-label="Ghi chú địa điểm"
-              className="rounded-lg border border-black/12 bg-white px-3 py-2 text-xs text-[#1A1917] focus:border-[#C2410C] focus:outline-none"
+              className="rounded-lg border border-black/15 bg-surface px-3 py-2 text-base text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none sm:text-xs"
             />
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-            <p className="text-[11px] text-[#78716C]">
+            <p className="max-w-[46ch] text-[11px] leading-normal text-pretty text-ink-muted">
               Nếu nhập giờ bắt đầu, địa điểm sẽ tự động được chèn đúng thứ tự
               thời gian trong ngày.
             </p>
@@ -533,14 +553,14 @@ export const PlaceSearchBox = ({
               <button
                 type="button"
                 onClick={clearPendingPlace}
-                className="rounded-lg border border-black/12 bg-white px-3 py-2 text-xs font-medium text-[#1A1917] hover:bg-[#F7F6F2]"
+                className="rounded-lg border border-black/12 bg-surface px-3 py-2 text-xs font-medium text-ink transition-colors hover:bg-paper"
               >
                 Huỷ
               </button>
               <button
                 type="submit"
                 disabled={isAdding || Boolean(pendingTimeError)}
-                className="rounded-lg bg-[#C2410C] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-[#9A3412] disabled:opacity-60"
+                className="rounded-lg bg-accent px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-accent-hover disabled:opacity-60"
               >
                 {isAdding ? 'Đang lưu' : 'Thêm vào lịch trình'}
               </button>
@@ -552,16 +572,16 @@ export const PlaceSearchBox = ({
       {manualOpen ? (
         <form
           onSubmit={handleManualSubmit}
-          className="space-y-3 rounded-xl border border-black/10 bg-[#F7F6F2] p-4"
+          className="space-y-3 rounded-xl border border-black/10 bg-paper p-4"
         >
           <div className="flex items-center justify-between">
-            <p className="text-sm font-medium text-[#1A1917]">
+            <p className="text-sm font-medium text-ink">
               Thêm địa điểm thủ công
             </p>
             <button
               type="button"
               onClick={() => setManualOpen(false)}
-              className="text-xs text-[#78716C] hover:text-[#1A1917]"
+              className="text-xs text-ink-muted hover:text-ink"
             >
               Đóng
             </button>
@@ -570,7 +590,7 @@ export const PlaceSearchBox = ({
           {manualTimeError || manualError ? (
             <div
               role="alert"
-              className="rounded-lg border border-[#B91C1C]/20 bg-[#FEF2F2] px-3 py-2 text-xs text-[#B91C1C]"
+              className="rounded-lg border border-danger/20 bg-danger-soft px-3 py-2 text-xs text-danger"
             >
               {manualTimeError ?? manualError}
             </div>
@@ -585,7 +605,7 @@ export const PlaceSearchBox = ({
               onChange={(event) => setManualName(event.target.value)}
               placeholder="Tên địa điểm"
               aria-label="Tên địa điểm thủ công"
-              className="rounded-lg border border-black/12 bg-white px-3 py-2 text-sm text-[#1A1917] focus:border-[#C2410C] focus:outline-none"
+              className="rounded-lg border border-black/15 bg-surface px-3 py-2 text-base text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none sm:text-sm"
             />
             <input
               type="text"
@@ -593,7 +613,7 @@ export const PlaceSearchBox = ({
               onChange={(event) => setManualAddress(event.target.value)}
               placeholder="Địa chỉ (tuỳ chọn)"
               aria-label="Địa chỉ thủ công"
-              className="rounded-lg border border-black/12 bg-white px-3 py-2 text-sm text-[#1A1917] focus:border-[#C2410C] focus:outline-none"
+              className="rounded-lg border border-black/15 bg-surface px-3 py-2 text-base text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none sm:text-sm"
             />
           </div>
 
@@ -603,14 +623,14 @@ export const PlaceSearchBox = ({
               value={manualStartTime}
               onChange={(event) => setManualStartTime(event.target.value)}
               aria-label="Giờ bắt đầu"
-              className="rounded-lg border border-black/12 bg-white px-3 py-2 font-mono text-xs text-[#1A1917] focus:border-[#C2410C] focus:outline-none"
+              className="rounded-lg border border-black/15 bg-surface px-3 py-2 font-mono text-base text-ink tabular-nums focus:border-accent focus:outline-none sm:text-xs"
             />
             <input
               type="time"
               value={manualEndTime}
               onChange={(event) => setManualEndTime(event.target.value)}
               aria-label="Giờ kết thúc"
-              className="rounded-lg border border-black/12 bg-white px-3 py-2 font-mono text-xs text-[#1A1917] focus:border-[#C2410C] focus:outline-none"
+              className="rounded-lg border border-black/15 bg-surface px-3 py-2 font-mono text-base text-ink tabular-nums focus:border-accent focus:outline-none sm:text-xs"
             />
             <select
               value={manualActivity}
@@ -618,7 +638,7 @@ export const PlaceSearchBox = ({
                 setManualActivity(event.target.value as PlaceActivity | '')
               }
               aria-label="Loại hoạt động"
-              className="col-span-2 rounded-lg border border-black/12 bg-white px-3 py-2 text-xs text-[#1A1917] focus:border-[#C2410C] focus:outline-none"
+              className="col-span-2 rounded-lg border border-black/15 bg-surface px-3 py-2 text-base text-ink focus:border-accent focus:outline-none sm:text-xs"
             >
               <option value="">Chọn hoạt động (tuỳ chọn)</option>
               {PLACE_ACTIVITY_OPTIONS.map((opt) => (
@@ -636,7 +656,7 @@ export const PlaceSearchBox = ({
               onChange={(event) => setManualLat(event.target.value)}
               placeholder="Vĩ độ (vd: 11.9404)"
               aria-label="Vĩ độ"
-              className="rounded-lg border border-black/12 bg-white px-3 py-2 font-mono text-xs text-[#1A1917] focus:border-[#C2410C] focus:outline-none"
+              className="rounded-lg border border-black/15 bg-surface px-3 py-2 font-mono text-base text-ink tabular-nums placeholder:text-ink-muted focus:border-accent focus:outline-none sm:text-xs"
             />
             <input
               type="text"
@@ -644,7 +664,7 @@ export const PlaceSearchBox = ({
               onChange={(event) => setManualLng(event.target.value)}
               placeholder="Kinh độ (vd: 108.4583)"
               aria-label="Kinh độ"
-              className="rounded-lg border border-black/12 bg-white px-3 py-2 font-mono text-xs text-[#1A1917] focus:border-[#C2410C] focus:outline-none"
+              className="rounded-lg border border-black/15 bg-surface px-3 py-2 font-mono text-base text-ink tabular-nums placeholder:text-ink-muted focus:border-accent focus:outline-none sm:text-xs"
             />
             <input
               type="text"
@@ -652,7 +672,7 @@ export const PlaceSearchBox = ({
               onChange={(event) => setManualNote(event.target.value)}
               placeholder="Ghi chú ngắn"
               aria-label="Ghi chú địa điểm"
-              className="rounded-lg border border-black/12 bg-white px-3 py-2 text-xs text-[#1A1917] focus:border-[#C2410C] focus:outline-none"
+              className="rounded-lg border border-black/15 bg-surface px-3 py-2 text-base text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none sm:text-xs"
             />
           </div>
 
@@ -660,7 +680,7 @@ export const PlaceSearchBox = ({
             <button
               type="submit"
               disabled={isAdding || Boolean(manualTimeError)}
-              className="rounded-lg bg-[#C2410C] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-[#9A3412] disabled:opacity-60"
+              className="rounded-lg bg-accent px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-accent-hover disabled:opacity-60"
             >
               {isAdding ? 'Đang lưu' : 'Thêm vào lịch trình'}
             </button>

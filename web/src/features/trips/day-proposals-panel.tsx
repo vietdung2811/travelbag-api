@@ -38,19 +38,19 @@ const STATUS_STYLES: Record<
 > = {
   pending: {
     label: 'Chờ duyệt',
-    className: 'bg-[#FFF7ED] text-[#9A3412]',
+    className: 'bg-accent-soft text-accent-hover',
   },
   approved: {
     label: 'Đã duyệt',
-    className: 'bg-[#F0FDF4] text-[#15803D]',
+    className: 'bg-success-soft text-success',
   },
   rejected: {
     label: 'Từ chối',
-    className: 'bg-[#FEF2F2] text-[#B91C1C]',
+    className: 'bg-danger-soft text-danger',
   },
   cancelled: {
     label: 'Đã huỷ',
-    className: 'bg-[#EFEDE6] text-[#57534E]',
+    className: 'bg-subtle text-ink-secondary',
   },
 };
 
@@ -178,28 +178,29 @@ export const DayProposalsPanel = ({
   return (
     <div
       data-testid="day-proposals-panel"
-      className="mt-4 rounded-xl border border-[#C2410C]/20 bg-[#FFF7ED]/40 p-4"
+      className="mt-4 rounded-xl border border-accent/20 bg-accent-soft/45 p-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/8 pb-2.5">
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 items-center gap-2">
           <GitPullRequest
-            className="h-4 w-4 text-[#C2410C]"
-            strokeWidth={1.7}
+            className="size-4 shrink-0 text-accent"
+            strokeWidth={1.75}
+            aria-hidden="true"
           />
-          <h3 className="text-sm font-semibold text-[#1A1917]">
+          <h3 className="truncate text-sm font-semibold text-ink">
             Đề xuất & Bình chọn — Ngày {day.dayNumber}
           </h3>
         </div>
 
-        <div className="flex items-center gap-2">
-          <div className="inline-flex rounded-lg border border-black/10 bg-white p-0.5 text-xs">
+        <div className="flex shrink-0 items-center gap-2">
+          <div className="inline-flex rounded-lg border border-black/10 bg-surface p-0.5 text-xs">
             <button
               type="button"
               onClick={() => setFilter('pending')}
-              className={`rounded-md px-2 py-0.5 font-medium transition-colors ${
+              className={`rounded-[6px] px-2 py-0.5 font-medium transition-colors ${
                 filter === 'pending'
-                  ? 'bg-[#1A1917] text-white'
-                  : 'text-[#57534E] hover:text-[#1A1917]'
+                  ? 'bg-ink text-white'
+                  : 'text-ink-secondary hover:text-ink'
               }`}
             >
               Chờ duyệt
@@ -207,10 +208,10 @@ export const DayProposalsPanel = ({
             <button
               type="button"
               onClick={() => setFilter('all')}
-              className={`rounded-md px-2 py-0.5 font-medium transition-colors ${
+              className={`rounded-[6px] px-2 py-0.5 font-medium transition-colors ${
                 filter === 'all'
-                  ? 'bg-[#1A1917] text-white'
-                  : 'text-[#57534E] hover:text-[#1A1917]'
+                  ? 'bg-ink text-white'
+                  : 'text-ink-secondary hover:text-ink'
               }`}
             >
               Tất cả
@@ -220,9 +221,13 @@ export const DayProposalsPanel = ({
             type="button"
             onClick={onClose}
             aria-label="Đóng danh sách đề xuất"
-            className="rounded-md p-1 text-[#78716C] hover:bg-black/5 hover:text-[#1A1917]"
+            className="rounded-md p-1 text-ink-muted hover:bg-black/5 hover:text-ink"
           >
-            <X className="h-4 w-4" strokeWidth={1.7} />
+            <X
+              className="size-4 shrink-0"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
           </button>
         </div>
       </div>
@@ -230,28 +235,32 @@ export const DayProposalsPanel = ({
       {panelError ? (
         <div
           role="alert"
-          className="mt-3 flex items-center gap-2 rounded-lg border border-[#B91C1C]/20 bg-[#FEF2F2] px-3 py-2 text-xs text-[#B91C1C]"
+          className="mt-3 flex items-center gap-2 rounded-lg border border-danger/20 bg-danger-soft px-3 py-2 text-xs text-danger"
         >
-          <AlertCircle className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} />
+          <AlertCircle
+            className="size-3.5 shrink-0"
+            strokeWidth={1.75}
+            aria-hidden="true"
+          />
           <span>{panelError}</span>
         </div>
       ) : null}
 
       {isLoading ? (
-        <p className="py-4 text-xs text-[#78716C]">Đang tải đề xuất...</p>
+        <p className="py-4 text-xs text-ink-muted">Đang tải đề xuất…</p>
       ) : isError ? (
-        <div className="mt-3 flex items-center gap-2 rounded-lg border border-[#B91C1C]/20 bg-[#FEF2F2] px-3 py-2 text-xs text-[#B91C1C]">
+        <div className="mt-3 flex items-center gap-2 rounded-lg border border-danger/20 bg-danger-soft px-3 py-2 text-xs text-danger">
           <span>Không tải được danh sách đề xuất.</span>
           <button
             type="button"
             onClick={() => void refetch()}
-            className="underline"
+            className="underline [text-underline-position:from-font] decoration-from-font"
           >
             Thử lại
           </button>
         </div>
       ) : proposals.length === 0 ? (
-        <p className="py-4 text-xs text-[#78716C]">
+        <p className="py-4 text-xs text-ink-muted">
           {filter === 'pending'
             ? 'Không có đề xuất nào đang chờ duyệt cho ngày này.'
             : 'Chưa có đề xuất chỉnh sửa nào cho ngày này.'}
@@ -267,31 +276,31 @@ export const DayProposalsPanel = ({
               <li
                 key={proposal.id}
                 data-testid="proposal-card"
-                className="space-y-2.5 rounded-xl border border-black/8 bg-white p-3.5"
+                className="tb-card space-y-2.5 rounded-xl p-3.5"
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="rounded bg-[#EFEDE6] px-1.5 py-0.5 text-[11px] font-medium text-[#1A1917]">
+                      <span className="rounded bg-subtle px-1.5 py-0.5 text-[11px] font-medium whitespace-nowrap text-ink">
                         {ACTION_LABELS[proposal.action]}
                       </span>
                       <span
-                        className={`rounded px-1.5 py-0.5 text-[11px] font-medium ${statusMeta.className}`}
+                        className={`rounded px-1.5 py-0.5 text-[11px] font-medium whitespace-nowrap ${statusMeta.className}`}
                       >
                         {statusMeta.label}
                       </span>
-                      <span className="text-xs font-medium text-[#1A1917]">
+                      <span className="text-xs font-medium text-ink">
                         {proposal.proposerName}
                       </span>
-                      <span className="font-mono text-[11px] text-[#78716C] tabular-nums">
+                      <span className="font-mono text-[11px] text-ink-muted tabular-nums">
                         · {formatTimeVi(proposal.createdAt)}
                       </span>
                     </div>
-                    <p className="text-sm font-medium text-[#1A1917]">
+                    <p className="text-sm leading-snug font-medium text-pretty break-words text-ink">
                       {proposal.summary}
                     </p>
                     {proposal.reason ? (
-                      <p className="text-xs text-[#57534E]">
+                      <p className="text-xs leading-normal text-pretty break-words text-ink-secondary">
                         Lý do: “{proposal.reason}”
                       </p>
                     ) : null}
@@ -303,9 +312,13 @@ export const DayProposalsPanel = ({
                       disabled={busy}
                       onClick={() => cancelMutation.mutate(proposal.id)}
                       aria-label="Huỷ đề xuất"
-                      className="inline-flex items-center gap-1 rounded-md border border-black/12 px-2 py-1 text-xs text-[#78716C] hover:bg-[#FEF2F2] hover:text-[#B91C1C] disabled:opacity-50"
+                      className="inline-flex shrink-0 items-center gap-1 rounded-md border border-black/12 px-2 py-1 text-xs text-ink-muted transition-colors hover:bg-danger-soft hover:text-danger disabled:opacity-50"
                     >
-                      <Trash2 className="h-3 w-3" strokeWidth={1.7} />
+                      <Trash2
+                        className="size-3 shrink-0"
+                        strokeWidth={1.75}
+                        aria-hidden="true"
+                      />
                       <span>Huỷ</span>
                     </button>
                   ) : null}
@@ -326,11 +339,15 @@ export const DayProposalsPanel = ({
                       }
                       className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors disabled:opacity-60 ${
                         proposal.myVote === 'up'
-                          ? 'border-[#15803D] bg-[#F0FDF4] text-[#15803D]'
-                          : 'border-black/12 bg-white text-[#57534E] hover:bg-[#F7F6F2]'
+                          ? 'border-success bg-success-soft text-success'
+                          : 'border-black/12 bg-surface text-ink-secondary hover:bg-paper'
                       }`}
                     >
-                      <ThumbsUp className="h-3.5 w-3.5" strokeWidth={1.7} />
+                      <ThumbsUp
+                        className="size-3.5 shrink-0"
+                        strokeWidth={1.75}
+                        aria-hidden="true"
+                      />
                       <span className="font-mono tabular-nums">
                         {proposal.upVotes}
                       </span>
@@ -347,24 +364,30 @@ export const DayProposalsPanel = ({
                       }
                       className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors disabled:opacity-60 ${
                         proposal.myVote === 'down'
-                          ? 'border-[#B91C1C] bg-[#FEF2F2] text-[#B91C1C]'
-                          : 'border-black/12 bg-white text-[#57534E] hover:bg-[#F7F6F2]'
+                          ? 'border-danger bg-danger-soft text-danger'
+                          : 'border-black/12 bg-surface text-ink-secondary hover:bg-paper'
                       }`}
                     >
-                      <ThumbsDown className="h-3.5 w-3.5" strokeWidth={1.7} />
+                      <ThumbsDown
+                        className="size-3.5 shrink-0"
+                        strokeWidth={1.75}
+                        aria-hidden="true"
+                      />
                       <span className="font-mono tabular-nums">
                         {proposal.downVotes}
                       </span>
                     </button>
                   </div>
 
-                  <div className="flex items-center gap-2 text-xs text-[#57534E]">
+                  <div className="flex items-center gap-2 text-xs text-ink-secondary">
                     {proposal.approvalPercent !== null ? (
                       <>
-                        <div className="h-1.5 w-16 overflow-hidden rounded-full bg-[#EFEDE6]">
+                        <div className="h-1.5 w-16 overflow-hidden rounded-full bg-subtle">
                           <div
-                            className="h-full rounded-full bg-[#15803D]"
-                            style={{ width: `${proposal.approvalPercent}%` }}
+                            className="h-full w-full origin-left rounded-full bg-success transition-transform duration-200 ease-out"
+                            style={{
+                              transform: `scaleX(${Math.min(1, Math.max(0, proposal.approvalPercent / 100))})`,
+                            }}
                           />
                         </div>
                         <span className="font-mono text-[11px] tabular-nums">
@@ -373,7 +396,7 @@ export const DayProposalsPanel = ({
                         </span>
                       </>
                     ) : (
-                      <span className="text-[11px] text-[#78716C]">
+                      <span className="text-[11px] text-ink-muted">
                         Chưa có lượt bình chọn
                       </span>
                     )}
@@ -394,9 +417,9 @@ export const DayProposalsPanel = ({
                       }
                       placeholder="Ghi chú duyệt / từ chối (tuỳ chọn)"
                       aria-label="Ghi chú phê duyệt"
-                      className="flex-1 rounded-lg border border-black/12 bg-white px-2.5 py-1.5 text-xs text-[#1A1917] focus:border-[#C2410C] focus:outline-none"
+                      className="min-w-0 flex-1 rounded-lg border border-black/15 bg-surface px-2.5 py-1.5 text-base text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none sm:text-xs"
                     />
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex shrink-0 items-center gap-1.5">
                       <button
                         type="button"
                         disabled={busy}
@@ -406,9 +429,13 @@ export const DayProposalsPanel = ({
                             reviewNote: noteValue,
                           })
                         }
-                        className="inline-flex items-center gap-1 rounded-lg bg-[#15803D] px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[#166534] disabled:opacity-60"
+                        className="inline-flex items-center gap-1 rounded-lg bg-success py-1.5 ps-2.5 pe-3 text-xs font-medium text-white transition-colors hover:bg-green-800 disabled:opacity-60"
                       >
-                        <Check className="h-3.5 w-3.5" strokeWidth={2} />
+                        <Check
+                          className="size-3.5 shrink-0"
+                          strokeWidth={2}
+                          aria-hidden="true"
+                        />
                         <span>Duyệt</span>
                       </button>
                       <button
@@ -420,15 +447,19 @@ export const DayProposalsPanel = ({
                             reviewNote: noteValue,
                           })
                         }
-                        className="inline-flex items-center gap-1 rounded-lg border border-[#B91C1C]/30 bg-[#FEF2F2] px-3 py-1.5 text-xs font-medium text-[#B91C1C] transition-colors hover:bg-[#FEE2E2] disabled:opacity-60"
+                        className="inline-flex items-center gap-1 rounded-lg border border-danger/30 bg-danger-soft py-1.5 ps-2.5 pe-3 text-xs font-medium text-danger transition-colors hover:bg-red-100 disabled:opacity-60"
                       >
-                        <X className="h-3.5 w-3.5" strokeWidth={2} />
+                        <X
+                          className="size-3.5 shrink-0"
+                          strokeWidth={2}
+                          aria-hidden="true"
+                        />
                         <span>Từ chối</span>
                       </button>
                     </div>
                   </div>
                 ) : proposal.reviewedByName ? (
-                  <p className="border-t border-black/6 pt-2 text-[11px] text-[#78716C]">
+                  <p className="border-t border-black/6 pt-2 text-[11px] text-ink-muted">
                     {proposal.status === 'approved'
                       ? `Đã duyệt bởi ${proposal.reviewedByName}`
                       : proposal.status === 'rejected'

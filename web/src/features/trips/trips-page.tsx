@@ -55,11 +55,11 @@ export const TripsPage = () => {
     <AppShell>
       <div className="space-y-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-[#1A1917]">
+          <div className="min-w-0">
+            <h1 className="text-2xl leading-[1.2] font-semibold tracking-[-0.015em] text-balance text-ink">
               Chuyến đi của bạn
             </h1>
-            <p className="mt-1 text-sm text-[#57534E]">
+            <p className="mt-1.5 max-w-[65ch] text-sm leading-normal text-pretty text-ink-secondary">
               Chọn một chuyến đi để lên lịch trình, quản lý ảnh, checklist và
               chia tiền cùng nhóm
             </p>
@@ -68,9 +68,14 @@ export const TripsPage = () => {
           <button
             type="button"
             onClick={() => setModalOpen(true)}
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#C2410C] px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#9A3412] focus:outline-none focus:ring-2 focus:ring-[#C2410C]/30"
+            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-accent py-2.5 ps-3.5 pe-4 text-sm font-medium text-white transition-colors hover:bg-accent-hover focus:outline-none focus:ring-2 focus:ring-accent/30"
           >
-            <Plus className="h-4 w-4" strokeWidth={1.8} />
+            <Plus
+              className="size-4 shrink-0"
+              strokeWidth={2}
+              absoluteStrokeWidth
+              aria-hidden="true"
+            />
             <span>Tạo chuyến đi</span>
           </button>
         </div>
@@ -88,8 +93,8 @@ export const TripsPage = () => {
                   onClick={() => setFilter(item.value)}
                   className={`rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
                     active
-                      ? 'bg-[#1A1917] text-white'
-                      : 'text-[#57534E] hover:bg-black/5 hover:text-[#1A1917]'
+                      ? 'bg-ink text-white'
+                      : 'text-ink-secondary hover:bg-black/5 hover:text-ink'
                   }`}
                 >
                   {item.label}
@@ -97,7 +102,7 @@ export const TripsPage = () => {
               );
             })}
           </div>
-          <p className="font-mono text-xs text-[#78716C] tabular-nums">
+          <p className="font-mono text-xs text-ink-muted tabular-nums">
             {filteredTrips.length} chuyến đi
           </p>
         </div>
@@ -105,45 +110,51 @@ export const TripsPage = () => {
         {isLoading ? (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
             {[1, 2, 3].map((item) => (
-              <div
-                key={item}
-                className="h-44 rounded-2xl border border-black/6 bg-white p-5"
-              >
-                <div className="h-4 w-2/3 rounded bg-[#EFEDE6]" />
-                <div className="mt-3 h-3 w-1/2 rounded bg-[#EFEDE6]" />
-                <div className="mt-8 h-3 w-full rounded bg-[#EFEDE6]" />
+              <div key={item} className="tb-card h-44 rounded-2xl p-5">
+                <div className="h-4 w-2/3 rounded bg-subtle" />
+                <div className="mt-3 h-3 w-1/2 rounded bg-subtle" />
+                <div className="mt-8 h-3 w-full rounded bg-subtle" />
               </div>
             ))}
           </div>
         ) : isError ? (
-          <div className="flex flex-col items-start gap-3 rounded-2xl border border-[#B91C1C]/20 bg-[#FEF2F2] p-6 text-sm text-[#B91C1C]">
+          <div className="flex flex-col items-start gap-3 rounded-2xl border border-danger/20 bg-danger-soft p-6 text-sm text-danger">
             <div className="flex items-center gap-2 font-medium">
-              <AlertCircle className="h-4 w-4" strokeWidth={1.6} />
+              <AlertCircle
+                className="size-4 shrink-0"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
               <span>Không tải được danh sách chuyến đi</span>
             </div>
             <button
               type="button"
               onClick={() => void refetch()}
-              className="rounded-lg border border-[#B91C1C]/25 bg-white px-3.5 py-1.5 text-xs font-medium text-[#B91C1C] transition-colors hover:bg-[#FEF2F2]"
+              className="rounded-lg border border-danger/25 bg-surface px-3.5 py-1.5 text-xs font-medium text-danger transition-colors hover:bg-danger-soft"
             >
               Thử tải lại
             </button>
           </div>
         ) : filteredTrips.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-black/15 bg-white p-10 text-center">
-            <p className="text-base font-medium text-[#1A1917]">
+          <div className="rounded-2xl border border-dashed border-black/15 bg-surface p-10 text-center">
+            <p className="text-base font-medium text-ink">
               Chưa có chuyến đi nào
             </p>
-            <p className="mt-1 text-sm text-[#57534E]">
+            <p className="mx-auto mt-1.5 max-w-[48ch] text-sm leading-normal text-pretty text-ink-secondary">
               Tạo chuyến đi đầu tiên để bắt đầu thêm địa điểm và mời bạn bè cùng
               lên kế hoạch
             </p>
             <button
               type="button"
               onClick={() => setModalOpen(true)}
-              className="mt-5 inline-flex items-center gap-2 rounded-lg bg-[#C2410C] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#9A3412]"
+              className="mt-5 inline-flex items-center gap-2 rounded-lg bg-accent py-2 ps-3.5 pe-4 text-sm font-medium text-white transition-colors hover:bg-accent-hover"
             >
-              <Plus className="h-4 w-4" strokeWidth={1.8} />
+              <Plus
+                className="size-4 shrink-0"
+                strokeWidth={2}
+                absoluteStrokeWidth
+                aria-hidden="true"
+              />
               <span>Tạo chuyến đi mới</span>
             </button>
           </div>
@@ -153,24 +164,25 @@ export const TripsPage = () => {
               <Link
                 key={trip.id}
                 to={`/trips/${trip.id}`}
-                className="group flex flex-col justify-between rounded-2xl border border-black/8 bg-white p-5 transition-colors hover:border-[#C2410C]/40 focus:outline-none focus:ring-2 focus:ring-[#C2410C]/25"
+                className="tb-card tb-card-interactive group flex min-w-0 flex-col justify-between rounded-2xl p-5 hover:border-accent/35 focus:outline-none focus:ring-2 focus:ring-accent/25"
               >
-                <div>
-                  <div className="flex items-start justify-between gap-2">
-                    <h2 className="line-clamp-2 text-base font-semibold text-[#1A1917] group-hover:text-[#C2410C]">
+                <div className="min-w-0">
+                  <div className="flex items-start justify-between gap-2.5">
+                    <h2 className="line-clamp-2 text-base leading-[1.3] font-semibold text-ink transition-colors group-hover:text-accent">
                       {trip.name}
                     </h2>
-                    <span className="shrink-0 rounded-md bg-[#EFEDE6] px-2 py-0.5 text-xs font-medium text-[#57534E]">
+                    <span className="shrink-0 rounded-md bg-subtle px-2 py-0.5 text-xs font-medium whitespace-nowrap text-ink-secondary">
                       {tripStatusLabel(trip.status)}
                     </span>
                   </div>
 
-                  <p className="mt-2 flex items-center gap-1.5 font-mono text-xs text-[#78716C] tabular-nums">
+                  <p className="mt-2 flex items-center gap-1.5 font-mono text-xs text-ink-muted tabular-nums">
                     <Calendar
-                      className="h-3.5 w-3.5 shrink-0"
+                      className="size-3.5 shrink-0"
                       strokeWidth={1.6}
+                      aria-hidden="true"
                     />
-                    <span>
+                    <span className="truncate">
                       {formatDateRangeVi(trip.startDate, trip.numberOfDays)} ·{' '}
                       {trip.numberOfDays} ngày
                     </span>
@@ -183,9 +195,9 @@ export const TripsPage = () => {
                         .map((place, index) => (
                           <li
                             key={`${trip.id}-preview-${index}`}
-                            className="flex items-center gap-2 text-xs text-[#57534E]"
+                            className="flex min-w-0 items-center gap-2 text-xs text-ink-secondary"
                           >
-                            <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#FFF7ED] font-mono text-[10px] font-medium text-[#C2410C] tabular-nums">
+                            <span className="flex size-4 shrink-0 items-center justify-center rounded-full bg-accent-soft font-mono text-[10px] font-medium text-accent tabular-nums">
                               {index + 1}
                             </span>
                             <span className="truncate">{place}</span>
@@ -193,30 +205,32 @@ export const TripsPage = () => {
                         ))}
                     </ol>
                   ) : (
-                    <p className="mt-4 border-t border-black/6 pt-3 text-xs text-[#78716C]">
+                    <p className="mt-4 border-t border-black/6 pt-3 text-xs text-ink-muted">
                       Chưa có địa điểm trong lịch trình
                     </p>
                   )}
                 </div>
 
-                <div className="mt-4 flex items-center justify-between border-t border-black/6 pt-3 text-xs text-[#57534E]">
+                <div className="mt-4 flex items-center justify-between gap-2 border-t border-black/6 pt-3 text-xs text-ink-secondary">
                   <div className="flex items-center gap-3">
                     <span className="inline-flex items-center gap-1 tabular-nums">
                       <Users
-                        className="h-3.5 w-3.5 text-[#78716C]"
+                        className="size-3.5 shrink-0 text-ink-muted"
                         strokeWidth={1.6}
+                        aria-hidden="true"
                       />
                       {trip.memberCount}
                     </span>
                     <span className="inline-flex items-center gap-1 tabular-nums">
                       <MapPin
-                        className="h-3.5 w-3.5 text-[#78716C]"
+                        className="size-3.5 shrink-0 text-ink-muted"
                         strokeWidth={1.6}
+                        aria-hidden="true"
                       />
                       {trip.stopCount} điểm
                     </span>
                   </div>
-                  <span className="text-[#78716C]">
+                  <span className="shrink-0 whitespace-nowrap text-ink-muted">
                     {tripRoleLabel(trip.role)}
                   </span>
                 </div>

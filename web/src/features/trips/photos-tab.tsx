@@ -284,44 +284,58 @@ const PhotoGridCard = ({
       type="button"
       onClick={onOpen}
       data-testid="photo-grid-card"
-      className="group overflow-hidden rounded-xl border border-black/8 bg-white text-left transition-colors hover:border-[#C2410C]/40 focus:outline-none focus:ring-2 focus:ring-[#C2410C]/25"
+      className="tb-card tb-card-interactive group min-w-0 overflow-hidden rounded-xl text-start hover:border-accent/40 focus:outline-none focus:ring-2 focus:ring-accent/25"
     >
-      <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#EFEDE6]">
+      <div className="relative aspect-[4/3] w-full overflow-hidden bg-subtle">
         {isLoading ? (
-          <div className="flex h-full items-center justify-center text-[#78716C]">
-            <Loader2 className="h-5 w-5 animate-spin" strokeWidth={1.6} />
+          <div className="flex h-full items-center justify-center text-ink-muted">
+            <Loader2
+              className="size-5 shrink-0 animate-spin"
+              strokeWidth={1.6}
+              aria-hidden="true"
+            />
           </div>
         ) : src ? (
           <img
             src={src}
             alt={memory.text ?? memory.stopName ?? 'Ảnh chuyến đi'}
             loading="lazy"
-            className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
+            className="tb-content-image h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
           />
         ) : (
-          <div className="flex h-full items-center justify-center text-xs text-[#78716C]">
-            <ImageIcon className="h-5 w-5" strokeWidth={1.5} />
+          <div className="flex h-full items-center justify-center text-xs text-ink-muted">
+            <ImageIcon
+              className="size-5 shrink-0"
+              strokeWidth={1.5}
+              aria-hidden="true"
+            />
           </div>
         )}
       </div>
 
       <div className="space-y-1 p-3">
         <div className="flex items-center justify-between gap-2 text-xs">
-          <span className="truncate font-medium text-[#1A1917]">
+          <span className="truncate font-medium text-ink">
             {memory.authorName}
           </span>
-          <span className="shrink-0 font-mono text-[11px] text-[#78716C] tabular-nums">
+          <span className="shrink-0 font-mono text-[11px] text-ink-muted tabular-nums">
             {formatDateVi(memory.createdAt.slice(0, 10))}
           </span>
         </div>
         {memory.stopName ? (
-          <p className="flex items-center gap-1 truncate text-[11px] text-[#78716C]">
-            <MapPin className="h-3 w-3 shrink-0" strokeWidth={1.6} />
+          <p className="flex items-center gap-1 truncate text-[11px] text-ink-muted">
+            <MapPin
+              className="size-3 shrink-0"
+              strokeWidth={1.6}
+              aria-hidden="true"
+            />
             <span className="truncate">{memory.stopName}</span>
           </p>
         ) : null}
         {memory.text ? (
-          <p className="line-clamp-1 text-xs text-[#57534E]">{memory.text}</p>
+          <p className="line-clamp-1 text-xs text-ink-secondary">
+            {memory.text}
+          </p>
         ) : null}
       </div>
     </button>
@@ -351,44 +365,60 @@ const AlbumCollectionCard = ({
       type="button"
       onClick={onOpen}
       data-testid="album-collection-card"
-      className="group overflow-hidden rounded-xl border border-black/10 bg-white text-left transition-colors hover:border-[#C2410C]/45 focus:outline-none focus:ring-2 focus:ring-[#C2410C]/25"
+      className="tb-card tb-card-interactive group min-w-0 overflow-hidden rounded-xl text-start hover:border-accent/45 focus:outline-none focus:ring-2 focus:ring-accent/25"
     >
-      <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#EFEDE6]">
+      <div className="relative aspect-[4/3] w-full overflow-hidden bg-subtle">
         {isLoading ? (
-          <div className="flex h-full items-center justify-center text-[#78716C]">
-            <Loader2 className="h-5 w-5 animate-spin" strokeWidth={1.6} />
+          <div className="flex h-full items-center justify-center text-ink-muted">
+            <Loader2
+              className="size-5 shrink-0 animate-spin"
+              strokeWidth={1.6}
+              aria-hidden="true"
+            />
           </div>
         ) : src ? (
           <img
             src={src}
             alt={group.title}
             loading="lazy"
-            className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
+            className="tb-content-image h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
           />
         ) : (
-          <div className="flex h-full items-center justify-center text-xs text-[#78716C]">
-            <ImageIcon className="h-5 w-5" strokeWidth={1.5} />
+          <div className="flex h-full items-center justify-center text-xs text-ink-muted">
+            <ImageIcon
+              className="size-5 shrink-0"
+              strokeWidth={1.5}
+              aria-hidden="true"
+            />
           </div>
         )}
-        <span className="absolute right-2.5 bottom-2.5 inline-flex items-center gap-1 rounded-full bg-black/70 px-2.5 py-0.5 font-mono text-[11px] font-medium text-white tabular-nums backdrop-blur-xs">
-          <Layers className="h-3 w-3" strokeWidth={1.8} />
+        <span className="absolute end-2.5 bottom-2.5 inline-flex items-center gap-1 rounded-full bg-black/70 px-2.5 py-0.5 font-mono text-[11px] font-medium whitespace-nowrap text-white tabular-nums backdrop-blur-xs">
+          <Layers
+            className="size-3 shrink-0"
+            strokeWidth={1.75}
+            aria-hidden="true"
+          />
           <span>{group.memories.length} ảnh</span>
         </span>
       </div>
 
       <div className="space-y-1 p-3">
-        <p className="line-clamp-1 text-sm font-semibold text-[#1A1917]">
+        <p className="line-clamp-1 text-sm font-semibold text-ink">
           {group.title}
         </p>
-        <div className="flex items-center justify-between gap-2 text-xs text-[#57534E]">
+        <div className="flex items-center justify-between gap-2 text-xs text-ink-secondary">
           <span className="truncate">{group.authors.join(', ')}</span>
-          <span className="shrink-0 font-mono text-[11px] text-[#78716C] tabular-nums">
+          <span className="shrink-0 font-mono text-[11px] text-ink-muted tabular-nums">
             {formatDateVi(group.cover.createdAt.slice(0, 10))}
           </span>
         </div>
         {group.primaryStop ? (
-          <p className="flex items-center gap-1 truncate text-[11px] text-[#78716C]">
-            <MapPin className="h-3 w-3 shrink-0" strokeWidth={1.6} />
+          <p className="flex items-center gap-1 truncate text-[11px] text-ink-muted">
+            <MapPin
+              className="size-3 shrink-0"
+              strokeWidth={1.6}
+              aria-hidden="true"
+            />
             <span className="truncate">{group.primaryStop}</span>
           </p>
         ) : null}
@@ -512,29 +542,33 @@ const PhotoLightbox = ({
       <div
         ref={dialogRef}
         tabIndex={-1}
-        className="relative flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-white shadow-xl focus:outline-none"
+        className="tb-popover relative flex max-h-[92dvh] w-full max-w-4xl flex-col overflow-hidden overscroll-contain rounded-2xl focus:outline-none"
       >
-        <div className="flex items-center justify-between border-b border-black/8 px-5 py-3">
+        <div className="flex items-center justify-between gap-3 border-b border-black/8 px-5 py-3">
           <div className="min-w-0">
-            <p className="truncate text-sm font-semibold text-[#1A1917]">
+            <p className="truncate text-sm font-semibold text-ink">
               {memory.authorName}
               {memory.stopName ? ` · ${memory.stopName}` : ''}
             </p>
-            <p className="font-mono text-xs text-[#78716C] tabular-nums">
+            <p className="font-mono text-xs text-ink-muted tabular-nums">
               {formatDateVi(memory.createdAt.slice(0, 10))} · {activeIndex + 1}/
               {memories.length}
               {memory.collectionTitle ? ` · ${memory.collectionTitle}` : ''}
             </p>
           </div>
-          <div className="flex items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1.5">
             {canEdit ? (
               <button
                 type="button"
                 onClick={startEdit}
                 aria-label="Sửa mô tả ảnh"
-                className="rounded-lg p-1.5 text-[#57534E] hover:bg-black/5 hover:text-[#1A1917]"
+                className="rounded-lg p-1.5 text-ink-secondary transition-colors hover:bg-black/5 hover:text-ink"
               >
-                <Pencil className="h-4 w-4" strokeWidth={1.6} />
+                <Pencil
+                  className="size-4 shrink-0"
+                  strokeWidth={1.6}
+                  aria-hidden="true"
+                />
               </button>
             ) : null}
             {photo?.url ? (
@@ -543,9 +577,13 @@ const PhotoLightbox = ({
                 target="_blank"
                 rel="noreferrer"
                 aria-label="Mở ảnh gốc"
-                className="rounded-lg p-1.5 text-[#57534E] hover:bg-black/5 hover:text-[#1A1917]"
+                className="rounded-lg p-1.5 text-ink-secondary transition-colors hover:bg-black/5 hover:text-ink"
               >
-                <Download className="h-4 w-4" strokeWidth={1.6} />
+                <Download
+                  className="size-4 shrink-0"
+                  strokeWidth={1.6}
+                  aria-hidden="true"
+                />
               </a>
             ) : null}
             {memory.canDelete ? (
@@ -554,33 +592,42 @@ const PhotoLightbox = ({
                 disabled={deleting}
                 onClick={() => onDelete(memory.id)}
                 aria-label="Xoá ảnh này"
-                className="rounded-lg p-1.5 text-[#78716C] hover:bg-[#FEF2F2] hover:text-[#B91C1C] disabled:opacity-50"
+                className="rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-danger-soft hover:text-danger disabled:opacity-50"
               >
-                <Trash2 className="h-4 w-4" strokeWidth={1.6} />
+                <Trash2
+                  className="size-4 shrink-0"
+                  strokeWidth={1.6}
+                  aria-hidden="true"
+                />
               </button>
             ) : null}
             <button
               type="button"
               onClick={onClose}
               aria-label="Đóng xem ảnh"
-              className="rounded-lg p-1.5 text-[#57534E] hover:bg-black/5 hover:text-[#1A1917]"
+              className="rounded-lg p-1.5 text-ink-secondary transition-colors hover:bg-black/5 hover:text-ink"
             >
-              <X className="h-4 w-4" strokeWidth={1.7} />
+              <X
+                className="size-4 shrink-0"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
             </button>
           </div>
         </div>
 
-        <div className="relative flex min-h-[300px] flex-1 items-center justify-center bg-[#1A1917]">
+        <div className="relative flex min-h-[300px] flex-1 items-center justify-center bg-ink">
           {displaySrc ? (
             <img
               src={displaySrc}
               alt={memory.text ?? memory.stopName ?? 'Ảnh chuyến đi'}
-              className="max-h-[60vh] max-w-full object-contain"
+              className="max-h-[60dvh] max-w-full object-contain outline outline-1 -outline-offset-1 outline-white/10"
             />
           ) : (
             <Loader2
-              className="h-6 w-6 animate-spin text-white/70"
+              className="size-6 shrink-0 animate-spin text-white/70"
               strokeWidth={1.6}
+              aria-hidden="true"
             />
           )}
 
@@ -589,9 +636,13 @@ const PhotoLightbox = ({
               type="button"
               aria-label="Ảnh trước"
               onClick={() => onChangeIndex(activeIndex - 1)}
-              className="absolute left-3 rounded-full bg-black/55 p-2 text-white hover:bg-black/75"
+              className="absolute left-3 rounded-full bg-black/55 p-2 text-white transition-colors hover:bg-black/75"
             >
-              <ChevronLeft className="h-5 w-5" strokeWidth={1.7} />
+              <ChevronLeft
+                className="size-5 shrink-0"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
             </button>
           ) : null}
 
@@ -600,9 +651,13 @@ const PhotoLightbox = ({
               type="button"
               aria-label="Ảnh tiếp theo"
               onClick={() => onChangeIndex(activeIndex + 1)}
-              className="absolute right-3 rounded-full bg-black/55 p-2 text-white hover:bg-black/75"
+              className="absolute right-3 rounded-full bg-black/55 p-2 text-white transition-colors hover:bg-black/75"
             >
-              <ChevronRight className="h-5 w-5" strokeWidth={1.7} />
+              <ChevronRight
+                className="size-5 shrink-0"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
             </button>
           ) : null}
         </div>
@@ -611,7 +666,7 @@ const PhotoLightbox = ({
           {editing ? (
             <form onSubmit={handleSaveDescription} className="space-y-2.5">
               {editError ? (
-                <p role="alert" className="text-xs text-[#B91C1C]">
+                <p role="alert" className="text-xs text-danger">
                   {editError}
                 </p>
               ) : null}
@@ -620,9 +675,9 @@ const PhotoLightbox = ({
                 maxLength={2000}
                 value={draftText}
                 onChange={(event) => setDraftText(event.target.value)}
-                placeholder="Nhập mô tả cho ảnh này..."
+                placeholder="Nhập mô tả cho ảnh này…"
                 aria-label="Chỉnh sửa mô tả ảnh"
-                className="w-full rounded-lg border border-black/15 bg-white px-3 py-2 text-sm text-[#1A1917] focus:border-[#C2410C] focus:outline-none"
+                className="w-full rounded-lg border border-black/15 bg-surface px-3 py-2 text-base leading-normal text-ink focus:border-accent focus:outline-none sm:text-sm"
               />
               {memory.collectionId ? (
                 <input
@@ -634,21 +689,21 @@ const PhotoLightbox = ({
                   }
                   placeholder="Tên album nhóm (tuỳ chọn)"
                   aria-label="Tên album nhóm"
-                  className="w-full rounded-lg border border-black/15 bg-white px-3 py-1.5 text-xs text-[#1A1917] focus:border-[#C2410C] focus:outline-none"
+                  className="w-full rounded-lg border border-black/15 bg-surface px-3 py-1.5 text-base text-ink focus:border-accent focus:outline-none sm:text-xs"
                 />
               ) : null}
               <div className="flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setEditing(false)}
-                  className="rounded-lg border border-black/12 bg-white px-3 py-1.5 text-xs font-medium text-[#1A1917] hover:bg-[#F7F6F2]"
+                  className="rounded-lg border border-black/12 bg-surface px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:bg-paper"
                 >
                   Huỷ
                 </button>
                 <button
                   type="submit"
                   disabled={updating}
-                  className="rounded-lg bg-[#C2410C] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-[#9A3412] disabled:opacity-60"
+                  className="rounded-lg bg-accent px-3.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-accent-hover disabled:opacity-60"
                 >
                   {updating ? 'Đang lưu' : 'Lưu mô tả'}
                 </button>
@@ -657,14 +712,14 @@ const PhotoLightbox = ({
           ) : (
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex min-w-0 items-center gap-2">
-                <p className="text-sm text-[#57534E]">
+                <p className="text-sm leading-normal text-pretty break-words text-ink-secondary">
                   {memory.text ?? 'Không có chú thích'}
                 </p>
                 {canEdit ? (
                   <button
                     type="button"
                     onClick={startEdit}
-                    className="shrink-0 text-xs font-medium text-[#C2410C] hover:text-[#9A3412]"
+                    className="shrink-0 text-xs font-medium text-accent transition-colors hover:text-accent-hover"
                   >
                     Sửa mô tả
                   </button>
@@ -684,8 +739,8 @@ const PhotoLightbox = ({
                       onClick={() => onReact(memory.id, active ? null : emoji)}
                       className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs transition-colors ${
                         active
-                          ? 'border-[#C2410C] bg-[#FFF7ED] text-[#9A3412]'
-                          : 'border-black/10 bg-white text-[#57534E] hover:bg-[#F7F6F2]'
+                          ? 'border-accent bg-accent-soft text-accent-hover'
+                          : 'border-black/10 bg-surface text-ink-secondary hover:bg-paper'
                       }`}
                     >
                       <span>{emoji}</span>
@@ -1128,19 +1183,19 @@ export const PhotosTab = ({
 
   return (
     <div className="space-y-6">
-      <section className="rounded-2xl border border-black/8 bg-white p-5">
+      <section className="tb-card rounded-2xl p-5">
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-black/6 pb-3.5">
-          <div>
-            <h2 className="text-base font-semibold text-[#1A1917]">
+          <div className="min-w-0">
+            <h2 className="text-base leading-[1.3] font-semibold text-balance text-ink">
               Tải nhiều ảnh lên album chuyến đi
             </h2>
-            <p className="mt-0.5 text-xs text-[#78716C]">
+            <p className="mt-1 max-w-[66ch] text-xs leading-normal text-pretty text-ink-muted">
               Khi tải nhiều ảnh cùng một mô tả, các ảnh sẽ tự động được gom vào
               một bộ ảnh (collection) chung; bạn vẫn có thể chỉnh sửa mô tả
               riêng từng ảnh sau khi đăng.
             </p>
           </div>
-          <span className="font-mono text-xs text-[#78716C] tabular-nums">
+          <span className="shrink-0 font-mono text-xs text-ink-muted tabular-nums">
             JPEG / PNG / WebP · tối đa 10 MB
           </span>
         </div>
@@ -1150,7 +1205,7 @@ export const PhotosTab = ({
             aria-label="Gắn ảnh với địa điểm"
             value={selectedStopId}
             onChange={(event) => setSelectedStopId(event.target.value)}
-            className="rounded-lg border border-black/12 bg-white px-3 py-2 text-sm text-[#1A1917] focus:border-[#C2410C] focus:outline-none"
+            className="rounded-lg border border-black/15 bg-surface px-3 py-2 text-base text-ink focus:border-accent focus:outline-none sm:text-sm"
           >
             <option value="">Ảnh chung của chuyến đi (không gắn điểm)</option>
             {allStops.map((stop) => (
@@ -1164,7 +1219,7 @@ export const PhotosTab = ({
             aria-label="Chọn album gom nhóm"
             value={uploadCollectionMode}
             onChange={(event) => setUploadCollectionMode(event.target.value)}
-            className="rounded-lg border border-black/12 bg-white px-3 py-2 text-sm text-[#1A1917] focus:border-[#C2410C] focus:outline-none"
+            className="rounded-lg border border-black/15 bg-surface px-3 py-2 text-base text-ink focus:border-accent focus:outline-none sm:text-sm"
           >
             <option value="auto">Tự động gom lô ảnh / cùng mô tả</option>
             <option value="none">Đăng từng ảnh lẻ (không gom)</option>
@@ -1182,7 +1237,7 @@ export const PhotosTab = ({
             onChange={(event) => setCaption(event.target.value)}
             placeholder="Mô tả chung cho bộ ảnh (tuỳ chọn)"
             aria-label="Chú thích ảnh"
-            className="rounded-lg border border-black/12 bg-white px-3 py-2 text-sm text-[#1A1917] placeholder:text-[#78716C] focus:border-[#C2410C] focus:outline-none"
+            className="rounded-lg border border-black/15 bg-surface px-3 py-2 text-base text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none sm:text-sm"
           />
         </div>
 
@@ -1195,15 +1250,19 @@ export const PhotosTab = ({
           onDrop={handleDrop}
           className={`mt-4 flex flex-col items-center justify-center rounded-xl border border-dashed p-6 text-center transition-colors ${
             draggingOver
-              ? 'border-[#C2410C] bg-[#FFF7ED]'
-              : 'border-black/15 bg-[#F7F6F2]/60'
+              ? 'border-accent bg-accent-soft'
+              : 'border-black/15 bg-paper/60'
           }`}
         >
-          <Upload className="h-6 w-6 text-[#C2410C]" strokeWidth={1.6} />
-          <p className="mt-2 text-sm font-medium text-[#1A1917]">
+          <Upload
+            className="size-6 shrink-0 text-accent"
+            strokeWidth={1.6}
+            aria-hidden="true"
+          />
+          <p className="mt-2 text-sm font-medium text-ink">
             Kéo thả nhiều ảnh vào đây hoặc chọn từ máy
           </p>
-          <p className="mt-0.5 text-xs text-[#78716C]">
+          <p className="mt-0.5 max-w-[52ch] text-xs leading-normal text-pretty text-ink-muted">
             Tải song song tối đa 3 ảnh cùng lúc, tự động gom lô ảnh thành một bộ
             album chung
           </p>
@@ -1219,7 +1278,7 @@ export const PhotosTab = ({
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="mt-4 rounded-lg bg-[#C2410C] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-[#9A3412]"
+            className="mt-4 rounded-lg bg-accent px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-accent-hover"
           >
             Chọn nhiều ảnh
           </button>
@@ -1227,7 +1286,7 @@ export const PhotosTab = ({
 
         {queue.length > 0 ? (
           <div className="mt-4 space-y-2.5">
-            <div className="flex items-center justify-between text-xs text-[#57534E]">
+            <div className="flex items-center justify-between text-xs text-ink-secondary">
               <span className="font-mono tabular-nums">
                 Hàng đợi: {activeCount} đang chạy · {completedCount}/
                 {queue.length} hoàn tất
@@ -1236,7 +1295,7 @@ export const PhotosTab = ({
                 <button
                   type="button"
                   onClick={() => setQueue([])}
-                  className="text-xs font-medium text-[#78716C] hover:text-[#1A1917]"
+                  className="text-xs font-medium text-ink-muted hover:text-ink"
                 >
                   Ẩn danh sách
                 </button>
@@ -1247,48 +1306,57 @@ export const PhotosTab = ({
               {queue.map((item) => (
                 <li
                   key={item.localId}
-                  className="flex items-center gap-3 rounded-lg border border-black/8 bg-[#F7F6F2]/50 p-2.5"
+                  className="flex items-center gap-3 rounded-xl border border-black/8 bg-paper/60 p-2.5"
                 >
                   {item.previewUrl ? (
                     <img
                       src={item.previewUrl}
                       alt={item.fileName}
-                      className="h-10 w-10 shrink-0 rounded-md object-cover"
+                      className="tb-content-image size-10 shrink-0 rounded-lg object-cover"
                     />
                   ) : (
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-[#EFEDE6]">
-                      <ImageIcon className="h-4 w-4 text-[#78716C]" />
+                    <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-subtle">
+                      <ImageIcon
+                        className="size-4 shrink-0 text-ink-muted"
+                        aria-hidden="true"
+                      />
                     </div>
                   )}
 
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex items-center justify-between gap-2 text-xs">
-                      <span className="truncate font-medium text-[#1A1917]">
+                      <span className="truncate font-medium text-ink">
                         {item.fileName}
                       </span>
                       <span className="shrink-0 font-mono text-[11px] tabular-nums">
                         {item.stage === 'queued' && (
-                          <span className="text-[#78716C]">Đang chờ</span>
+                          <span className="text-ink-muted">Đang chờ</span>
                         )}
                         {item.stage === 'uploading' && (
-                          <span className="text-[#C2410C]">
+                          <span className="text-accent">
                             Tải lên {item.progress}%
                           </span>
                         )}
                         {item.stage === 'processing' && (
-                          <span className="inline-flex items-center gap-1 text-[#C2410C]">
-                            <Loader2 className="h-3 w-3 animate-spin" />
+                          <span className="inline-flex items-center gap-1 text-accent">
+                            <Loader2
+                              className="size-3 shrink-0 animate-spin"
+                              aria-hidden="true"
+                            />
                             Đang nén nền
                           </span>
                         )}
                         {item.stage === 'ready' && (
-                          <span className="inline-flex items-center gap-1 text-[#15803D]">
-                            <CheckCircle2 className="h-3 w-3" />
+                          <span className="inline-flex items-center gap-1 text-success">
+                            <CheckCircle2
+                              className="size-3 shrink-0"
+                              aria-hidden="true"
+                            />
                             Sẵn sàng
                           </span>
                         )}
                         {item.stage === 'failed' && (
-                          <span className="text-[#B91C1C]">Lỗi</span>
+                          <span className="text-danger">Lỗi</span>
                         )}
                       </span>
                     </div>
@@ -1297,7 +1365,7 @@ export const PhotosTab = ({
                     item.stage === 'processing' ? (
                       <div className="h-1.5 w-full overflow-hidden rounded-full bg-black/8">
                         <div
-                          className="h-full w-full origin-left rounded-full bg-[#C2410C] transition-transform duration-150 ease-out"
+                          className="h-full w-full origin-left rounded-full bg-accent transition-transform duration-150 ease-out"
                           style={{
                             transform: `scaleX(${Math.min(
                               1,
@@ -1314,7 +1382,7 @@ export const PhotosTab = ({
                     ) : null}
 
                     {item.error ? (
-                      <p className="text-[11px] text-[#B91C1C]">{item.error}</p>
+                      <p className="text-[11px] text-danger">{item.error}</p>
                     ) : null}
                   </div>
                 </li>
@@ -1327,26 +1395,26 @@ export const PhotosTab = ({
       <section className="space-y-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-2.5">
-            <h2 className="text-base font-semibold text-[#1A1917]">
+            <h2 className="text-base leading-[1.3] font-semibold text-ink">
               Album chuyến đi
             </h2>
-            <span className="font-mono text-xs text-[#78716C] tabular-nums">
+            <span className="font-mono text-xs text-ink-muted tabular-nums">
               {filteredPhotos.length} ảnh
             </span>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex rounded-lg border border-black/10 bg-white p-0.5 text-xs">
+            <div className="tb-card inline-flex rounded-xl p-1 text-xs">
               <button
                 type="button"
                 onClick={() => {
                   setViewMode('collections');
                   setOpenGroupKey(null);
                 }}
-                className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
+                className={`rounded-lg px-2.5 py-1 font-medium transition-colors ${
                   viewMode === 'collections'
-                    ? 'bg-[#1A1917] text-white'
-                    : 'text-[#57534E] hover:text-[#1A1917]'
+                    ? 'bg-ink text-white'
+                    : 'text-ink-secondary hover:text-ink'
                 }`}
               >
                 Theo bộ ảnh
@@ -1357,10 +1425,10 @@ export const PhotosTab = ({
                   setViewMode('grid');
                   setOpenGroupKey(null);
                 }}
-                className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
+                className={`rounded-lg px-2.5 py-1 font-medium transition-colors ${
                   viewMode === 'grid'
-                    ? 'bg-[#1A1917] text-white'
-                    : 'text-[#57534E] hover:text-[#1A1917]'
+                    ? 'bg-ink text-white'
+                    : 'text-ink-secondary hover:text-ink'
                 }`}
               >
                 Tất cả ảnh
@@ -1375,7 +1443,7 @@ export const PhotosTab = ({
                   setAuthorFilter(event.target.value);
                   setOpenGroupKey(null);
                 }}
-                className="rounded-lg border border-black/12 bg-white px-2.5 py-1.5 text-xs text-[#1A1917] focus:border-[#C2410C] focus:outline-none"
+                className="rounded-lg border border-black/15 bg-surface px-2.5 py-1.5 text-base text-ink focus:border-accent focus:outline-none sm:text-xs"
               >
                 <option value="all">Tất cả tác giả</option>
                 {authorOptions.map((author) => (
@@ -1392,7 +1460,7 @@ export const PhotosTab = ({
               onChange={(event) =>
                 setSortBy(event.target.value as MemorySortOption)
               }
-              className="rounded-lg border border-black/12 bg-white px-2.5 py-1.5 text-xs text-[#1A1917] focus:border-[#C2410C] focus:outline-none"
+              className="rounded-lg border border-black/15 bg-surface px-2.5 py-1.5 text-base text-ink focus:border-accent focus:outline-none sm:text-xs"
             >
               {SORT_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
@@ -1406,60 +1474,66 @@ export const PhotosTab = ({
         {isLoading ? (
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
             {[1, 2, 3, 4].map((slot) => (
-              <div
-                key={slot}
-                className="aspect-[4/3] rounded-xl border border-black/6 bg-white"
-              />
+              <div key={slot} className="tb-card aspect-[4/3] rounded-xl" />
             ))}
           </div>
         ) : isError ? (
-          <div className="flex items-center gap-3 rounded-xl border border-[#B91C1C]/20 bg-[#FEF2F2] p-4 text-sm text-[#B91C1C]">
-            <AlertCircle className="h-4 w-4 shrink-0" strokeWidth={1.6} />
+          <div className="flex items-center gap-3 rounded-xl border border-danger/20 bg-danger-soft p-4 text-sm text-danger">
+            <AlertCircle
+              className="size-4 shrink-0"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
             <span>Không tải được album ảnh.</span>
             <button
               type="button"
               onClick={() => void refetch()}
-              className="underline"
+              className="underline [text-underline-position:from-font] decoration-from-font"
             >
               Thử lại
             </button>
           </div>
         ) : filteredPhotos.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-black/12 bg-white p-10 text-center">
-            <p className="text-sm font-medium text-[#1A1917]">
+          <div className="rounded-2xl border border-dashed border-black/15 bg-surface p-10 text-center">
+            <p className="text-sm font-medium text-ink">
               {photoMemories.length === 0
                 ? 'Chưa có ảnh nào trong chuyến đi'
                 : 'Không có ảnh nào khớp bộ lọc tác giả'}
             </p>
-            <p className="mt-1 text-xs text-[#78716C]">
+            <p className="mx-auto mt-1 max-w-[46ch] text-xs leading-normal text-pretty text-ink-muted">
               {photoMemories.length === 0
                 ? 'Tải lô ảnh đầu tiên lên phía trên để chia sẻ cùng cả nhóm.'
-                : 'Chọn "Tất cả tác giả" để xem lại toàn bộ album.'}
+                : 'Chọn “Tất cả tác giả” để xem lại toàn bộ album.'}
             </p>
           </div>
         ) : viewMode === 'collections' && activeGroup ? (
           <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-black/8 bg-white px-4 py-3">
-              <div className="flex items-center gap-2.5">
+            <div className="tb-card flex flex-wrap items-center justify-between gap-2 rounded-xl px-4 py-3">
+              <div className="flex min-w-0 items-center gap-2.5">
                 <button
                   type="button"
                   onClick={() => setOpenGroupKey(null)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-black/12 bg-[#F7F6F2] px-2.5 py-1 text-xs font-medium text-[#1A1917] hover:bg-[#EFEDE6]"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-black/12 bg-paper py-1 ps-2 pe-2.5 text-xs font-medium text-ink transition-colors hover:bg-subtle"
                 >
-                  <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.7} />
+                  <ArrowLeft
+                    className="size-3.5 shrink-0"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
                   <span>Tất cả bộ ảnh</span>
                 </button>
-                <div className="flex items-center gap-1.5">
+                <div className="flex min-w-0 items-center gap-1.5">
                   <FolderOpen
-                    className="h-4 w-4 text-[#C2410C]"
-                    strokeWidth={1.7}
+                    className="size-4 shrink-0 text-accent"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
                   />
-                  <h3 className="text-sm font-semibold text-[#1A1917]">
+                  <h3 className="truncate text-sm font-semibold text-ink">
                     {activeGroup.title}
                   </h3>
                 </div>
               </div>
-              <span className="font-mono text-xs text-[#78716C] tabular-nums">
+              <span className="shrink-0 font-mono text-xs text-ink-muted tabular-nums">
                 {activeGroup.memories.length} ảnh
               </span>
             </div>
