@@ -18,6 +18,7 @@ import {
   ItineraryPlace,
 } from './itinerary-day.schema';
 import { ItineraryRevisionAction } from './itinerary-day-revision.schema';
+import { ItineraryChangeRequestsRepository } from './itinerary-change-requests.repository';
 import { ItineraryRevisionsRepository } from './itinerary-revisions.repository';
 import { toDayResponse, toRevisionResponse } from './itinerary.mapper';
 import { ItineraryRepository } from './itinerary.repository';
@@ -44,6 +45,8 @@ export class ItineraryService {
     @Optional() private readonly revisions?: ItineraryRevisionsRepository,
     @Optional() private readonly users?: UsersRepository,
     @Optional() private readonly notifications?: NotificationsService,
+    @Optional()
+    private readonly changeRequests?: ItineraryChangeRequestsRepository,
   ) {}
 
   findByTrip(tripId: string): Promise<ItineraryDay[]> {
@@ -61,6 +64,7 @@ export class ItineraryService {
   async deleteByTrip(tripId: string): Promise<void> {
     await this.itinerary.deleteByTrip(tripId);
     await this.revisions?.deleteByTrip(tripId);
+    await this.changeRequests?.deleteByTrip(tripId);
   }
 
   async replaceAll(
@@ -98,6 +102,7 @@ export class ItineraryService {
     actorId?: string,
   ) {
     this.assertEditable(trip);
+    this.assertDirectWriteAllowed(trip, actorId);
     assertPlaceTimes(input);
 
     const day = await this.requireDay(trip.id, dayId);
@@ -149,6 +154,7 @@ export class ItineraryService {
     actorId?: string,
   ) {
     this.assertEditable(trip);
+    this.assertDirectWriteAllowed(trip, actorId);
     assertPlaceTimes(input);
 
     const day = await this.requireDay(trip.id, dayId);
@@ -197,6 +203,7 @@ export class ItineraryService {
     actorId?: string,
   ) {
     this.assertEditable(trip);
+    this.assertDirectWriteAllowed(trip, actorId);
 
     const day = await this.requireDay(trip.id, dayId);
     this.assertDayMutable(day);
@@ -231,6 +238,7 @@ export class ItineraryService {
     actorId?: string,
   ) {
     this.assertEditable(trip);
+    this.assertDirectWriteAllowed(trip, actorId);
 
     const day = await this.requireDay(trip.id, dayId);
     this.assertDayMutable(day);
@@ -455,6 +463,7 @@ export class ItineraryService {
     actorId?: string,
   ) {
     this.assertEditable(trip);
+    this.assertDirectWriteAllowed(trip, actorId);
     const day = await this.requireDay(trip.id, dayId);
     this.assertDayMutable(day);
 
@@ -564,6 +573,16 @@ export class ItineraryService {
     }
     const user = await this.users.findById(actorId);
     return displayNameOf(user);
+  }
+
+  private assertDirectWriteAllowed(trip: Trip, actorId?: string): void {
+    if (trip.requireApproval && actorId && trip.ownerId !== actorId) {
+      throw new ApiError(
+        403,
+        'APPROVAL_REQUIRED',
+        'This trip requires owner approval. Submit a change proposal instead.',
+      );
+    }
   }
 
   private assertDayMutable(day: ItineraryDayDocument): void {

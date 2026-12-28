@@ -242,7 +242,10 @@ export class NotificationsService {
       row.kind === NotificationKind.ChecklistAssigned ||
       row.kind === NotificationKind.ItineraryDayFinalized ||
       row.kind === NotificationKind.TripExpenseAdded ||
-      row.kind === NotificationKind.TripPhotoAdded
+      row.kind === NotificationKind.TripPhotoAdded ||
+      row.kind === NotificationKind.ChangeRequestCreated ||
+      row.kind === NotificationKind.ChangeRequestApproved ||
+      row.kind === NotificationKind.ChangeRequestRejected
     ) {
       if (!row.tripId) {
         return false;
@@ -310,6 +313,12 @@ export class NotificationsService {
         return `${actorName} added a new expense${suffix}`;
       case NotificationKind.TripPhotoAdded:
         return `${actorName} uploaded new photos to${suffix || ' a trip'}`;
+      case NotificationKind.ChangeRequestCreated:
+        return `${actorName} proposed an itinerary change in${suffix || ' a trip'}`;
+      case NotificationKind.ChangeRequestApproved:
+        return `${actorName} approved your itinerary proposal in${suffix || ' a trip'}`;
+      case NotificationKind.ChangeRequestRejected:
+        return `${actorName} rejected your itinerary proposal in${suffix || ' a trip'}`;
     }
   }
 }

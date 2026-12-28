@@ -15,6 +15,9 @@ export enum NotificationKind {
   ItineraryDayFinalized = 'itinerary_day_finalized',
   TripExpenseAdded = 'trip_expense_added',
   TripPhotoAdded = 'trip_photo_added',
+  ChangeRequestCreated = 'change_request_created',
+  ChangeRequestApproved = 'change_request_approved',
+  ChangeRequestRejected = 'change_request_rejected',
 }
 
 export type NotificationDocument = HydratedDocument<Notification>;

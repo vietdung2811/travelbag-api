@@ -66,6 +66,12 @@ export const formatNotificationVi = (params: {
       return `${actor} đã thêm khoản chi mới${suffix}`;
     case 'trip_photo_added':
       return `${actor} đã tải ảnh mới lên${suffix || ' album chuyến đi'}`;
+    case 'change_request_created':
+      return `${actor} đã gửi đề xuất chỉnh sửa lịch trình${suffix}`;
+    case 'change_request_approved':
+      return `${actor} đã duyệt đề xuất chỉnh sửa của bạn trong${suffix || ' chuyến đi'}`;
+    case 'change_request_rejected':
+      return `${actor} đã từ chối đề xuất chỉnh sửa của bạn trong${suffix || ' chuyến đi'}`;
     default:
       return params.fallbackMessage ?? 'Bạn có thông báo mới.';
   }

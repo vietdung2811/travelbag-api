@@ -13,6 +13,7 @@ export type NewTrip = {
   members: Trip['members'];
   destinations: Trip['destinations'];
   note: string | null;
+  requireApproval?: boolean;
   status: Trip['status'];
   version: number;
 };

@@ -3,6 +3,7 @@ import { Type } from 'class-transformer';
 import {
   Allow,
   IsArray,
+  IsBoolean,
   IsEnum,
   IsInt,
   IsNotEmpty,
@@ -79,6 +80,11 @@ export class CreateTripDto {
   @IsString()
   @MaxLength(2000)
   note?: string;
+
+  @ApiPropertyOptional({ example: false })
+  @IsOptional()
+  @IsBoolean()
+  requireApproval?: boolean;
 
   @ApiPropertyOptional({ enum: TripStatus, enumName: 'TripStatus' })
   @IsOptional()

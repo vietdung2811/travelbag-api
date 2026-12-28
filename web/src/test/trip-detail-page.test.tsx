@@ -462,4 +462,122 @@ describe('TripDetailPage', () => {
     expect(screen.getByText('Ngày 6')).toBeInTheDocument();
     expect(screen.getByText('Ngày 7')).toBeInTheDocument();
   });
+
+  it('supports proposal submission, group voting, and owner approval when requireApproval is enabled', async () => {
+    setAccessToken('token');
+    const approvalTrip = { ...makeTrip('owner'), requireApproval: true };
+    let votedValue: string | null = null;
+    let approved = false;
+
+    const pendingProposal = {
+      id: 'cr_1',
+      tripId: 'trip-1',
+      dayId: 'day-1',
+      dayNumber: 1,
+      proposerId: 'u2',
+      proposerName: 'Minh',
+      action: 'place_added',
+      summary: 'Đề xuất thêm "Quán bánh căn" (10:00–11:00)',
+      reason: 'Quán ngon',
+      payload: { name: 'Quán bánh căn', startTime: '10:00', endTime: '11:00' },
+      baseVersion: 2,
+      status: 'pending',
+      upVotes: 1,
+      downVotes: 0,
+      totalVotes: 1,
+      approvalPercent: 100,
+      myVote: null,
+      votes: [{ userId: 'u2', userName: 'Minh', value: 'up' }],
+      canApprove: true,
+      canCancel: true,
+      reviewedByName: null,
+      reviewNote: null,
+      reviewedAt: null,
+      createdAt: '2026-12-28T01:00:00.000Z',
+    };
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (
+        url.includes('/days/day-1/proposals/cr_1/vote') &&
+        init?.method === 'PUT'
+      ) {
+        const body = JSON.parse(String(init.body ?? '{}')) as {
+          value: string | null;
+        };
+        votedValue = body.value;
+        return new Response(
+          JSON.stringify({
+            ...pendingProposal,
+            upVotes: 2,
+            totalVotes: 2,
+            myVote: 'up',
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (
+        url.includes('/days/day-1/proposals/cr_1/approve') &&
+        init?.method === 'POST'
+      ) {
+        approved = true;
+        return new Response(
+          JSON.stringify({
+            proposal: {
+              ...pendingProposal,
+              status: 'approved',
+              canApprove: false,
+            },
+            day: {
+              ...approvalTrip.days[0],
+              version: 3,
+              places: [
+                ...approvalTrip.days[0].places,
+                {
+                  ...approvalTrip.days[0].places[0],
+                  id: 'stop-2',
+                  position: 1,
+                  name: 'Quán bánh căn',
+                  startTime: '10:00',
+                  endTime: '11:00',
+                },
+              ],
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url.includes('/days/day-1/proposals')) {
+        return new Response(JSON.stringify(approved ? [] : [pendingProposal]), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response(JSON.stringify(approvalTrip), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    });
+
+    const user = userEvent.setup();
+    renderDetail();
+
+    expect(await screen.findByText('Chế độ duyệt: Bật')).toBeInTheDocument();
+    const proposalsBtn = await screen.findByRole('button', {
+      name: 'Đề xuất (1)',
+    });
+    await user.click(proposalsBtn);
+
+    expect(
+      await screen.findByText('Đề xuất thêm "Quán bánh căn" (10:00–11:00)'),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/100% đồng ý/)).toBeInTheDocument();
+
+    await user.click(screen.getByLabelText('Đồng ý đề xuất cr_1'));
+    expect(votedValue).toBe('up');
+
+    await user.click(screen.getByRole('button', { name: 'Duyệt' }));
+    expect(approved).toBe(true);
+    expect(await screen.findByText('Quán bánh căn')).toBeInTheDocument();
+  });
 });

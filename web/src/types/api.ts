@@ -124,6 +124,7 @@ export type TripDetail = {
   role: TripRole;
   memberCount: number;
   note: string | null;
+  requireApproval?: boolean;
   startedAt: string | null;
   completedAt: string | null;
 };
@@ -140,6 +141,7 @@ export type CreateTripInput = {
     places: [];
   }>;
   note?: string;
+  requireApproval?: boolean;
 };
 
 export type UpdateTripInput = {
@@ -147,6 +149,7 @@ export type UpdateTripInput = {
   startDate?: string;
   numberOfDays?: number;
   note?: string;
+  requireApproval?: boolean;
   days?: Array<{
     id: string;
     dayNumber: number;
@@ -334,7 +337,56 @@ export type NotificationKind =
   | 'checklist_assigned'
   | 'itinerary_day_finalized'
   | 'trip_expense_added'
-  | 'trip_photo_added';
+  | 'trip_photo_added'
+  | 'change_request_created'
+  | 'change_request_approved'
+  | 'change_request_rejected';
+
+export type ChangeRequestAction =
+  'place_added' | 'place_updated' | 'place_removed' | 'places_reordered';
+
+export type ChangeRequestStatus =
+  'pending' | 'approved' | 'rejected' | 'cancelled';
+
+export type ChangeRequestVoteValue = 'up' | 'down';
+
+export type ChangeRequestVoteItem = {
+  userId: string;
+  userName: string;
+  value: ChangeRequestVoteValue;
+};
+
+export type DayChangeProposal = {
+  id: string;
+  tripId: string;
+  dayId: string;
+  dayNumber: number;
+  proposerId: string;
+  proposerName: string;
+  action: ChangeRequestAction;
+  summary: string;
+  reason: string | null;
+  payload: Record<string, unknown>;
+  baseVersion: number;
+  status: ChangeRequestStatus;
+  upVotes: number;
+  downVotes: number;
+  totalVotes: number;
+  approvalPercent: number | null;
+  myVote: ChangeRequestVoteValue | null;
+  votes: ChangeRequestVoteItem[];
+  canApprove: boolean;
+  canCancel: boolean;
+  reviewedByName: string | null;
+  reviewNote: string | null;
+  reviewedAt: string | null;
+  createdAt: string;
+};
+
+export type ApproveProposalResponse = {
+  proposal: DayChangeProposal;
+  day: TripDay;
+};
 
 export type NotificationItem = {
   id: string;

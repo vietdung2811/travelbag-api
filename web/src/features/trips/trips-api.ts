@@ -1,7 +1,11 @@
 import { apiRequest } from '../../lib/api-client';
 import type {
   AddTripPlaceInput,
+  ApproveProposalResponse,
+  ChangeRequestAction,
+  ChangeRequestVoteValue,
   CreateTripInput,
+  DayChangeProposal,
   DayHistoryPage,
   TripDay,
   TripDetail,
@@ -148,5 +152,86 @@ export const restoreDayRevisionApi = (
     {
       method: 'POST',
       body: { expectedVersion },
+    },
+  );
+
+export const fetchDayProposalsApi = (
+  tripId: string,
+  dayId: string,
+  status: 'pending' | 'all' = 'pending',
+) =>
+  apiRequest<DayChangeProposal[]>(
+    `/v1/trips/${encodeURIComponent(tripId)}/days/${encodeURIComponent(dayId)}/proposals?status=${status}`,
+  );
+
+export const createDayProposalApi = (
+  tripId: string,
+  dayId: string,
+  input: {
+    action: ChangeRequestAction;
+    payload: Record<string, unknown>;
+    reason?: string;
+    baseVersion: number;
+  },
+) =>
+  apiRequest<DayChangeProposal>(
+    `/v1/trips/${encodeURIComponent(tripId)}/days/${encodeURIComponent(dayId)}/proposals`,
+    {
+      method: 'POST',
+      body: input,
+    },
+  );
+
+export const voteDayProposalApi = (
+  tripId: string,
+  dayId: string,
+  proposalId: string,
+  value: ChangeRequestVoteValue | null,
+) =>
+  apiRequest<DayChangeProposal>(
+    `/v1/trips/${encodeURIComponent(tripId)}/days/${encodeURIComponent(dayId)}/proposals/${encodeURIComponent(proposalId)}/vote`,
+    {
+      method: 'PUT',
+      body: { value },
+    },
+  );
+
+export const approveDayProposalApi = (
+  tripId: string,
+  dayId: string,
+  proposalId: string,
+  reviewNote?: string,
+) =>
+  apiRequest<ApproveProposalResponse>(
+    `/v1/trips/${encodeURIComponent(tripId)}/days/${encodeURIComponent(dayId)}/proposals/${encodeURIComponent(proposalId)}/approve`,
+    {
+      method: 'POST',
+      body: reviewNote?.trim() ? { reviewNote: reviewNote.trim() } : {},
+    },
+  );
+
+export const rejectDayProposalApi = (
+  tripId: string,
+  dayId: string,
+  proposalId: string,
+  reviewNote?: string,
+) =>
+  apiRequest<DayChangeProposal>(
+    `/v1/trips/${encodeURIComponent(tripId)}/days/${encodeURIComponent(dayId)}/proposals/${encodeURIComponent(proposalId)}/reject`,
+    {
+      method: 'POST',
+      body: reviewNote?.trim() ? { reviewNote: reviewNote.trim() } : {},
+    },
+  );
+
+export const cancelDayProposalApi = (
+  tripId: string,
+  dayId: string,
+  proposalId: string,
+) =>
+  apiRequest<void>(
+    `/v1/trips/${encodeURIComponent(tripId)}/days/${encodeURIComponent(dayId)}/proposals/${encodeURIComponent(proposalId)}`,
+    {
+      method: 'DELETE',
     },
   );

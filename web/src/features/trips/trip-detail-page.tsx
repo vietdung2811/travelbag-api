@@ -22,12 +22,14 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  GitPullRequest,
   History,
   Lock,
   Map as MapIcon,
   Pencil,
   Play,
   RefreshCw,
+  ShieldCheck,
   Unlock,
   Users,
 } from 'lucide-react';
@@ -49,6 +51,7 @@ import {
 } from '../../lib/trip-utils';
 import type {
   AddTripPlaceInput,
+  ChangeRequestAction,
   TripDay,
   TripDetail,
   UpdateTripInput,
@@ -56,6 +59,7 @@ import type {
 } from '../../types/api';
 import { ChecklistTab } from './checklist-tab';
 import { DayHistoryPanel } from './day-history-panel';
+import { DayProposalsPanel } from './day-proposals-panel';
 import { EditTripModal } from './edit-trip-modal';
 import { ExpensesTab } from './expenses-tab';
 import { ItineraryMap, type MapStop } from './itinerary-map';
@@ -66,7 +70,9 @@ import { SortableStopCard } from './sortable-stop-card';
 import {
   addTripPlaceApi,
   completeTripApi,
+  createDayProposalApi,
   deleteTripApi,
+  fetchDayProposalsApi,
   fetchTripDetail,
   finalizeTripDayApi,
   removeTripPlaceApi,
@@ -117,6 +123,7 @@ export const TripDetailPage = () => {
   const [placesPage, setPlacesPage] = useState(1);
   const [showAllPlaces, setShowAllPlaces] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [proposalsOpen, setProposalsOpen] = useState(false);
   const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null);
   const [mapScope, setMapScope] = useState<'day' | 'trip'>('day');
   const [editModalOpen, setEditModalOpen] = useState(false);
@@ -197,10 +204,37 @@ export const TripDetailPage = () => {
     (trip?.role === 'owner' || trip?.role === 'editor') &&
     trip?.status !== 'completed';
 
+  const requireApproval = Boolean(trip?.requireApproval);
   const isDayFinalized = Boolean(activeDay?.isFinalized);
-  const canEditItinerary = canManageTripItinerary && !isDayFinalized;
+  const canDirectEditItinerary =
+    Boolean(trip) &&
+    trip?.status !== 'completed' &&
+    !isDayFinalized &&
+    (trip?.role === 'owner' || (trip?.role === 'editor' && !requireApproval));
+  const canProposeItinerary =
+    Boolean(trip) &&
+    trip?.status !== 'completed' &&
+    !canDirectEditItinerary &&
+    (trip?.role === 'editor' || (trip?.role === 'member' && requireApproval));
+  const canEditItinerary = canDirectEditItinerary || canProposeItinerary;
   const canUnfinalizeDay =
     Boolean(trip) && trip?.role === 'owner' && trip?.status !== 'completed';
+
+  const { data: pendingProposalsData } = useQuery({
+    queryKey: [
+      'trips',
+      'day-proposals',
+      tripId,
+      activeDay?.id ?? '',
+      'pending',
+    ],
+    queryFn: () => fetchDayProposalsApi(tripId, activeDay!.id, 'pending'),
+    enabled: Boolean(trip && activeDay?.id),
+    retry: false,
+  });
+  const pendingProposalCount = Array.isArray(pendingProposalsData)
+    ? pendingProposalsData.length
+    : 0;
 
   const locationBias = useMemo(() => {
     const searchPool = [
@@ -451,6 +485,32 @@ export const TripDetailPage = () => {
     onError: handleMutationError,
   });
 
+  const createProposalMutation = useMutation({
+    mutationFn: (params: {
+      dayId: string;
+      action: ChangeRequestAction;
+      payload: Record<string, unknown>;
+      baseVersion: number;
+    }) =>
+      createDayProposalApi(tripId, params.dayId, {
+        action: params.action,
+        payload: params.payload,
+        baseVersion: params.baseVersion,
+      }),
+    onSuccess: (_created, variables) => {
+      setConflictMessage(null);
+      setActionError(null);
+      setProposalsOpen(true);
+      void queryClient.invalidateQueries({
+        queryKey: ['trips', 'day-proposals', tripId, variables.dayId],
+      });
+      toast.success(
+        'Đã gửi đề xuất chỉnh sửa để cả nhóm bình chọn và chủ chuyến đi duyệt.',
+      );
+    },
+    onError: handleMutationError,
+  });
+
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(KeyboardSensor, {
@@ -476,9 +536,19 @@ export const TripDetailPage = () => {
     }
 
     const reordered = arrayMove(activeDay.places, oldIndex, newIndex);
+    const placeIds = reordered.map((item) => item.id);
+    if (canProposeItinerary) {
+      createProposalMutation.mutate({
+        dayId: activeDay.id,
+        action: 'places_reordered',
+        payload: { placeIds },
+        baseVersion: activeDay.version,
+      });
+      return;
+    }
     reorderMutation.mutate({
       dayId: activeDay.id,
-      placeIds: reordered.map((item) => item.id),
+      placeIds,
       expectedVersion: activeDay.version,
     });
   };
@@ -516,7 +586,8 @@ export const TripDetailPage = () => {
     removePlaceMutation.isPending ||
     reorderMutation.isPending ||
     finalizeDayMutation.isPending ||
-    restoreRevisionMutation.isPending;
+    restoreRevisionMutation.isPending ||
+    createProposalMutation.isPending;
 
   return (
     <AppShell>
@@ -593,6 +664,44 @@ export const TripDetailPage = () => {
 
                 {trip.role === 'owner' || trip.role === 'editor' ? (
                   <div className="flex shrink-0 flex-wrap items-center gap-2">
+                    {trip.role === 'owner' && trip.status !== 'completed' ? (
+                      <button
+                        type="button"
+                        disabled={updateTripMutation.isPending}
+                        onClick={() =>
+                          updateTripMutation.mutate(
+                            {
+                              requireApproval: !requireApproval,
+                              expectedVersion: trip.version,
+                            },
+                            {
+                              onSuccess: (updated) => {
+                                toast.success(
+                                  updated.requireApproval
+                                    ? 'Đã bật chế độ bình chọn & duyệt chỉnh sửa lịch trình.'
+                                    : 'Đã tắt chế độ bắt buộc duyệt chỉnh sửa.',
+                                );
+                              },
+                            },
+                          )
+                        }
+                        className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition-colors disabled:opacity-60 ${
+                          requireApproval
+                            ? 'border-[#15803D]/30 bg-[#F0FDF4] text-[#15803D] hover:bg-[#DCFCE7]'
+                            : 'border-black/12 bg-white text-[#57534E] hover:bg-[#F7F6F2]'
+                        }`}
+                      >
+                        <ShieldCheck
+                          className="h-3.5 w-3.5"
+                          strokeWidth={1.7}
+                        />
+                        <span>
+                          {requireApproval
+                            ? 'Chế độ duyệt: Bật'
+                            : 'Chế độ duyệt: Tắt'}
+                        </span>
+                      </button>
+                    ) : null}
                     {trip.status !== 'completed' ? (
                       <button
                         type="button"
@@ -840,13 +949,15 @@ export const TripDetailPage = () => {
                           ) : null}
                         </div>
                         <p className="mt-0.5 text-xs text-[#78716C]">
-                          {isDayFinalized
-                            ? activeDay.finalizedByName
-                              ? `Đã chốt bởi ${activeDay.finalizedByName}. ${canUnfinalizeDay ? 'Chủ chuyến đi có thể mở khoá để chỉnh sửa tiếp.' : 'Chỉ chủ chuyến đi mới mở khoá lại được.'}`
-                              : 'Lịch trình ngày này đã được chốt và tạm khoá chỉnh sửa.'
-                            : canEditItinerary
-                              ? 'Tìm địa điểm hoặc kéo thả tay cầm để sắp xếp lại thứ tự trong ngày'
-                              : 'Chế độ chỉ xem lịch trình'}
+                          {canProposeItinerary
+                            ? 'Chế độ đề xuất: thay đổi của bạn sẽ gửi để cả nhóm bình chọn (👍/👎) và chủ chuyến đi duyệt.'
+                            : isDayFinalized
+                              ? activeDay.finalizedByName
+                                ? `Đã chốt bởi ${activeDay.finalizedByName}. ${canUnfinalizeDay ? 'Chủ chuyến đi có thể mở khoá để chỉnh sửa tiếp.' : 'Chỉ chủ chuyến đi mới mở khoá lại được.'}`
+                                : 'Lịch trình ngày này đã được chốt và tạm khoá chỉnh sửa.'
+                              : canDirectEditItinerary
+                                ? 'Tìm địa điểm hoặc kéo thả tay cầm để sắp xếp lại thứ tự trong ngày'
+                                : 'Chế độ chỉ xem lịch trình'}
                         </p>
                       </div>
                       <div className="flex flex-wrap items-center gap-1.5">
@@ -854,15 +965,25 @@ export const TripDetailPage = () => {
                           <button
                             type="button"
                             disabled={anyMutating}
-                            onClick={() =>
+                            onClick={() => {
+                              const placeIds = sortPlacesByTime(
+                                activeDay.places,
+                              ).map((item) => item.id);
+                              if (canProposeItinerary) {
+                                createProposalMutation.mutate({
+                                  dayId: activeDay.id,
+                                  action: 'places_reordered',
+                                  payload: { placeIds },
+                                  baseVersion: activeDay.version,
+                                });
+                                return;
+                              }
                               reorderMutation.mutate({
                                 dayId: activeDay.id,
-                                placeIds: sortPlacesByTime(
-                                  activeDay.places,
-                                ).map((item) => item.id),
+                                placeIds,
                                 expectedVersion: activeDay.version,
-                              })
-                            }
+                              });
+                            }}
                             className="inline-flex items-center gap-1 rounded-lg border border-[#C2410C]/30 bg-[#FFF7ED] px-2.5 py-1 text-xs font-medium text-[#9A3412] transition-colors hover:bg-[#FFEDD5] disabled:opacity-60"
                           >
                             <ArrowUpDown
@@ -872,6 +993,28 @@ export const TripDetailPage = () => {
                             <span>Sắp xếp theo giờ</span>
                           </button>
                         ) : null}
+                        <button
+                          type="button"
+                          onClick={() => setProposalsOpen((prev) => !prev)}
+                          className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors ${
+                            proposalsOpen
+                              ? 'border-[#C2410C] bg-[#C2410C] text-white'
+                              : pendingProposalCount > 0
+                                ? 'border-[#C2410C]/40 bg-[#FFF7ED] text-[#9A3412] hover:bg-[#FFEDD5]'
+                                : 'border-black/12 bg-white text-[#57534E] hover:bg-[#F7F6F2] hover:text-[#1A1917]'
+                          }`}
+                        >
+                          <GitPullRequest
+                            className="h-3.5 w-3.5"
+                            strokeWidth={1.7}
+                          />
+                          <span>
+                            Đề xuất
+                            {pendingProposalCount > 0
+                              ? ` (${pendingProposalCount})`
+                              : ''}
+                          </span>
+                        </button>
                         {canManageTripItinerary && !isDayFinalized ? (
                           <button
                             type="button"
@@ -927,11 +1070,20 @@ export const TripDetailPage = () => {
                       </div>
                     </div>
 
+                    {proposalsOpen ? (
+                      <DayProposalsPanel
+                        tripId={trip.id}
+                        day={activeDay}
+                        onDayApproved={applyDayUpdate}
+                        onClose={() => setProposalsOpen(false)}
+                      />
+                    ) : null}
+
                     {historyOpen ? (
                       <DayHistoryPanel
                         tripId={trip.id}
                         day={activeDay}
-                        canRestore={canEditItinerary}
+                        canRestore={canDirectEditItinerary}
                         restoring={restoreRevisionMutation.isPending}
                         onRestore={(targetVersion) =>
                           restoreRevisionMutation.mutate({
@@ -949,8 +1101,21 @@ export const TripDetailPage = () => {
                         dayVersion={activeDay.version}
                         locationBias={locationBias}
                         disabled={!canEditItinerary}
-                        isAdding={addPlaceMutation.isPending}
+                        isAdding={
+                          addPlaceMutation.isPending ||
+                          createProposalMutation.isPending
+                        }
                         onAddPlace={async (input) => {
+                          if (canProposeItinerary) {
+                            const { expectedVersion, ...rest } = input;
+                            await createProposalMutation.mutateAsync({
+                              dayId: activeDay.id,
+                              action: 'place_added',
+                              payload: rest,
+                              baseVersion: expectedVersion,
+                            });
+                            return;
+                          }
                           await addPlaceMutation.mutateAsync({
                             dayId: activeDay.id,
                             input,
@@ -996,6 +1161,17 @@ export const TripDetailPage = () => {
                                   timeWarning={timeWarnings[place.id]}
                                   onSelect={() => setSelectedPlaceId(place.id)}
                                   onUpdate={async (placeId, input) => {
+                                    if (canProposeItinerary) {
+                                      const { expectedVersion, ...updates } =
+                                        input;
+                                      await createProposalMutation.mutateAsync({
+                                        dayId: activeDay.id,
+                                        action: 'place_updated',
+                                        payload: { placeId, updates },
+                                        baseVersion: expectedVersion,
+                                      });
+                                      return;
+                                    }
                                     await updatePlaceMutation.mutateAsync({
                                       dayId: activeDay.id,
                                       placeId,
@@ -1003,6 +1179,15 @@ export const TripDetailPage = () => {
                                     });
                                   }}
                                   onDelete={(placeId) => {
+                                    if (canProposeItinerary) {
+                                      createProposalMutation.mutate({
+                                        dayId: activeDay.id,
+                                        action: 'place_removed',
+                                        payload: { placeId },
+                                        baseVersion: activeDay.version,
+                                      });
+                                      return;
+                                    }
                                     removePlaceMutation.mutate({
                                       dayId: activeDay.id,
                                       placeId,

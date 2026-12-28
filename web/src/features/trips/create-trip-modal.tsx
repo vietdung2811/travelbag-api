@@ -19,6 +19,7 @@ export const CreateTripModal = ({
   const [startDate, setStartDate] = useState(todayIsoDate);
   const [numberOfDays, setNumberOfDays] = useState(3);
   const [note, setNote] = useState('');
+  const [requireApproval, setRequireApproval] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   if (!open) {
@@ -36,16 +37,20 @@ export const CreateTripModal = ({
     }
 
     try {
-      const payload = buildCreateTripPayload({
-        name: trimmed,
-        startDate,
-        numberOfDays,
-        note,
-      });
+      const payload: CreateTripInput = {
+        ...buildCreateTripPayload({
+          name: trimmed,
+          startDate,
+          numberOfDays,
+          note,
+        }),
+        requireApproval,
+      };
       await onSubmit(payload);
       setName('');
       setNote('');
       setNumberOfDays(3);
+      setRequireApproval(true);
       onClose();
     } catch (err) {
       if (err instanceof ApiClientError) {
@@ -173,6 +178,22 @@ export const CreateTripModal = ({
               className="w-full rounded-lg border border-black/12 bg-white px-3.5 py-2.5 text-sm text-[#1A1917] placeholder:text-[#78716C] focus:border-[#C2410C] focus:outline-none focus:ring-2 focus:ring-[#C2410C]/20"
             />
           </div>
+
+          <label className="flex items-start gap-2.5 rounded-xl border border-black/8 bg-[#F7F6F2]/70 p-3 text-xs text-[#57534E]">
+            <input
+              type="checkbox"
+              checked={requireApproval}
+              onChange={(event) => setRequireApproval(event.target.checked)}
+              className="mt-0.5 h-4 w-4 rounded border-black/20 accent-[#C2410C]"
+            />
+            <span>
+              <strong className="block font-medium text-[#1A1917]">
+                Yêu cầu duyệt & bình chọn nhóm khi sửa lịch trình
+              </strong>
+              Mọi thay đổi của thành viên sẽ gửi thành đề xuất để cả nhóm bình
+              chọn (👍/👎) và chủ chuyến đi phê duyệt trước khi áp dụng.
+            </span>
+          </label>
 
           <div className="flex items-center justify-end gap-2.5 pt-2">
             <button

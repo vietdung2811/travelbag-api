@@ -84,6 +84,9 @@ export class Trip {
   @Prop({ type: String, default: null })
   note!: string | null;
 
+  @Prop({ type: Boolean, default: false })
+  requireApproval?: boolean;
+
   @Prop({
     type: String,
     enum: Object.values(TripStatus),
