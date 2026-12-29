@@ -257,4 +257,46 @@ describe('NotificationBell', () => {
       '/friends?tab=invitations',
     );
   });
+
+  it('silently refreshes unread badge on notification:retracted without showing a toast', async () => {
+    setAccessToken('valid-token');
+    const mockSocket = createMockSocket();
+    vi.spyOn(realtimeClient, 'createRealtimeSocket').mockReturnValue(
+      mockSocket as unknown as ReturnType<
+        typeof realtimeClient.createRealtimeSocket
+      >,
+    );
+
+    let unreadCount = 2;
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/v1/notifications/unread-count')) {
+        return new Response(JSON.stringify({ unreadCount }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response(null, { status: 404 });
+    });
+
+    renderBell();
+
+    expect(await screen.findByTestId('notification-badge')).toHaveTextContent(
+      '2',
+    );
+
+    unreadCount = 1;
+    act(() => {
+      mockSocket.trigger('notification:retracted', {
+        kind: 'change_request_created',
+        tripId: 'trip-1',
+        postId: null,
+      });
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('notification-badge')).toHaveTextContent('1');
+    });
+    expect(screen.queryByTestId('toast-item')).not.toBeInTheDocument();
+  });
 });

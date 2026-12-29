@@ -107,6 +107,39 @@ export class NotificationsService {
     return inserted;
   }
 
+  async retract(inputs: DispatchNotificationInput[]): Promise<number> {
+    const targets = inputs.filter(
+      (input) => input.recipientId !== input.actorId,
+    );
+    if (targets.length === 0) {
+      return 0;
+    }
+
+    const eventIds = targets.map((input) => stableEventId(input));
+    const deletedCount = await this.repository.deleteByEventIds(eventIds);
+
+    if (this.realtime) {
+      const notifiedRecipients = new Set<string>();
+      for (const input of targets) {
+        if (notifiedRecipients.has(input.recipientId)) {
+          continue;
+        }
+        notifiedRecipients.add(input.recipientId);
+        await this.realtime.emitUserEvent(
+          input.recipientId,
+          'notification:retracted',
+          {
+            kind: input.kind,
+            tripId: input.tripId ?? null,
+            postId: input.postId ?? null,
+          },
+        );
+      }
+    }
+
+    return deletedCount;
+  }
+
   async list(
     recipientId: string,
     cursorId?: string,

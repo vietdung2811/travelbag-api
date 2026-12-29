@@ -109,6 +109,16 @@ export class NotificationsRepository {
     return result.modifiedCount;
   }
 
+  async deleteByEventIds(eventIds: string[]): Promise<number> {
+    if (eventIds.length === 0) {
+      return 0;
+    }
+    const result = await this.model
+      .deleteMany({ eventId: { $in: eventIds } })
+      .exec();
+    return result.deletedCount ?? 0;
+  }
+
   findTripById(tripId: string): Promise<TripDocument | null> {
     return this.trips.findOne({ id: tripId }).exec();
   }

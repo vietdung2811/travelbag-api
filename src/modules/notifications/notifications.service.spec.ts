@@ -60,6 +60,7 @@ const build = () => {
     countUnread: jest.fn(),
     markRead: jest.fn(),
     markAllRead: jest.fn(),
+    deleteByEventIds: jest.fn(),
     findTripById: jest.fn(),
     isAcceptedFriend: jest.fn(),
     isPostPublished: jest.fn(),
@@ -78,6 +79,7 @@ const build = () => {
       countUnread: jest.Mock;
       markRead: jest.Mock;
       markAllRead: jest.Mock;
+      deleteByEventIds: jest.Mock;
       findTripById: jest.Mock;
       isAcceptedFriend: jest.Mock;
       isPostPublished: jest.Mock;
@@ -366,6 +368,53 @@ describe('NotificationsService', () => {
           actorName: 'Dũng',
           title: 'Đà Lạt — Ngày 1',
         }),
+      );
+    });
+
+    it('retracts notifications by deterministic eventId and emits notification:retracted', async () => {
+      const { repository, users } = build();
+      const emitUserEvent = jest.fn().mockResolvedValue(undefined);
+      const realtime = {
+        emitUserEvent,
+      } as unknown as RealtimeEventsService;
+      const service = new NotificationsService(
+        repository as unknown as NotificationsRepository,
+        users as unknown as UsersRepository,
+        undefined,
+        realtime,
+      );
+
+      repository.insertOnce.mockResolvedValue(true);
+      repository.deleteByEventIds.mockResolvedValue(1);
+
+      const input = {
+        recipientId: RECIPIENT,
+        actorId: ACTOR,
+        kind: NotificationKind.ChangeRequestCreated,
+        tripId: 'trip-1',
+        dedupeKey: 'proposal-created:cr_1234',
+      };
+
+      await service.persist(input);
+      const persistedEventId = repository.insertOnce.mock.calls[0][0].eventId;
+
+      const deleted = await service.retract([
+        input,
+        { ...input, recipientId: ACTOR },
+      ]);
+
+      expect(deleted).toBe(1);
+      expect(repository.deleteByEventIds).toHaveBeenCalledWith([
+        persistedEventId,
+      ]);
+      expect(emitUserEvent).toHaveBeenCalledWith(
+        RECIPIENT,
+        'notification:retracted',
+        {
+          kind: NotificationKind.ChangeRequestCreated,
+          tripId: 'trip-1',
+          postId: null,
+        },
       );
     });
   });

@@ -297,6 +297,24 @@ export class ItineraryProposalsService {
       dayId,
       proposalId,
     });
+
+    if (this.notifications) {
+      const recipients = Array.from(
+        new Set<string>([
+          trip.ownerId,
+          ...(trip.members ?? []).map((member) => member.userId),
+        ]),
+      );
+      await this.notifications.retract(
+        recipients.map((recipientId) => ({
+          recipientId,
+          actorId: proposal.proposerId,
+          kind: NotificationKind.ChangeRequestCreated,
+          tripId: trip.id,
+          dedupeKey: `proposal-created:${proposal.id}`,
+        })),
+      );
+    }
   }
 
   private async applyProposal(

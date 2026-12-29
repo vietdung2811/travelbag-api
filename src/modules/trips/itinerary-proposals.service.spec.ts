@@ -124,6 +124,7 @@ const build = () => {
 
   const notifications = {
     dispatch: jest.fn().mockResolvedValue(true),
+    retract: jest.fn().mockResolvedValue(1),
   } as unknown as NotificationsService;
 
   return {
@@ -147,7 +148,10 @@ const build = () => {
       removePlace: jest.Mock;
       reorder: jest.Mock;
     },
-    notifications: notifications as unknown as { dispatch: jest.Mock },
+    notifications: notifications as unknown as {
+      dispatch: jest.Mock;
+      retract: jest.Mock;
+    },
   };
 };
 
@@ -269,6 +273,41 @@ describe('ItineraryProposalsService', () => {
         actorId: OWNER,
         kind: NotificationKind.ChangeRequestApproved,
       }),
+    );
+  });
+
+  it('retracts proposal-created notifications when a pending proposal is cancelled', async () => {
+    const { service, proposalsRepo, notifications } = build();
+    proposalsRepo.findOne.mockResolvedValue(makeProposal());
+    proposalsRepo.updateStatus.mockResolvedValue(
+      makeProposal({ status: ChangeRequestStatus.Cancelled }),
+    );
+
+    await service.cancel(sampleTrip(), 'day-1', 'cr_1234', EDITOR);
+
+    expect(proposalsRepo.updateStatus).toHaveBeenCalledWith(
+      'trip-1',
+      'day-1',
+      'cr_1234',
+      expect.objectContaining({ status: ChangeRequestStatus.Cancelled }),
+    );
+    expect(notifications.retract).toHaveBeenCalledWith(
+      expect.arrayContaining([
+        expect.objectContaining({
+          recipientId: OWNER,
+          actorId: EDITOR,
+          kind: NotificationKind.ChangeRequestCreated,
+          tripId: 'trip-1',
+          dedupeKey: 'proposal-created:cr_1234',
+        }),
+        expect.objectContaining({
+          recipientId: MEMBER,
+          actorId: EDITOR,
+          kind: NotificationKind.ChangeRequestCreated,
+          tripId: 'trip-1',
+          dedupeKey: 'proposal-created:cr_1234',
+        }),
+      ]),
     );
   });
 

@@ -59,10 +59,21 @@ export const useUserNotificationsRealtime = (enabled: boolean) => {
       toast.info(message, { title: 'Thông báo mới' });
     };
 
+    const handleRetractedNotification = () => {
+      void queryClient.invalidateQueries({
+        queryKey: ['notifications', 'unread-count'],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ['notifications', 'list'],
+      });
+    };
+
     socket.on('notification:new', handleNewNotification);
+    socket.on('notification:retracted', handleRetractedNotification);
 
     return () => {
       socket.off('notification:new', handleNewNotification);
+      socket.off('notification:retracted', handleRetractedNotification);
       socket.disconnect();
     };
   }, [enabled, queryClient, toast]);
