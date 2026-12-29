@@ -22,7 +22,7 @@ export const AppShell = ({ children }: { children: ReactNode }) => {
   const location = useLocation();
 
   const { data: profile } = useQuery({
-    queryKey: PROFILE_QUERY_KEY,
+    queryKey: [...PROFILE_QUERY_KEY, user?.id ?? 'anonymous'],
     queryFn: fetchMyProfileApi,
     enabled: Boolean(user),
     staleTime: 5 * 60_000,
@@ -30,7 +30,7 @@ export const AppShell = ({ children }: { children: ReactNode }) => {
   });
 
   const { data: friendsData } = useQuery({
-    queryKey: FRIENDS_QUERY_KEY,
+    queryKey: [...FRIENDS_QUERY_KEY, user?.id ?? 'anonymous'],
     queryFn: fetchFriendsApi,
     enabled: Boolean(user),
     staleTime: 60_000,
@@ -38,7 +38,7 @@ export const AppShell = ({ children }: { children: ReactNode }) => {
   });
 
   const { data: tripInvitations } = useQuery({
-    queryKey: TRIP_INVITATIONS_QUERY_KEY,
+    queryKey: [...TRIP_INVITATIONS_QUERY_KEY, user?.id ?? 'anonymous'],
     queryFn: fetchTripInvitationsApi,
     enabled: Boolean(user),
     staleTime: 60_000,

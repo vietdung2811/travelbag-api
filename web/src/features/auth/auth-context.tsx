@@ -1,5 +1,7 @@
+import { QueryClientContext } from '@tanstack/react-query';
 import {
   useCallback,
+  useContext,
   useEffect,
   useMemo,
   useState,
@@ -15,17 +17,31 @@ import { loginApi, logoutApi, registerApi } from './auth-api';
 import { AuthContext } from './auth-store';
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
+  const queryClient = useContext(QueryClientContext);
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  const applySession = useCallback((result: AuthResponse) => {
-    setAccessToken(result.accessToken);
-    setUser(result.user);
-  }, []);
+  const resetQueryCache = useCallback(() => {
+    if (!queryClient) {
+      return;
+    }
+    void queryClient.cancelQueries();
+    queryClient.clear();
+  }, [queryClient]);
+
+  const applySession = useCallback(
+    (result: AuthResponse) => {
+      resetQueryCache();
+      setAccessToken(result.accessToken);
+      setUser(result.user);
+    },
+    [resetQueryCache],
+  );
 
   useEffect(() => {
     let active = true;
     setSessionExpiredHandler(() => {
+      resetQueryCache();
       setAccessToken(null);
       setUser(null);
     });
@@ -44,7 +60,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       active = false;
       setSessionExpiredHandler(null);
     };
-  }, []);
+  }, [resetQueryCache]);
 
   const login = useCallback(
     async (email: string, password: string) => {
@@ -66,10 +82,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     try {
       await logoutApi();
     } finally {
+      resetQueryCache();
       setAccessToken(null);
       setUser(null);
     }
-  }, []);
+  }, [resetQueryCache]);
 
   const value = useMemo(
     () => ({ user, isLoading, login, register, logout }),

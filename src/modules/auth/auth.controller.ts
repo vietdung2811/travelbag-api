@@ -156,8 +156,9 @@ export class AuthController {
     @Res({ passthrough: true }) response: Response,
   ): Promise<void> {
     await this.auth.logout(this.refreshCookie(request));
-    response.clearCookie(REFRESH_COOKIE, { path: AUTH_COOKIE_PATH });
-    response.clearCookie(ACCESS_COOKIE, { path: AUTH_COOKIE_PATH });
+    const cookieOptions = this.cookieBaseOptions();
+    response.clearCookie(REFRESH_COOKIE, cookieOptions);
+    response.clearCookie(ACCESS_COOKIE, cookieOptions);
   }
 
   @Get('me')
@@ -181,15 +182,21 @@ export class AuthController {
     const { refreshToken, refreshTokenExpiresAt, ...body } = result;
 
     response.cookie(REFRESH_COOKIE, refreshToken, {
+      ...this.cookieBaseOptions(),
+      expires: refreshTokenExpiresAt,
+    });
+
+    return body;
+  }
+
+  private cookieBaseOptions() {
+    return {
       httpOnly: true,
       sameSite:
         this.config.get<'lax' | 'strict' | 'none'>('cookieSameSite') ?? 'lax',
       secure: this.config.get<boolean>('cookieSecure') ?? false,
       path: AUTH_COOKIE_PATH,
-      expires: refreshTokenExpiresAt,
-    });
-
-    return body;
+    };
   }
 
   private refreshCookie(request: Request): string | undefined {

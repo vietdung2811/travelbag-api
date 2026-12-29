@@ -12,6 +12,7 @@ import { AppShell } from '../../components/app-shell';
 import { useToast } from '../../components/toast-store';
 import { ApiClientError } from '../../lib/api-client';
 import type { ProfileResponse } from '../../types/api';
+import { useAuth } from '../auth/auth-store';
 import {
   PROFILE_QUERY_KEY,
   fetchMyProfileApi,
@@ -47,7 +48,13 @@ const profileErrorMessage = (error: unknown): string => {
 
 const todayIsoDate = (): string => new Date().toISOString().slice(0, 10);
 
-const ProfileEditorForm = ({ profile }: { profile: ProfileResponse }) => {
+const ProfileEditorForm = ({
+  profile,
+  userId,
+}: {
+  profile: ProfileResponse;
+  userId: string;
+}) => {
   const queryClient = useQueryClient();
   const toast = useToast();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -64,7 +71,7 @@ const ProfileEditorForm = ({ profile }: { profile: ProfileResponse }) => {
   const [uploadProgress, setUploadProgress] = useState(0);
 
   const syncProfileCaches = (updated: ProfileResponse) => {
-    queryClient.setQueryData(PROFILE_QUERY_KEY, updated);
+    queryClient.setQueryData([...PROFILE_QUERY_KEY, userId], updated);
     void queryClient.invalidateQueries({ queryKey: ['friends'] });
     void queryClient.invalidateQueries({ queryKey: ['trips', 'members'] });
   };
@@ -428,9 +435,13 @@ const ProfileEditorForm = ({ profile }: { profile: ProfileResponse }) => {
 };
 
 export const ProfilePage = () => {
+  const { user } = useAuth();
+  const userId = user?.id ?? 'anonymous';
+
   const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: PROFILE_QUERY_KEY,
+    queryKey: [...PROFILE_QUERY_KEY, userId],
     queryFn: fetchMyProfileApi,
+    enabled: Boolean(user),
     staleTime: 5 * 60_000,
   });
 
@@ -472,8 +483,9 @@ export const ProfilePage = () => {
           </div>
         ) : (
           <ProfileEditorForm
-            key={`${data.version}-${data.avatarPhotoId ?? 'none'}`}
+            key={`${userId}-${data.version}-${data.avatarPhotoId ?? 'none'}`}
             profile={data}
+            userId={userId}
           />
         )}
       </div>
