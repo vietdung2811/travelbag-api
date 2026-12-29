@@ -33,11 +33,13 @@ export const ItineraryMap = ({
   selectedPlaceId,
   onSelectPlace,
   connectRoute,
+  routeGeometry,
 }: {
   stops: MapStop[];
   selectedPlaceId: string | null;
   onSelectPlace: (placeId: string) => void;
   connectRoute: boolean;
+  routeGeometry?: Array<[number, number]> | null;
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -138,12 +140,25 @@ export const ItineraryMap = ({
     }
 
     if (connectRoute && coords.length >= 2) {
-      L.polyline(coords, {
-        color: '#C2410C',
-        weight: 2.5,
-        opacity: 0.75,
-        dashArray: '6 6',
-      }).addTo(group);
+      if (routeGeometry && routeGeometry.length >= 2) {
+        L.polyline(routeGeometry, {
+          color: '#FFFFFF',
+          weight: 6,
+          opacity: 0.75,
+        }).addTo(group);
+        L.polyline(routeGeometry, {
+          color: '#C2410C',
+          weight: 3.5,
+          opacity: 0.88,
+        }).addTo(group);
+      } else {
+        L.polyline(coords, {
+          color: '#C2410C',
+          weight: 2.5,
+          opacity: 0.75,
+          dashArray: '6 6',
+        }).addTo(group);
+      }
     }
 
     const nextBoundsKey = coords
@@ -161,7 +176,7 @@ export const ItineraryMap = ({
         });
       }
     }
-  }, [locatedStops, selectedPlaceId, connectRoute]);
+  }, [locatedStops, selectedPlaceId, connectRoute, routeGeometry]);
 
   useEffect(() => {
     const map = mapRef.current;

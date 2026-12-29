@@ -18,10 +18,13 @@ import {
   AlertCircle,
   ArrowLeft,
   ArrowUpDown,
+  Bike,
   Calendar,
+  Car,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Footprints,
   GitPullRequest,
   History,
   Lock,
@@ -29,15 +32,25 @@ import {
   Pencil,
   Play,
   RefreshCw,
+  Route,
   ShieldCheck,
+  Sparkles,
   Unlock,
   Users,
 } from 'lucide-react';
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { Fragment, lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { AppShell } from '../../components/app-shell';
 import { useToast } from '../../components/toast-store';
 import { ApiClientError } from '../../lib/api-client';
+import {
+  TRANSPORT_MODE_META,
+  computeDayRouteSummary,
+  formatDistanceKmVi,
+  formatDurationMinVi,
+  hasCoordinates,
+  type TransportMode,
+} from '../../lib/itinerary-route';
 import {
   getPlaceTimeWarnings,
   isDayChronological,
@@ -60,6 +73,9 @@ import type {
 import { EditTripModal } from './edit-trip-modal';
 import type { MapStop } from './itinerary-map';
 import { PlaceSearchBox } from './place-search-box';
+import { fetchOsrmDayRoute } from './route-api';
+import { RouteLegConnector } from './route-leg-connector';
+import { RouteOptimizeModal } from './route-optimize-modal';
 import { SortableStopCard } from './sortable-stop-card';
 
 const ChecklistTab = lazy(() =>
@@ -147,6 +163,22 @@ const replaceDayInTrip = (
   days: trip.days.map((day) => (day.id === updatedDay.id ? updatedDay : day)),
 });
 
+const TRANSPORT_MODES: TransportMode[] = ['motorbike', 'car', 'walking'];
+
+const readSavedTransportMode = (tripId: string): TransportMode => {
+  try {
+    const saved = window.localStorage.getItem(
+      `travelbag.transportMode.${tripId}`,
+    );
+    if (saved === 'motorbike' || saved === 'car' || saved === 'walking') {
+      return saved;
+    }
+  } catch {
+    // Ignore storage unavailability
+  }
+  return 'motorbike';
+};
+
 export const TripDetailPage = () => {
   const { tripId = '' } = useParams();
   const navigate = useNavigate();
@@ -163,6 +195,10 @@ export const TripDetailPage = () => {
   const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null);
   const [mapScope, setMapScope] = useState<'day' | 'trip'>('day');
   const [editModalOpen, setEditModalOpen] = useState(false);
+  const [optimizeModalOpen, setOptimizeModalOpen] = useState(false);
+  const [transportMode, setTransportMode] = useState<TransportMode>(() =>
+    readSavedTransportMode(tripId),
+  );
   const [conflictMessage, setConflictMessage] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -292,6 +328,56 @@ export const TripDetailPage = () => {
     }
     return undefined;
   }, [activeDay, trip]);
+
+  const handleChangeTransportMode = (nextMode: TransportMode) => {
+    setTransportMode(nextMode);
+    try {
+      window.localStorage.setItem(
+        `travelbag.transportMode.${tripId}`,
+        nextMode,
+      );
+    } catch {
+      // Ignore storage unavailability
+    }
+  };
+
+  const activeDayLocated = useMemo(
+    () => (activeDay?.places ?? []).filter(hasCoordinates),
+    [activeDay?.places],
+  );
+
+  const activeDayCoordsKey = useMemo(
+    () =>
+      activeDayLocated
+        .map(
+          (item) => `${item.latitude.toFixed(5)},${item.longitude.toFixed(5)}`,
+        )
+        .join('|'),
+    [activeDayLocated],
+  );
+
+  const { data: osrmRoute } = useQuery({
+    queryKey: [
+      'trips',
+      'osrm-route',
+      activeDayCoordsKey,
+      TRANSPORT_MODE_META[transportMode].osrmProfile,
+    ],
+    queryFn: () => fetchOsrmDayRoute(activeDayLocated, transportMode),
+    enabled: activeTab === 'itinerary' && activeDayLocated.length >= 2,
+    staleTime: 10 * 60_000,
+    retry: false,
+  });
+
+  const dayRouteSummary = useMemo(
+    () =>
+      computeDayRouteSummary(
+        activeDay?.places ?? [],
+        transportMode,
+        osrmRoute?.legs,
+      ),
+    [activeDay?.places, transportMode, osrmRoute?.legs],
+  );
 
   const mapStops: MapStop[] = useMemo(() => {
     if (!trip) {
@@ -1204,6 +1290,98 @@ export const TripDetailPage = () => {
                       />
                     </div>
 
+                    {dayRouteSummary.locatedCount >= 2 ? (
+                      <div
+                        data-testid="day-route-summary"
+                        className="mt-4 flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-black/8 bg-paper/80 px-3.5 py-2.5"
+                      >
+                        <div className="flex min-w-0 items-center gap-2 text-xs text-ink">
+                          <Route
+                            className="size-4 shrink-0 text-accent"
+                            strokeWidth={1.8}
+                            aria-hidden="true"
+                          />
+                          <span className="font-mono font-medium tabular-nums">
+                            {dayRouteSummary.source === 'estimate' ? '~' : ''}
+                            {formatDistanceKmVi(
+                              dayRouteSummary.totalDistanceKm,
+                            )}{' '}
+                            · {dayRouteSummary.source === 'estimate' ? '~' : ''}
+                            {formatDurationMinVi(
+                              dayRouteSummary.totalDurationMin,
+                            )}
+                          </span>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                          <div
+                            role="group"
+                            aria-label="Chọn phương tiện di chuyển"
+                            className="inline-flex rounded-lg border border-black/10 bg-surface p-0.5 text-[11px]"
+                          >
+                            {TRANSPORT_MODES.map((modeOption) => {
+                              const active = transportMode === modeOption;
+                              return (
+                                <button
+                                  key={modeOption}
+                                  type="button"
+                                  aria-pressed={active}
+                                  onClick={() =>
+                                    handleChangeTransportMode(modeOption)
+                                  }
+                                  className={`inline-flex items-center gap-1 rounded-md px-2 py-1 font-medium transition-colors ${
+                                    active
+                                      ? 'bg-ink text-white'
+                                      : 'text-ink-secondary hover:text-ink'
+                                  }`}
+                                >
+                                  {modeOption === 'motorbike' ? (
+                                    <Bike
+                                      className="size-3 shrink-0"
+                                      strokeWidth={1.75}
+                                      aria-hidden="true"
+                                    />
+                                  ) : modeOption === 'car' ? (
+                                    <Car
+                                      className="size-3 shrink-0"
+                                      strokeWidth={1.75}
+                                      aria-hidden="true"
+                                    />
+                                  ) : (
+                                    <Footprints
+                                      className="size-3 shrink-0"
+                                      strokeWidth={1.75}
+                                      aria-hidden="true"
+                                    />
+                                  )}
+                                  <span>
+                                    {TRANSPORT_MODE_META[modeOption].label}
+                                  </span>
+                                </button>
+                              );
+                            })}
+                          </div>
+
+                          {canEditItinerary &&
+                          dayRouteSummary.locatedCount >= 3 ? (
+                            <button
+                              type="button"
+                              disabled={anyMutating}
+                              onClick={() => setOptimizeModalOpen(true)}
+                              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-accent px-2.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-accent-hover disabled:opacity-60"
+                            >
+                              <Sparkles
+                                className="size-3.5 shrink-0"
+                                strokeWidth={1.8}
+                                aria-hidden="true"
+                              />
+                              <span>Tối ưu lộ trình</span>
+                            </button>
+                          ) : null}
+                        </div>
+                      </div>
+                    ) : null}
+
                     {activeDay.places.length === 0 ? (
                       <div className="mt-5 rounded-xl border border-dashed border-black/12 bg-paper/60 p-8 text-center">
                         <p className="text-sm font-medium text-ink">
@@ -1228,54 +1406,88 @@ export const TripDetailPage = () => {
                             items={visiblePlaces.map((item) => item.id)}
                             strategy={verticalListSortingStrategy}
                           >
-                            <ol className="mt-4 space-y-2.5">
-                              {visiblePlaces.map((place, index) => (
-                                <SortableStopCard
-                                  key={place.id}
-                                  place={place}
-                                  index={placesOffset + index}
-                                  dayVersion={activeDay.version}
-                                  canEdit={canEditItinerary}
-                                  selected={selectedPlaceId === place.id}
-                                  busy={anyMutating}
-                                  timeWarning={timeWarnings[place.id]}
-                                  onSelect={() => setSelectedPlaceId(place.id)}
-                                  onUpdate={async (placeId, input) => {
-                                    if (canProposeItinerary) {
-                                      const { expectedVersion, ...updates } =
-                                        input;
-                                      await createProposalMutation.mutateAsync({
-                                        dayId: activeDay.id,
-                                        action: 'place_updated',
-                                        payload: { placeId, updates },
-                                        baseVersion: expectedVersion,
-                                      });
-                                      return;
-                                    }
-                                    await updatePlaceMutation.mutateAsync({
-                                      dayId: activeDay.id,
-                                      placeId,
-                                      input,
-                                    });
-                                  }}
-                                  onDelete={(placeId) => {
-                                    if (canProposeItinerary) {
-                                      createProposalMutation.mutate({
-                                        dayId: activeDay.id,
-                                        action: 'place_removed',
-                                        payload: { placeId },
-                                        baseVersion: activeDay.version,
-                                      });
-                                      return;
-                                    }
-                                    removePlaceMutation.mutate({
-                                      dayId: activeDay.id,
-                                      placeId,
-                                      expectedVersion: activeDay.version,
-                                    });
-                                  }}
-                                />
-                              ))}
+                            <ol className="mt-4 space-y-2">
+                              {visiblePlaces.map((place, index) => {
+                                const nextPlace =
+                                  activeDay.places[placesOffset + index + 1];
+                                const leg =
+                                  dayRouteSummary.legsByFromId[place.id];
+                                const showLeg =
+                                  Boolean(leg) &&
+                                  hasCoordinates(place) &&
+                                  Boolean(nextPlace) &&
+                                  hasCoordinates(nextPlace) &&
+                                  index < visiblePlaces.length - 1;
+
+                                return (
+                                  <Fragment key={place.id}>
+                                    <SortableStopCard
+                                      place={place}
+                                      index={placesOffset + index}
+                                      dayVersion={activeDay.version}
+                                      canEdit={canEditItinerary}
+                                      selected={selectedPlaceId === place.id}
+                                      busy={anyMutating}
+                                      timeWarning={timeWarnings[place.id]}
+                                      onSelect={() =>
+                                        setSelectedPlaceId(place.id)
+                                      }
+                                      onUpdate={async (placeId, input) => {
+                                        if (canProposeItinerary) {
+                                          const {
+                                            expectedVersion,
+                                            ...updates
+                                          } = input;
+                                          await createProposalMutation.mutateAsync(
+                                            {
+                                              dayId: activeDay.id,
+                                              action: 'place_updated',
+                                              payload: { placeId, updates },
+                                              baseVersion: expectedVersion,
+                                            },
+                                          );
+                                          return;
+                                        }
+                                        await updatePlaceMutation.mutateAsync({
+                                          dayId: activeDay.id,
+                                          placeId,
+                                          input,
+                                        });
+                                      }}
+                                      onDelete={(placeId) => {
+                                        if (canProposeItinerary) {
+                                          createProposalMutation.mutate({
+                                            dayId: activeDay.id,
+                                            action: 'place_removed',
+                                            payload: { placeId },
+                                            baseVersion: activeDay.version,
+                                          });
+                                          return;
+                                        }
+                                        removePlaceMutation.mutate({
+                                          dayId: activeDay.id,
+                                          placeId,
+                                          expectedVersion: activeDay.version,
+                                        });
+                                      }}
+                                    />
+                                    {showLeg &&
+                                    leg &&
+                                    nextPlace &&
+                                    hasCoordinates(place) &&
+                                    hasCoordinates(nextPlace) ? (
+                                      <li className="list-none">
+                                        <RouteLegConnector
+                                          from={place}
+                                          to={nextPlace}
+                                          leg={leg}
+                                          mode={transportMode}
+                                        />
+                                      </li>
+                                    ) : null}
+                                  </Fragment>
+                                );
+                              })}
                             </ol>
                           </SortableContext>
                         </DndContext>
@@ -1402,6 +1614,9 @@ export const TripDetailPage = () => {
                         selectedPlaceId={selectedPlaceId}
                         onSelectPlace={handleSelectPlaceFromMap}
                         connectRoute={mapScope === 'day'}
+                        routeGeometry={
+                          mapScope === 'day' ? osrmRoute?.geometry : null
+                        }
                       />
                     </Suspense>
                   </div>
@@ -1434,6 +1649,47 @@ export const TripDetailPage = () => {
                 </p>
               </section>
             )}
+
+            {activeDay ? (
+              <RouteOptimizeModal
+                key={`${activeDay.id}-${activeDay.version}-${optimizeModalOpen ? 'open' : 'closed'}`}
+                open={optimizeModalOpen}
+                dayNumber={activeDay.dayNumber}
+                places={activeDay.places}
+                mode={transportMode}
+                isProposalMode={canProposeItinerary}
+                applying={
+                  reorderMutation.isPending || createProposalMutation.isPending
+                }
+                onClose={() => setOptimizeModalOpen(false)}
+                onApply={(placeIds) => {
+                  setOptimizeModalOpen(false);
+                  if (canProposeItinerary) {
+                    createProposalMutation.mutate({
+                      dayId: activeDay.id,
+                      action: 'places_reordered',
+                      payload: { placeIds },
+                      baseVersion: activeDay.version,
+                    });
+                    return;
+                  }
+                  reorderMutation.mutate(
+                    {
+                      dayId: activeDay.id,
+                      placeIds,
+                      expectedVersion: activeDay.version,
+                    },
+                    {
+                      onSuccess: () => {
+                        toast.success(
+                          `Đã tối ưu lộ trình Ngày ${activeDay.dayNumber}.`,
+                        );
+                      },
+                    },
+                  );
+                }}
+              />
+            ) : null}
 
             <EditTripModal
               key={`${trip.id}-${trip.version}-${editModalOpen ? 'open' : 'closed'}`}

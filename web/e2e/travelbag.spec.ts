@@ -249,6 +249,9 @@ const setupAuthenticatedMocks = async (page: Page) => {
       body: Buffer.alloc(0),
     }),
   );
+  await page.route('https://router.project-osrm.org/**', (route) =>
+    route.fulfill({ status: 503, body: '' }),
+  );
 
   await page.route('**/v1/**', async (route) => {
     const req = route.request();
@@ -403,6 +406,8 @@ const setupAuthenticatedMocks = async (page: Page) => {
         startTime?: string;
         endTime?: string;
         note?: string;
+        latitude?: number;
+        longitude?: number;
       };
       const added: MockPlace = {
         id: `stop-${days[0].places.length + 1}`,
@@ -414,8 +419,8 @@ const setupAuthenticatedMocks = async (page: Page) => {
         providerPlaceId: null,
         placeId: null,
         address: null,
-        latitude: null,
-        longitude: null,
+        latitude: body.latitude ?? null,
+        longitude: body.longitude ?? null,
         photo: null,
         startTime: body.startTime ?? null,
         endTime: body.endTime ?? null,
@@ -428,6 +433,22 @@ const setupAuthenticatedMocks = async (page: Page) => {
       );
       days[0].version += 1;
       return fulfillJson(route, days[0], 201);
+    }
+
+    if (
+      path === '/v1/trips/trip-1/days/day-1/places/order' &&
+      method === 'POST'
+    ) {
+      const body = req.postDataJSON() as { placeIds: string[] };
+      const byId = new Map(days[0].places.map((item) => [item.id, item]));
+      days[0].places = body.placeIds
+        .map((id, idx) => {
+          const place = byId.get(id);
+          return place ? { ...place, position: idx } : null;
+        })
+        .filter((item): item is MockPlace => item !== null);
+      days[0].version += 1;
+      return fulfillJson(route, days[0]);
     }
 
     if (path === '/v1/trips/trip-1/days/day-1/finalize' && method === 'POST') {
@@ -852,6 +873,60 @@ test.describe('TravelBag Core Browser E2E', () => {
       page.getByText('Đã gửi lời mời', { exact: true }),
     ).toBeVisible();
 
+    expect(pageErrors).toEqual([]);
+  });
+
+  test('displays day route distance/duration, switches transport mode, and optimizes zigzag route', async ({
+    page,
+  }) => {
+    const pageErrors: Error[] = [];
+    page.on('pageerror', (err) => pageErrors.push(err));
+    await setupAuthenticatedMocks(page);
+
+    await page.goto('/trips/trip-1');
+    await expect(page.getByText('Hồ Xuân Hương')).toBeVisible();
+
+    // Add 2 more located stops in a zigzag order (far stop first, then middle stop)
+    await page.getByRole('button', { name: 'Thêm thủ công' }).click();
+    await page.getByLabel('Tên địa điểm thủ công').fill('Đồi chè Cầu Đất');
+    await page.getByLabel('Vĩ độ').fill('11.8256');
+    await page.getByLabel('Kinh độ').fill('108.5625');
+    await page.getByRole('button', { name: 'Thêm vào lịch trình' }).click();
+    await expect(page.getByText('Đồi chè Cầu Đất').first()).toBeVisible();
+
+    await page.getByRole('button', { name: 'Thêm thủ công' }).click();
+    await page.getByLabel('Tên địa điểm thủ công').fill('Chùa Linh Phước');
+    await page.getByLabel('Vĩ độ').fill('11.9061');
+    await page.getByLabel('Kinh độ').fill('108.5008');
+    await page.getByRole('button', { name: 'Thêm vào lịch trình' }).click();
+    await expect(page.getByText('Chùa Linh Phước').first()).toBeVisible();
+
+    // Day route summary bar and leg connectors appear
+    await expect(page.getByTestId('day-route-summary')).toBeVisible();
+    await expect(page.getByTestId('route-leg-stop-1')).toBeVisible();
+
+    // Switch transport mode to Đi bộ and back to Xe máy
+    await page.getByRole('button', { name: 'Đi bộ' }).click();
+    await expect(
+      page.getByRole('button', { name: 'Đi bộ' }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('button', { name: 'Xe máy' }).click();
+
+    // Open RouteOptimizeModal, verify savings, and apply
+    await page.getByRole('button', { name: 'Tối ưu lộ trình' }).click();
+    await expect(page.getByTestId('route-optimize-comparison')).toContainText(
+      'Tiết kiệm',
+    );
+    await page.getByRole('button', { name: 'Áp dụng thứ tự mới' }).click();
+
+    await expect(page.getByTestId('toast-item')).toContainText(
+      'Đã tối ưu lộ trình Ngày 1.',
+    );
+
+    const hasHorizontalOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth + 1,
+    );
+    expect(hasHorizontalOverflow).toBe(false);
     expect(pageErrors).toEqual([]);
   });
 });
