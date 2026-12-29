@@ -4,6 +4,43 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes('node_modules')) {
+            return undefined;
+          }
+          if (id.includes('leaflet')) {
+            return 'vendor-leaflet';
+          }
+          if (id.includes('@dnd-kit')) {
+            return 'vendor-dnd';
+          }
+          if (id.includes('@tanstack/react-query')) {
+            return 'vendor-query';
+          }
+          if (id.includes('socket.io-client') || id.includes('engine.io-client')) {
+            return 'vendor-realtime';
+          }
+          if (id.includes('lucide-react')) {
+            return 'vendor-icons';
+          }
+          if (id.includes('@sentry')) {
+            return 'vendor-sentry';
+          }
+          if (
+            id.includes('react-router') ||
+            id.includes('react-dom') ||
+            /[\\/]react[\\/]/.test(id)
+          ) {
+            return 'vendor-react';
+          }
+          return undefined;
+        },
+      },
+    },
+  },
   server: {
     port: 5173,
     proxy: {

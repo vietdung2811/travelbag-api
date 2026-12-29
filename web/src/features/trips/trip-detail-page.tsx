@@ -33,7 +33,7 @@ import {
   Unlock,
   Users,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { AppShell } from '../../components/app-shell';
 import { useToast } from '../../components/toast-store';
@@ -57,16 +57,52 @@ import type {
   UpdateTripInput,
   UpdateTripPlaceInput,
 } from '../../types/api';
-import { ChecklistTab } from './checklist-tab';
-import { DayHistoryPanel } from './day-history-panel';
-import { DayProposalsPanel } from './day-proposals-panel';
 import { EditTripModal } from './edit-trip-modal';
-import { ExpensesTab } from './expenses-tab';
-import { ItineraryMap, type MapStop } from './itinerary-map';
-import { MembersTab } from './members-tab';
-import { PhotosTab } from './photos-tab';
+import type { MapStop } from './itinerary-map';
 import { PlaceSearchBox } from './place-search-box';
 import { SortableStopCard } from './sortable-stop-card';
+
+const ChecklistTab = lazy(() =>
+  import('./checklist-tab').then((m) => ({ default: m.ChecklistTab })),
+);
+const DayHistoryPanel = lazy(() =>
+  import('./day-history-panel').then((m) => ({ default: m.DayHistoryPanel })),
+);
+const DayProposalsPanel = lazy(() =>
+  import('./day-proposals-panel').then((m) => ({
+    default: m.DayProposalsPanel,
+  })),
+);
+const ExpensesTab = lazy(() =>
+  import('./expenses-tab').then((m) => ({ default: m.ExpensesTab })),
+);
+const ItineraryMap = lazy(() =>
+  import('./itinerary-map').then((m) => ({ default: m.ItineraryMap })),
+);
+const MembersTab = lazy(() =>
+  import('./members-tab').then((m) => ({ default: m.MembersTab })),
+);
+const PhotosTab = lazy(() =>
+  import('./photos-tab').then((m) => ({ default: m.PhotosTab })),
+);
+
+const TabPanelFallback = () => (
+  <div className="tb-card rounded-2xl p-6 text-sm text-ink-muted">
+    Đang tải phân mục…
+  </div>
+);
+
+const InlinePanelFallback = () => (
+  <div className="mt-4 rounded-xl border border-black/8 bg-paper/75 p-4 text-xs text-ink-muted">
+    Đang tải…
+  </div>
+);
+
+const MapPanelFallback = () => (
+  <div className="tb-card flex h-full w-full items-center justify-center rounded-2xl bg-subtle text-xs text-ink-muted">
+    Đang tải bản đồ…
+  </div>
+);
 import {
   addTripPlaceApi,
   completeTripApi,
@@ -1111,29 +1147,33 @@ export const TripDetailPage = () => {
                     </div>
 
                     {proposalsOpen ? (
-                      <DayProposalsPanel
-                        tripId={trip.id}
-                        day={activeDay}
-                        onDayApproved={applyDayUpdate}
-                        onClose={() => setProposalsOpen(false)}
-                      />
+                      <Suspense fallback={<InlinePanelFallback />}>
+                        <DayProposalsPanel
+                          tripId={trip.id}
+                          day={activeDay}
+                          onDayApproved={applyDayUpdate}
+                          onClose={() => setProposalsOpen(false)}
+                        />
+                      </Suspense>
                     ) : null}
 
                     {historyOpen ? (
-                      <DayHistoryPanel
-                        tripId={trip.id}
-                        day={activeDay}
-                        canRestore={canDirectEditItinerary}
-                        restoring={restoreRevisionMutation.isPending}
-                        onRestore={(targetVersion) =>
-                          restoreRevisionMutation.mutate({
-                            dayId: activeDay.id,
-                            targetVersion,
-                            expectedVersion: activeDay.version,
-                          })
-                        }
-                        onClose={() => setHistoryOpen(false)}
-                      />
+                      <Suspense fallback={<InlinePanelFallback />}>
+                        <DayHistoryPanel
+                          tripId={trip.id}
+                          day={activeDay}
+                          canRestore={canDirectEditItinerary}
+                          restoring={restoreRevisionMutation.isPending}
+                          onRestore={(targetVersion) =>
+                            restoreRevisionMutation.mutate({
+                              dayId: activeDay.id,
+                              targetVersion,
+                              expectedVersion: activeDay.version,
+                            })
+                          }
+                          onClose={() => setHistoryOpen(false)}
+                        />
+                      </Suspense>
                     ) : null}
 
                     <div className="mt-4">
@@ -1356,23 +1396,33 @@ export const TripDetailPage = () => {
                   </div>
 
                   <div className="h-[440px] lg:h-[560px]">
-                    <ItineraryMap
-                      stops={mapStops}
-                      selectedPlaceId={selectedPlaceId}
-                      onSelectPlace={handleSelectPlaceFromMap}
-                      connectRoute={mapScope === 'day'}
-                    />
+                    <Suspense fallback={<MapPanelFallback />}>
+                      <ItineraryMap
+                        stops={mapStops}
+                        selectedPlaceId={selectedPlaceId}
+                        onSelectPlace={handleSelectPlaceFromMap}
+                        connectRoute={mapScope === 'day'}
+                      />
+                    </Suspense>
                   </div>
                 </aside>
               </div>
             ) : activeTab === 'photos' ? (
-              <PhotosTab trip={trip} />
+              <Suspense fallback={<TabPanelFallback />}>
+                <PhotosTab trip={trip} />
+              </Suspense>
             ) : activeTab === 'checklist' ? (
-              <ChecklistTab trip={trip} />
+              <Suspense fallback={<TabPanelFallback />}>
+                <ChecklistTab trip={trip} />
+              </Suspense>
             ) : activeTab === 'expenses' ? (
-              <ExpensesTab trip={trip} />
+              <Suspense fallback={<TabPanelFallback />}>
+                <ExpensesTab trip={trip} />
+              </Suspense>
             ) : activeTab === 'members' ? (
-              <MembersTab trip={trip} />
+              <Suspense fallback={<TabPanelFallback />}>
+                <MembersTab trip={trip} />
+              </Suspense>
             ) : (
               <section className="rounded-2xl border border-dashed border-black/12 bg-surface p-8 text-center">
                 <p className="text-sm font-medium text-ink">
