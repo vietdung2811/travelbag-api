@@ -1,4 +1,11 @@
-import { AlertTriangle, Bike, Car, Footprints, Navigation } from 'lucide-react';
+import {
+  AlertTriangle,
+  Bike,
+  Car,
+  Footprints,
+  Navigation,
+  Plane,
+} from 'lucide-react';
 import {
   buildGoogleMapsDirectionsUrl,
   formatDistanceKmVi,
@@ -56,13 +63,23 @@ export const RouteLegConnector = ({
       className="ms-5 border-s-2 border-dashed border-black/12 ps-4 py-1"
     >
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-secondary">
-        <div className="flex min-w-0 items-center gap-1.5">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
           <TransportIcon mode={mode} />
           <span className="font-mono text-[11px] font-medium tabular-nums">
             {prefix}
             {formatDistanceKmVi(leg.distanceKm)} · {prefix}
             {formatDurationMinVi(leg.durationMin)}
           </span>
+          {leg.distanceKm >= 400 ? (
+            <span className="inline-flex items-center gap-1 rounded-full bg-subtle px-2 py-0.5 text-[10px] font-medium text-ink-secondary">
+              <Plane
+                className="size-2.5 shrink-0"
+                strokeWidth={1.85}
+                aria-hidden="true"
+              />
+              <span>Chặng xa · Cân nhắc máy bay</span>
+            </span>
+          ) : null}
         </div>
 
         <a

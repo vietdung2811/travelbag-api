@@ -1,4 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  decodePolyline6,
+  fetchDayRoadRoute,
+} from '../features/trips/route-api';
 import {
   buildGoogleMapsDirectionsUrl,
   computeDayRouteSummary,
@@ -202,5 +206,57 @@ describe('itinerary-route math and optimization', () => {
     expect(result.orderedPlaces[result.orderedPlaces.length - 1].id).toBe(
       's13',
     );
+  });
+
+  describe('Valhalla domestic routing & Polyline6', () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it('decodes Valhalla precision-6 polyline coordinates accurately', () => {
+      // Encoded representation of [[21.0369, 105.8347], [21.04, 105.84]]
+      // Manually verify round-trip precision with standard known polyline6 string:
+      // [0, 0] -> '??'
+      expect(decodePolyline6('??')).toEqual([[0, 0]]);
+      const decoded = decodePolyline6('_izlhA_izlhA');
+      expect(decoded).toHaveLength(1);
+      expect(decoded[0][0]).toBeCloseTo(38.5, 4);
+      expect(decoded[0][1]).toBeCloseTo(38.5, 4);
+    });
+
+    it('requests Valhalla with high country_crossing_penalty and skips OSRM fallback on long domestic legs', async () => {
+      const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            trip: {
+              status: 0,
+              legs: [
+                {
+                  shape: '????',
+                  summary: { length: 1624.3, time: 80412 },
+                },
+              ],
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      );
+
+      const route = await fetchDayRoadRoute(
+        [
+          { latitude: 21.0369, longitude: 105.8347 },
+          { latitude: 10.7769, longitude: 106.7009 },
+        ],
+        'car',
+      );
+
+      expect(route?.provider).toBe('valhalla');
+      expect(route?.legs[0].distanceMeters).toBeCloseTo(1_624_300, 0);
+      const calledUrl = String(fetchMock.mock.calls[0]?.[0] ?? '');
+      expect(calledUrl).toContain('valhalla1.openstreetmap.de/route');
+      expect(decodeURIComponent(calledUrl)).toContain(
+        '"country_crossing_penalty":86400',
+      );
+    });
   });
 });

@@ -73,7 +73,7 @@ import type {
 import { EditTripModal } from './edit-trip-modal';
 import type { MapStop } from './itinerary-map';
 import { PlaceSearchBox } from './place-search-box';
-import { fetchOsrmDayRoute } from './route-api';
+import { fetchDayRoadRoute } from './route-api';
 import { RouteLegConnector } from './route-leg-connector';
 import { RouteOptimizeModal } from './route-optimize-modal';
 import { SortableStopCard } from './sortable-stop-card';
@@ -356,14 +356,14 @@ export const TripDetailPage = () => {
     [activeDayLocated],
   );
 
-  const { data: osrmRoute } = useQuery({
+  const { data: roadRoute } = useQuery({
     queryKey: [
       'trips',
-      'osrm-route',
+      'road-route',
       activeDayCoordsKey,
       TRANSPORT_MODE_META[transportMode].osrmProfile,
     ],
-    queryFn: () => fetchOsrmDayRoute(activeDayLocated, transportMode),
+    queryFn: () => fetchDayRoadRoute(activeDayLocated, transportMode),
     enabled: activeTab === 'itinerary' && activeDayLocated.length >= 2,
     staleTime: 10 * 60_000,
     retry: false,
@@ -374,9 +374,9 @@ export const TripDetailPage = () => {
       computeDayRouteSummary(
         activeDay?.places ?? [],
         transportMode,
-        osrmRoute?.legs,
+        roadRoute?.legs,
       ),
-    [activeDay?.places, transportMode, osrmRoute?.legs],
+    [activeDay?.places, transportMode, roadRoute?.legs],
   );
 
   const mapStops: MapStop[] = useMemo(() => {
@@ -1615,7 +1615,7 @@ export const TripDetailPage = () => {
                         onSelectPlace={handleSelectPlaceFromMap}
                         connectRoute={mapScope === 'day'}
                         routeGeometry={
-                          mapScope === 'day' ? osrmRoute?.geometry : null
+                          mapScope === 'day' ? roadRoute?.geometry : null
                         }
                       />
                     </Suspense>

@@ -249,6 +249,9 @@ const setupAuthenticatedMocks = async (page: Page) => {
       body: Buffer.alloc(0),
     }),
   );
+  await page.route('https://valhalla1.openstreetmap.de/**', (route) =>
+    route.fulfill({ status: 503, body: '' }),
+  );
   await page.route('https://router.project-osrm.org/**', (route) =>
     route.fulfill({ status: 503, body: '' }),
   );
