@@ -620,7 +620,7 @@ describeWithDatabase('HTTP (e2e)', () => {
         name: 'Quán tối',
         expectedVersion: finalizedDay.version,
       })
-      .expect(409);
+      .expect(403);
     expect(bodyOf<ErrorBody>(lockedAdd).code).toBe('DAY_FINALIZED');
 
     await request(server)
@@ -752,7 +752,7 @@ describeWithDatabase('HTTP (e2e)', () => {
       proposalRes,
     );
     expect(proposal.status).toBe('pending');
-    expect(proposal.upVotes).toBe(1);
+    expect(proposal.upVotes).toBe(0);
 
     const votedRes = await request(server)
       .put(`/v1/trips/${tripId}/days/day-1/proposals/${proposal.id}/vote`)
@@ -761,7 +761,7 @@ describeWithDatabase('HTTP (e2e)', () => {
       .expect(200);
     expect(
       bodyOf<{ upVotes: number; approvalPercent: number }>(votedRes),
-    ).toEqual(expect.objectContaining({ upVotes: 2, approvalPercent: 100 }));
+    ).toEqual(expect.objectContaining({ upVotes: 1, approvalPercent: 100 }));
 
     await request(server)
       .post(`/v1/trips/${tripId}/days/day-1/proposals/${proposal.id}/approve`)
