@@ -16,6 +16,7 @@ export type FriendStatus = 'none' | 'incoming' | 'outgoing' | 'friends';
 export type FriendPerson = {
   userId: string;
   name: string;
+  avatarUrl: string | null;
   status: FriendStatus;
   revision: string | null;
 };
@@ -31,17 +32,18 @@ export class FriendsService {
 
   async list(userId: string) {
     const rows = await this.friendships.listForUser(userId);
-    const people: FriendPerson[] = [];
-
-    for (const row of rows) {
-      const otherId = row.fromId === userId ? row.toId : row.fromId;
-      const other = isValidObjectId(otherId)
-        ? await this.users.findById(otherId)
-        : null;
-      if (other) {
-        people.push(this.person(userId, other, row));
-      }
-    }
+    const resolved = await Promise.all(
+      rows.map(async (row) => {
+        const otherId = row.fromId === userId ? row.toId : row.fromId;
+        const other = isValidObjectId(otherId)
+          ? await this.users.findById(otherId)
+          : null;
+        return other ? this.person(userId, other, row) : null;
+      }),
+    );
+    const people = resolved.filter(
+      (person): person is FriendPerson => person !== null,
+    );
 
     return {
       friends: people.filter((person) => person.status === 'friends'),
@@ -67,7 +69,7 @@ export class FriendsService {
 
     const otherId = other._id.toString();
     return [
-      this.person(
+      await this.person(
         userId,
         other,
         await this.friendships.get(pairIdOf(userId, otherId)),
@@ -214,14 +216,16 @@ export class FriendsService {
     return other;
   }
 
-  private person(
+  private async person(
     userId: string,
     other: UserDocument,
     document: FriendshipDocument | null,
-  ): FriendPerson {
+  ): Promise<FriendPerson> {
+    const otherId = other._id.toString();
     return {
-      userId: other._id.toString(),
+      userId: otherId,
       name: displayNameOf(other),
+      avatarUrl: await this.resolveAvatarUrl(otherId, other.avatarPhotoId),
       status: !document
         ? 'none'
         : document.accepted
@@ -231,6 +235,17 @@ export class FriendsService {
             : 'incoming',
       revision: document?.revision ?? null,
     };
+  }
+
+  private async resolveAvatarUrl(
+    userId: string,
+    avatarPhotoId?: string | null,
+  ): Promise<string | null> {
+    if (!avatarPhotoId) {
+      return null;
+    }
+    const photo = await this.media.optional(userId, avatarPhotoId);
+    return photo ? (photo.thumbnailUrl ?? photo.url) : null;
   }
 
   private requestNotFound(): ApiError {

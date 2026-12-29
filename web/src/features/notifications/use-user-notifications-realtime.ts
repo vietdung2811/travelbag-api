@@ -4,6 +4,10 @@ import { useToast } from '../../components/toast-store';
 import { getAccessToken } from '../../lib/api-client';
 import { createRealtimeSocket } from '../../lib/realtime-client';
 import type { NotificationKind } from '../../types/api';
+import {
+  FRIENDS_QUERY_KEY,
+  TRIP_INVITATIONS_QUERY_KEY,
+} from '../friends/friends-api';
 import { formatNotificationVi } from './notifications-api';
 
 export type RealtimeNotificationPayload = {
@@ -33,6 +37,17 @@ export const useUserNotificationsRealtime = (enabled: boolean) => {
       void queryClient.invalidateQueries({
         queryKey: ['notifications', 'list'],
       });
+      if (
+        payload.kind === 'friend_request' ||
+        payload.kind === 'friend_accepted'
+      ) {
+        void queryClient.invalidateQueries({ queryKey: FRIENDS_QUERY_KEY });
+      }
+      if (payload.kind === 'trip_invitation') {
+        void queryClient.invalidateQueries({
+          queryKey: TRIP_INVITATIONS_QUERY_KEY,
+        });
+      }
 
       const message = formatNotificationVi({
         kind: payload.kind,

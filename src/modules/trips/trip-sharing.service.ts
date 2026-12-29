@@ -2,6 +2,7 @@ import { Injectable, Optional } from '@nestjs/common';
 import { createHash, randomBytes } from 'node:crypto';
 import { ApiError } from '../../common/errors/api-error';
 import { TripRole } from '../../shared/enums/trip-role.enum';
+import { MediaService } from '../media/media.service';
 import { RealtimeEventsService } from '../realtime/realtime.events';
 import { UsersRepository } from '../users/users.repository';
 import { ChangeMemberRoleDto } from './dto/change-member-role.dto';
@@ -22,28 +23,40 @@ export class TripSharingService {
     private readonly trips: TripsRepository,
     private readonly users: UsersRepository,
     @Optional() private readonly realtime?: RealtimeEventsService,
+    @Optional() private readonly media?: MediaService,
   ) {}
 
   async members(trip: Trip, userId: string) {
     const owner = await this.users.findById(trip.ownerId);
+    const [ownerAvatarUrl, restMembers] = await Promise.all([
+      this.resolveAvatarUrl(trip.ownerId, owner?.avatarPhotoId),
+      Promise.all(
+        trip.members.map(async (member) => {
+          const user = await this.users.findById(member.userId);
+          return {
+            userId: member.userId,
+            name: this.displayName(user),
+            avatarUrl: await this.resolveAvatarUrl(
+              member.userId,
+              user?.avatarPhotoId,
+            ),
+            role: member.role,
+            isYou: member.userId === userId,
+          };
+        }),
+      ),
+    ]);
+
     const members = [
       {
         userId: trip.ownerId,
         name: this.displayName(owner),
+        avatarUrl: ownerAvatarUrl,
         role: TripRole.Owner,
         isYou: trip.ownerId === userId,
       },
+      ...restMembers,
     ];
-
-    for (const member of trip.members) {
-      const user = await this.users.findById(member.userId);
-      members.push({
-        userId: member.userId,
-        name: this.displayName(user),
-        role: member.role,
-        isYou: member.userId === userId,
-      });
-    }
 
     const invitationExpiresAt =
       trip.ownerId === userId &&
@@ -100,7 +113,13 @@ export class TripSharingService {
     ];
     await this.save(trip, { members });
 
-    return { userId, name: this.displayName(user), role, isYou: false };
+    return {
+      userId,
+      name: this.displayName(user),
+      avatarUrl: await this.resolveAvatarUrl(userId, user.avatarPhotoId),
+      role,
+      isYou: false,
+    };
   }
 
   async createInvitation(trip: Trip, actorId: string) {
@@ -259,6 +278,17 @@ export class TripSharingService {
       role: member.role,
       joinedAt: member.joinedAt,
     }));
+  }
+
+  private async resolveAvatarUrl(
+    userId: string,
+    avatarPhotoId?: string | null,
+  ): Promise<string | null> {
+    if (!avatarPhotoId || !this.media) {
+      return null;
+    }
+    const photo = await this.media.optional(userId, avatarPhotoId);
+    return photo ? (photo.thumbnailUrl ?? photo.url) : null;
   }
 
   private displayName(

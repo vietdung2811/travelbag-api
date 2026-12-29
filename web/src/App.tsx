@@ -33,6 +33,16 @@ const TripDetailPage = lazy(() =>
     default: m.TripDetailPage,
   })),
 );
+const ProfilePage = lazy(() =>
+  import('./features/profile/profile-page').then((m) => ({
+    default: m.ProfilePage,
+  })),
+);
+const FriendsPage = lazy(() =>
+  import('./features/friends/friends-page').then((m) => ({
+    default: m.FriendsPage,
+  })),
+);
 
 const RouteFallback = () => (
   <div className="flex min-h-dvh items-center justify-center bg-paper text-sm text-ink-secondary">
@@ -52,6 +62,8 @@ export const App = () => (
       <Route element={<ProtectedRoute />}>
         <Route path="/trips" element={<TripsPage />} />
         <Route path="/trips/:tripId" element={<TripDetailPage />} />
+        <Route path="/friends" element={<FriendsPage />} />
+        <Route path="/profile" element={<ProfilePage />} />
       </Route>
 
       <Route path="/" element={<Navigate to="/trips" replace />} />

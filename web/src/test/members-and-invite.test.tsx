@@ -178,6 +178,75 @@ describe('MembersTab and InvitePage', () => {
     );
   });
 
+  it('lets owner quick-invite accepted friends who are not yet members', async () => {
+    setAccessToken('token');
+    const user = userEvent.setup();
+
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation((input, init) => {
+        const url = typeof input === 'string' ? input : input.toString();
+        const method = init?.method ?? 'GET';
+
+        if (url.endsWith('/v1/trips/trip-1/members') && method === 'GET') {
+          return Promise.resolve(
+            jsonResponse({
+              members: [
+                { userId: 'u1', name: 'Dũng', role: 'owner', isYou: true },
+                { userId: 'u2', name: 'Minh', role: 'member', isYou: false },
+              ],
+              invitationExpiresAt: null,
+            }),
+          );
+        }
+        if (url.endsWith('/v1/friends') && method === 'GET') {
+          return Promise.resolve(
+            jsonResponse({
+              friends: [
+                {
+                  userId: 'u2',
+                  name: 'Minh',
+                  avatarUrl: null,
+                  status: 'friends',
+                  revision: 'r1',
+                },
+                {
+                  userId: 'u4',
+                  name: 'Lan Anh',
+                  avatarUrl: null,
+                  status: 'friends',
+                  revision: 'r2',
+                },
+              ],
+              incoming: [],
+              outgoing: [],
+            }),
+          );
+        }
+        if (
+          url.endsWith('/v1/trips/trip-1/friend-invitations/u4') &&
+          method === 'POST'
+        ) {
+          return Promise.resolve(new Response(null, { status: 204 }));
+        }
+        return Promise.resolve(jsonResponse({}));
+      });
+
+    renderMembersTab('owner');
+
+    expect(await screen.findByText('Lan Anh')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Mời bạn' }));
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringContaining('/v1/trips/trip-1/friend-invitations/u4'),
+        expect.objectContaining({ method: 'POST' }),
+      );
+    });
+
+    expect(await screen.findByText('Đã gửi lời mời')).toBeInTheDocument();
+  });
+
   it('hides owner controls and shows leave trip button for non-owner members', async () => {
     setAccessToken('token');
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(

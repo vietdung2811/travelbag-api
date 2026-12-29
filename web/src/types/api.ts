@@ -235,8 +235,68 @@ export type UpdateTripPlaceInput = {
 export type TripMember = {
   userId: string;
   name: string;
+  avatarUrl?: string | null;
   role: TripRole;
   isYou: boolean;
+};
+
+export type ProfileResponse = {
+  displayName: string;
+  email: string;
+  bio: string | null;
+  hometown: string | null;
+  birthday: string | null;
+  avatarPhotoId: string | null;
+  avatarUrl: string | null;
+  version: number;
+  hometownPlaceId: string | null;
+  hometownRequiresGoogleAttribution: boolean;
+};
+
+export type ProfileWriteInput = {
+  displayName?: string | null;
+  bio?: string | null;
+  hometown?: string | null;
+  birthday?: string | null;
+  avatarPhotoId?: string | null;
+  expectedVersion: number;
+};
+
+export type PublicProfileResponse = {
+  userId: string;
+  displayName: string;
+  bio: string | null;
+  hometown: string | null;
+  avatarUrl: string | null;
+  isYou: boolean;
+  hometownRequiresGoogleAttribution: boolean;
+  isBlocked: boolean;
+};
+
+export type FriendStatus = 'none' | 'incoming' | 'outgoing' | 'friends';
+
+export type FriendPerson = {
+  userId: string;
+  name: string;
+  avatarUrl?: string | null;
+  status: FriendStatus;
+  revision: string | null;
+};
+
+export type FriendsListResponse = {
+  friends: FriendPerson[];
+  incoming: FriendPerson[];
+  outgoing: FriendPerson[];
+};
+
+export type FriendTripInvitation = {
+  id: string;
+  tripId: string;
+  tripName: string;
+  organizer: string;
+  startDate: string;
+  numberOfDays: number;
+  expiresAt: string;
 };
 
 export type TripMembersResponse = {

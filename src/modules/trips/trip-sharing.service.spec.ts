@@ -4,18 +4,25 @@ import { TripStatus } from '../../shared/enums/trip-status.enum';
 import { Trip, TripDocument } from './trip.schema';
 import { TripSharingService } from './trip-sharing.service';
 import { TripsRepository } from './trips.repository';
+import { MediaService } from '../media/media.service';
 import { UsersRepository } from '../users/users.repository';
 
 type UserRow = {
   _id: { toString(): string };
   email: string;
   displayName: string | null;
+  avatarPhotoId?: string | null;
 };
 
-const user = (id: string, displayName: string | null = null): UserRow => ({
+const user = (
+  id: string,
+  displayName: string | null = null,
+  avatarPhotoId: string | null = null,
+): UserRow => ({
   _id: { toString: () => id },
   email: `${id}@travelbag.app`,
   displayName,
+  avatarPhotoId,
 });
 
 const trip = (overrides: Partial<Trip> = {}): TripDocument =>
@@ -46,14 +53,18 @@ const makeService = () => {
     findById: jest.fn(),
     findByNormalizedEmail: jest.fn(),
   } as unknown as UsersRepository;
+  const media = {
+    optional: jest.fn(),
+  } as unknown as MediaService;
 
   return {
-    service: new TripSharingService(trips, users),
+    service: new TripSharingService(trips, users, undefined, media),
     trips: trips as unknown as { updateWithVersion: jest.Mock },
     users: users as unknown as {
       findById: jest.Mock;
       findByNormalizedEmail: jest.Mock;
     },
+    media: media as unknown as { optional: jest.Mock },
   };
 };
 
@@ -76,16 +87,47 @@ describe('TripSharingService', () => {
       const result = await service.members(trip(), 'editor');
 
       expect(result.members).toEqual([
-        { userId: 'owner', name: 'Owner', role: TripRole.Owner, isYou: false },
+        {
+          userId: 'owner',
+          name: 'Owner',
+          avatarUrl: null,
+          role: TripRole.Owner,
+          isYou: false,
+        },
         {
           userId: 'editor',
           name: 'editor',
+          avatarUrl: null,
           role: TripRole.Editor,
           isYou: true,
         },
       ]);
       expect(result.invitationExpiresAt).toBeNull();
       expect(trips.updateWithVersion).not.toHaveBeenCalled();
+    });
+
+    it('resolves member avatarUrl when avatarPhotoId is set', async () => {
+      const { service, users, media } = makeService();
+      users.findById.mockImplementation((id: string) =>
+        Promise.resolve(
+          id === 'owner'
+            ? user('owner', 'Owner', 'owner-avatar.jpg')
+            : user('editor', 'Editor', null),
+        ),
+      );
+      media.optional.mockResolvedValue({
+        id: 'owner-avatar.jpg',
+        url: 'https://cdn.example/owner.jpg',
+        thumbnailUrl: 'https://cdn.example/owner-thumb.jpg',
+      });
+
+      const result = await service.members(trip(), 'owner');
+
+      expect(media.optional).toHaveBeenCalledWith('owner', 'owner-avatar.jpg');
+      expect(result.members[0].avatarUrl).toBe(
+        'https://cdn.example/owner-thumb.jpg',
+      );
+      expect(result.members[1].avatarUrl).toBeNull();
     });
 
     it('only exposes the invitation expiry to the owner', async () => {
@@ -185,6 +227,7 @@ describe('TripSharingService', () => {
       expect(result).toEqual({
         userId: 'new',
         name: 'New',
+        avatarUrl: null,
         role: TripRole.Editor,
         isYou: false,
       });

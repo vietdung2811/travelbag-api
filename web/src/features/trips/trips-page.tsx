@@ -1,14 +1,29 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertCircle, Calendar, MapPin, Plus, Users } from 'lucide-react';
+import {
+  AlertCircle,
+  Calendar,
+  Check,
+  Mail,
+  MapPin,
+  Plus,
+  Users,
+} from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AppShell } from '../../components/app-shell';
+import { useToast } from '../../components/toast-store';
 import {
   formatDateRangeVi,
   tripRoleLabel,
   tripStatusLabel,
 } from '../../lib/trip-utils';
 import type { CreateTripInput, TripStatus } from '../../types/api';
+import {
+  TRIP_INVITATIONS_QUERY_KEY,
+  acceptTripInvitationApi,
+  declineTripInvitationApi,
+  fetchTripInvitationsApi,
+} from '../friends/friends-api';
 import { CreateTripModal } from './create-trip-modal';
 import { createTripApi, fetchTripSummaries } from './trips-api';
 
@@ -24,6 +39,7 @@ const FILTERS: Array<{ value: StatusFilter; label: string }> = [
 export const TripsPage = () => {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const toast = useToast();
   const [filter, setFilter] = useState<StatusFilter>('all');
   const [modalOpen, setModalOpen] = useState(false);
 
@@ -35,6 +51,40 @@ export const TripsPage = () => {
   } = useQuery({
     queryKey: ['trips', 'summaries'],
     queryFn: fetchTripSummaries,
+  });
+
+  const { data: rawPendingInvitations } = useQuery({
+    queryKey: TRIP_INVITATIONS_QUERY_KEY,
+    queryFn: fetchTripInvitationsApi,
+    retry: false,
+  });
+  const pendingInvitations = Array.isArray(rawPendingInvitations)
+    ? rawPendingInvitations
+    : [];
+
+  const acceptInviteMutation = useMutation({
+    mutationFn: (id: string) => acceptTripInvitationApi(id),
+    onSuccess: (joined) => {
+      void queryClient.invalidateQueries({
+        queryKey: TRIP_INVITATIONS_QUERY_KEY,
+      });
+      void queryClient.invalidateQueries({ queryKey: ['trips', 'summaries'] });
+      toast.success('Đã tham gia chuyến đi!');
+      navigate(`/trips/${encodeURIComponent(joined.tripId)}`);
+    },
+    onError: () => {
+      toast.error('Không thể chấp nhận lời mời lúc này.');
+    },
+  });
+
+  const declineInviteMutation = useMutation({
+    mutationFn: (id: string) => declineTripInvitationApi(id),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: TRIP_INVITATIONS_QUERY_KEY,
+      });
+      toast.info('Đã từ chối lời mời chuyến đi.');
+    },
   });
 
   const createMutation = useMutation({
@@ -79,6 +129,84 @@ export const TripsPage = () => {
             <span>Tạo chuyến đi</span>
           </button>
         </div>
+
+        {pendingInvitations.length > 0 ? (
+          <section
+            aria-label="Lời mời chuyến đi đang chờ"
+            className="rounded-2xl border border-accent/25 bg-accent-soft/60 p-4"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-sm font-semibold text-ink">
+                <Mail
+                  className="size-4 shrink-0 text-accent"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+                <span>
+                  Bạn có {pendingInvitations.length} lời mời tham gia chuyến đi
+                </span>
+              </div>
+              <Link
+                to="/friends?tab=invitations"
+                className="text-xs font-medium text-accent hover:text-accent-hover"
+              >
+                Xem tất cả
+              </Link>
+            </div>
+            <ul className="mt-3 space-y-2">
+              {pendingInvitations.slice(0, 2).map((invitation) => (
+                <li
+                  key={invitation.id}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-black/8 bg-surface px-3.5 py-2.5"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium text-ink">
+                      {invitation.tripName}
+                    </p>
+                    <p className="text-xs text-ink-muted">
+                      {invitation.organizer} mời ·{' '}
+                      {formatDateRangeVi(
+                        invitation.startDate,
+                        invitation.numberOfDays,
+                      )}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={
+                        acceptInviteMutation.isPending ||
+                        declineInviteMutation.isPending
+                      }
+                      onClick={() => acceptInviteMutation.mutate(invitation.id)}
+                      className="inline-flex items-center gap-1 rounded-lg bg-accent px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-accent-hover disabled:opacity-60"
+                    >
+                      <Check
+                        className="size-3.5 shrink-0"
+                        strokeWidth={2}
+                        aria-hidden="true"
+                      />
+                      <span>Tham gia</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={
+                        acceptInviteMutation.isPending ||
+                        declineInviteMutation.isPending
+                      }
+                      onClick={() =>
+                        declineInviteMutation.mutate(invitation.id)
+                      }
+                      className="rounded-lg border border-black/12 bg-surface px-2.5 py-1.5 text-xs font-medium text-ink-secondary transition-colors hover:bg-subtle disabled:opacity-60"
+                    >
+                      Từ chối
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-black/8 pb-3">
           <div className="flex flex-wrap gap-1.5" role="tablist">

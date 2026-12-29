@@ -138,7 +138,22 @@ export const NotificationBell = () => {
       markReadMutation.mutate(item.id);
     }
     setOpen(false);
-    if (item.available && item.tripId) {
+    if (!item.available) {
+      return;
+    }
+    if (item.kind === 'friend_request') {
+      navigate('/friends?tab=requests');
+      return;
+    }
+    if (item.kind === 'friend_accepted') {
+      navigate('/friends');
+      return;
+    }
+    if (item.kind === 'trip_invitation') {
+      navigate('/friends?tab=invitations');
+      return;
+    }
+    if (item.tripId) {
       navigate(`/trips/${encodeURIComponent(item.tripId)}`);
     }
   };

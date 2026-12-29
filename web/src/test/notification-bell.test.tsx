@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '../components/toast-provider';
 import { AuthContext } from '../features/auth/auth-store';
@@ -29,6 +29,16 @@ const createMockSocket = () => {
   };
 };
 
+const FriendsLocationEcho = () => {
+  const location = useLocation();
+  return (
+    <div data-testid="friends-target">
+      {location.pathname}
+      {location.search}
+    </div>
+  );
+};
+
 const renderBell = () => {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -53,6 +63,7 @@ const renderBell = () => {
                 path="/trips/:tripId"
                 element={<div data-testid="trip-target">Trip page</div>}
               />
+              <Route path="/friends" element={<FriendsLocationEcho />} />
             </Routes>
           </MemoryRouter>
         </AuthContext.Provider>
@@ -181,5 +192,69 @@ describe('NotificationBell', () => {
     );
     expect(await screen.findByTestId('trip-target')).toBeInTheDocument();
     expect(markOneId).toBe('n1');
+  });
+
+  it('routes trip_invitation notifications to /friends?tab=invitations instead of /trips/:id', async () => {
+    setAccessToken('valid-token');
+    const mockSocket = createMockSocket();
+    vi.spyOn(realtimeClient, 'createRealtimeSocket').mockReturnValue(
+      mockSocket as unknown as ReturnType<
+        typeof realtimeClient.createRealtimeSocket
+      >,
+    );
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/v1/notifications/unread-count')) {
+        return new Response(JSON.stringify({ unreadCount: 1 }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url.endsWith('/v1/notifications')) {
+        return new Response(
+          JSON.stringify({
+            items: [
+              {
+                id: 'n-inv',
+                kind: 'trip_invitation',
+                actorName: 'Lan',
+                title: 'Hà Giang 3 ngày',
+                createdAt: '2026-12-26T10:00:00.000Z',
+                isRead: false,
+                postId: null,
+                tripId: 'trip-hagiang',
+                available: true,
+                message: 'Lan invited you',
+              },
+            ],
+            nextCursor: null,
+            unreadCount: 1,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url.includes('/v1/notifications/n-inv/read')) {
+        return new Response(JSON.stringify({ id: 'n-inv', isRead: true }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response(null, { status: 404 });
+    });
+
+    const user = userEvent.setup();
+    renderBell();
+
+    await user.click(screen.getByRole('button', { name: 'Thông báo' }));
+    await user.click(
+      await screen.findByText(
+        'Lan đã mời bạn tham gia chuyến đi "Hà Giang 3 ngày"',
+      ),
+    );
+
+    expect(await screen.findByTestId('friends-target')).toHaveTextContent(
+      '/friends?tab=invitations',
+    );
   });
 });

@@ -11,11 +11,16 @@ import { FriendsService } from './friends.service';
 const ME = '665f1c2b9a1e4b0012345678';
 const OTHER = '665f1c2b9a1e4b0099999999';
 
-const user = (id: string, displayName: string | null = null): UserDocument =>
+const user = (
+  id: string,
+  displayName: string | null = null,
+  avatarPhotoId: string | null = null,
+): UserDocument =>
   ({
     _id: { toString: () => id },
     email: `${id.slice(-4)}@travelbag.app`,
     displayName,
+    avatarPhotoId,
   }) as unknown as UserDocument;
 
 const row = (overrides: Partial<FriendshipDocument> = {}): FriendshipDocument =>
@@ -58,6 +63,7 @@ const build = () => {
       findById: jest.Mock;
       findByNormalizedEmail: jest.Mock;
     },
+    media: media as unknown as { optional: jest.Mock },
     notifications: notifications as unknown as { dispatch: jest.Mock },
   };
 };
@@ -117,7 +123,15 @@ describe('FriendsService', () => {
       friendships.get.mockResolvedValue(null);
 
       await expect(service.search(ME, ' Minh@TravelBag.App ')).resolves.toEqual(
-        [{ userId: OTHER, name: 'Minh', status: 'none', revision: null }],
+        [
+          {
+            userId: OTHER,
+            name: 'Minh',
+            avatarUrl: null,
+            status: 'none',
+            revision: null,
+          },
+        ],
       );
       expect(users.findByNormalizedEmail).toHaveBeenCalledWith(
         'minh@travelbag.app',
@@ -153,6 +167,7 @@ describe('FriendsService', () => {
       await expect(service.get(ME, OTHER)).resolves.toEqual({
         userId: OTHER,
         name: 'Minh',
+        avatarUrl: null,
         status: 'outgoing',
         revision: 'rev-1',
       });
@@ -189,6 +204,7 @@ describe('FriendsService', () => {
       await expect(service.send(ME, OTHER)).resolves.toEqual({
         userId: OTHER,
         name: 'Minh',
+        avatarUrl: null,
         status: 'outgoing',
         revision: 'rev-new',
       });
@@ -381,6 +397,30 @@ describe('FriendsService', () => {
         expect.objectContaining({ status: 'incoming', revision: 'rev-in' }),
       ]);
       expect(result.outgoing).toEqual([]);
+    });
+
+    it('resolves thumbnail avatarUrl inline when a friend has an avatarPhotoId', async () => {
+      const { service, users, friendships, media } = build();
+      friendships.listForUser.mockResolvedValue([row({ accepted: true })]);
+      users.findById.mockResolvedValue(user(OTHER, 'Minh', 'avatar-1.jpg'));
+      media.optional.mockResolvedValue({
+        id: 'avatar-1.jpg',
+        url: 'https://cdn.example/original.jpg',
+        thumbnailUrl: 'https://cdn.example/thumb.jpg',
+      });
+
+      const result = await service.list(ME);
+
+      expect(media.optional).toHaveBeenCalledWith(OTHER, 'avatar-1.jpg');
+      expect(result.friends).toEqual([
+        {
+          userId: OTHER,
+          name: 'Minh',
+          avatarUrl: 'https://cdn.example/thumb.jpg',
+          status: 'friends',
+          revision: 'rev-1',
+        },
+      ]);
     });
   });
 });

@@ -195,17 +195,35 @@ describe('TripsPage & CreateTripModal', () => {
           headers: { 'Content-Type': 'application/json' },
         });
       }
-      attempts += 1;
-      if (attempts === 1) {
-        return new Response(JSON.stringify({ message: 'Server error' }), {
-          status: 500,
+      if (url.includes('/v1/trips/summaries')) {
+        attempts += 1;
+        if (attempts === 1) {
+          return new Response(JSON.stringify({ message: 'Server error' }), {
+            status: 500,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+        return new Response(JSON.stringify(SAMPLE_SUMMARIES), {
+          status: 200,
           headers: { 'Content-Type': 'application/json' },
         });
       }
-      return new Response(JSON.stringify(SAMPLE_SUMMARIES), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      });
+      if (url.includes('/v1/friends')) {
+        return new Response(
+          JSON.stringify({ friends: [], incoming: [], outgoing: [] }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url.includes('/v1/trip-invitations')) {
+        return new Response(JSON.stringify([]), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response(
+        JSON.stringify({ displayName: 'Dũng', avatarUrl: null }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      );
     });
 
     const user = userEvent.setup();

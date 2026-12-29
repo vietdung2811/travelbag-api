@@ -187,6 +187,59 @@ const setupAuthenticatedMocks = async (page: Page) => {
     updatedAt: string;
   }> = [];
 
+  const profileState = {
+    displayName: 'Dũng',
+    email: USER.email,
+    bio: 'Đam mê du lịch khám phá',
+    hometown: null,
+    birthday: '1999-08-20',
+    avatarPhotoId: null,
+    avatarUrl: null,
+    version: 1,
+    hometownPlaceId: null,
+    hometownRequiresGoogleAttribution: false,
+  };
+
+  const friendsState = {
+    friends: [
+      {
+        userId: 'u-friend-1',
+        name: 'Lan Anh',
+        avatarUrl: null,
+        status: 'friends' as const,
+        revision: 'rev-f1',
+      },
+    ],
+    incoming: [
+      {
+        userId: 'u-in-1',
+        name: 'Hoàng Nam',
+        avatarUrl: null,
+        status: 'incoming' as const,
+        revision: 'rev-in1',
+      },
+    ],
+    outgoing: [] as Array<{
+      userId: string;
+      name: string;
+      avatarUrl: null;
+      status: 'outgoing';
+      revision: string;
+    }>,
+  };
+
+  const tripInvitationsState = [
+    {
+      id: 'inv-e2e-1',
+      tripId: 'trip-2',
+      tripName: 'Phú Quốc 4 ngày',
+      organizer: 'Lan Anh',
+      startDate: '2026-12-20',
+      numberOfDays: 4,
+      expiresAt: '2026-12-27T00:00:00.000Z',
+    },
+  ];
+
   await page.routeWebSocket('**/socket.io/**', (ws) => ws.close());
   await page.route('**/socket.io/**', (route) => route.abort());
   await page.route('https://*.tile.openstreetmap.org/**', (route) =>
@@ -229,6 +282,77 @@ const setupAuthenticatedMocks = async (page: Page) => {
 
     if (path === '/v1/notifications/unread-count') {
       return fulfillJson(route, { unreadCount: 0 });
+    }
+
+    if (path === '/v1/profile' && method === 'GET') {
+      return fulfillJson(route, profileState);
+    }
+
+    if (path === '/v1/profile' && method === 'PUT') {
+      const body = req.postDataJSON() as {
+        displayName?: string;
+        bio?: string | null;
+        birthday?: string | null;
+      };
+      if (body.displayName) {
+        profileState.displayName = body.displayName;
+      }
+      profileState.bio = body.bio ?? null;
+      profileState.birthday = body.birthday ?? null;
+      profileState.version += 1;
+      return fulfillJson(route, profileState);
+    }
+
+    if (path === '/v1/profiles/u-friend-1' && method === 'GET') {
+      return fulfillJson(route, {
+        userId: 'u-friend-1',
+        displayName: 'Lan Anh',
+        bio: 'Yêu cà phê Đà Lạt',
+        hometown: null,
+        avatarUrl: null,
+        isYou: false,
+        hometownRequiresGoogleAttribution: false,
+        isBlocked: false,
+      });
+    }
+
+    if (path === '/v1/friends' && method === 'GET') {
+      return fulfillJson(route, friendsState);
+    }
+
+    if (path === '/v1/friends/search' && method === 'GET') {
+      return fulfillJson(route, [
+        {
+          userId: 'u-search-1',
+          name: 'Tuấn Kiệt',
+          avatarUrl: null,
+          status: 'none',
+          revision: null,
+        },
+      ]);
+    }
+
+    if (path === '/v1/friends/u-search-1' && method === 'POST') {
+      const created = {
+        userId: 'u-search-1',
+        name: 'Tuấn Kiệt',
+        avatarUrl: null,
+        status: 'outgoing' as const,
+        revision: 'rev-out-1',
+      };
+      friendsState.outgoing.push(created);
+      return fulfillJson(route, created);
+    }
+
+    if (path === '/v1/trip-invitations' && method === 'GET') {
+      return fulfillJson(route, tripInvitationsState);
+    }
+
+    if (
+      path === '/v1/trips/trip-1/friend-invitations/u-friend-1' &&
+      method === 'POST'
+    ) {
+      return route.fulfill({ status: 204 });
     }
 
     if (path === '/v1/trips/summaries' && method === 'GET') {
@@ -522,6 +646,26 @@ test.describe('TravelBag Core Browser E2E', () => {
       if (path === '/v1/notifications/unread-count') {
         return fulfillJson(route, { unreadCount: 0 });
       }
+      if (path === '/v1/profile') {
+        return fulfillJson(route, {
+          displayName: 'Dũng',
+          email: USER.email,
+          bio: null,
+          hometown: null,
+          birthday: null,
+          avatarPhotoId: null,
+          avatarUrl: null,
+          version: 1,
+          hometownPlaceId: null,
+          hometownRequiresGoogleAttribution: false,
+        });
+      }
+      if (path === '/v1/friends') {
+        return fulfillJson(route, { friends: [], incoming: [], outgoing: [] });
+      }
+      if (path === '/v1/trip-invitations') {
+        return fulfillJson(route, []);
+      }
       if (path === '/v1/trips/summaries') {
         return fulfillJson(route, []);
       }
@@ -649,6 +793,65 @@ test.describe('TravelBag Core Browser E2E', () => {
       () => document.documentElement.scrollWidth > window.innerWidth + 1,
     );
     expect(hasHorizontalOverflow).toBe(false);
+    expect(pageErrors).toEqual([]);
+  });
+
+  test('updates Profile, manages Friends, and quick-invites a friend from MembersTab without layout overflow', async ({
+    page,
+  }) => {
+    const pageErrors: Error[] = [];
+    page.on('pageerror', (err) => pageErrors.push(err));
+    await setupAuthenticatedMocks(page);
+
+    // 1. Navigate to /profile and update displayName + bio
+    await page.goto('/profile');
+    await expect(
+      page.getByRole('heading', { name: 'Hồ sơ cá nhân' }),
+    ).toBeVisible();
+    await expect(page.getByLabel(/Quê quán/i)).toHaveCount(0);
+
+    const nameInput = page.getByLabel(/Tên hiển thị/);
+    await nameInput.fill('Việt Dũng');
+    await page.getByRole('button', { name: 'Lưu thay đổi' }).click();
+    await expect(page.getByTestId('toast-item')).toContainText(
+      'Đã lưu thông tin hồ sơ.',
+    );
+
+    const profileOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth + 1,
+    );
+    expect(profileOverflow).toBe(false);
+
+    // 2. Navigate to /friends, inspect public profile modal + Escape, search & send request
+    await page.getByRole('link', { name: /Bạn bè/ }).click();
+    await expect(page).toHaveURL(/\/friends$/);
+    await expect(page.getByText('Lan Anh')).toBeVisible();
+
+    await page.getByText('Lan Anh').click();
+    await expect(page.getByText('Yêu cà phê Đà Lạt')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+
+    await page.getByLabel('Tìm bạn theo email').fill('kiet@travelbag.app');
+    await page.getByRole('button', { name: 'Tìm kiếm' }).click();
+    await expect(page.getByText('Tuấn Kiệt')).toBeVisible();
+    await page.getByRole('button', { name: 'Kết bạn', exact: true }).click();
+    await expect(page.getByText('Đã gửi · Hủy')).toBeVisible();
+
+    const friendsOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth + 1,
+    );
+    expect(friendsOverflow).toBe(false);
+
+    // 3. Quick-invite friend from MembersTab
+    await page.goto('/trips/trip-1');
+    await page.getByRole('tab', { name: 'Thành viên' }).click();
+    await expect(page.getByText('Mời nhanh từ bạn bè')).toBeVisible();
+    await page.getByRole('button', { name: 'Mời bạn' }).click();
+    await expect(
+      page.getByText('Đã gửi lời mời', { exact: true }),
+    ).toBeVisible();
+
     expect(pageErrors).toEqual([]);
   });
 });

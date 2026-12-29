@@ -5,14 +5,23 @@ import {
   Copy,
   Link2,
   LogOut,
+  Search,
   Trash2,
   UserPlus,
+  Users,
 } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useMemo, useState, type FormEvent } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { useToast } from '../../components/toast-store';
 import { ApiClientError } from '../../lib/api-client';
 import { formatDateVi, tripRoleLabel } from '../../lib/trip-utils';
 import type { TripDetail, TripRole } from '../../types/api';
+import {
+  FRIENDS_QUERY_KEY,
+  fetchFriendsApi,
+  inviteFriendToTripApi,
+} from '../friends/friends-api';
+import { UserAvatar } from '../profile/user-avatar';
 import {
   changeMemberRoleApi,
   createInvitationLinkApi,
@@ -41,6 +50,7 @@ const sharingErrorMessage = (error: unknown): string => {
 export const MembersTab = ({ trip }: { trip: TripDetail }) => {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const toast = useToast();
   const isOwner = trip.role === 'owner';
 
   const [email, setEmail] = useState('');
@@ -48,12 +58,34 @@ export const MembersTab = ({ trip }: { trip: TripDetail }) => {
   const [error, setError] = useState<string | null>(null);
   const [inviteUrl, setInviteUrl] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [friendFilter, setFriendFilter] = useState('');
+  const [invitedFriendIds, setInvitedFriendIds] = useState<string[]>([]);
 
   const membersKey = ['trips', 'members', trip.id];
 
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: membersKey,
     queryFn: () => fetchTripMembersApi(trip.id),
+  });
+
+  const { data: friendsData } = useQuery({
+    queryKey: FRIENDS_QUERY_KEY,
+    queryFn: fetchFriendsApi,
+    enabled: isOwner,
+    retry: false,
+  });
+
+  const inviteFriendMutation = useMutation({
+    mutationFn: (params: { userId: string; name: string }) =>
+      inviteFriendToTripApi(trip.id, params.userId),
+    onSuccess: (_data, variables) => {
+      setError(null);
+      setInvitedFriendIds((prev) =>
+        prev.includes(variables.userId) ? prev : [...prev, variables.userId],
+      );
+      toast.success(`Đã gửi lời mời chuyến đi tới ${variables.name}.`);
+    },
+    onError: (err) => setError(sharingErrorMessage(err)),
   });
 
   const syncTripQueries = () => {
@@ -141,8 +173,22 @@ export const MembersTab = ({ trip }: { trip: TripDetail }) => {
     window.setTimeout(() => setCopied(false), 2000);
   };
 
-  const members = data?.members ?? [];
+  const members = useMemo(() => data?.members ?? [], [data?.members]);
   const expiresAt = data?.invitationExpiresAt ?? null;
+  const acceptedFriends = useMemo(
+    () => (Array.isArray(friendsData?.friends) ? friendsData.friends : []),
+    [friendsData?.friends],
+  );
+  const invitableFriends = useMemo(() => {
+    const memberIds = new Set(members.map((member) => member.userId));
+    const query = friendFilter.trim().toLowerCase();
+    return acceptedFriends.filter((friend) => {
+      if (memberIds.has(friend.userId)) {
+        return false;
+      }
+      return !query || friend.name.toLowerCase().includes(query);
+    });
+  }, [acceptedFriends, members, friendFilter]);
 
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
@@ -199,18 +245,25 @@ export const MembersTab = ({ trip }: { trip: TripDetail }) => {
                 key={member.userId}
                 className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
               >
-                <div className="min-w-0">
-                  <p className="flex items-center gap-2 text-sm font-medium text-ink">
-                    <span className="truncate">{member.name}</span>
-                    {member.isYou ? (
-                      <span className="shrink-0 rounded bg-subtle px-1.5 py-0.5 text-[11px] font-normal whitespace-nowrap text-ink-secondary">
-                        Bạn
-                      </span>
-                    ) : null}
-                  </p>
-                  <p className="mt-0.5 text-xs text-ink-muted">
-                    {tripRoleLabel(member.role)}
-                  </p>
+                <div className="flex min-w-0 items-center gap-3">
+                  <UserAvatar
+                    name={member.name}
+                    avatarUrl={member.avatarUrl}
+                    size="sm"
+                  />
+                  <div className="min-w-0">
+                    <p className="flex items-center gap-2 text-sm font-medium text-ink">
+                      <span className="truncate">{member.name}</span>
+                      {member.isYou ? (
+                        <span className="shrink-0 rounded bg-subtle px-1.5 py-0.5 text-[11px] font-normal whitespace-nowrap text-ink-secondary">
+                          Bạn
+                        </span>
+                      ) : null}
+                    </p>
+                    <p className="mt-0.5 text-xs text-ink-muted">
+                      {tripRoleLabel(member.role)}
+                    </p>
+                  </div>
                 </div>
 
                 <div className="flex shrink-0 items-center gap-2">
@@ -282,6 +335,121 @@ export const MembersTab = ({ trip }: { trip: TripDetail }) => {
       <aside className="min-w-0 space-y-4">
         {isOwner ? (
           <>
+            <section className="tb-card rounded-2xl p-5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-sm font-semibold text-ink">
+                  <Users
+                    className="size-4 shrink-0 text-accent"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                  <h2>Mời nhanh từ bạn bè</h2>
+                </div>
+                <Link
+                  to="/friends"
+                  className="text-xs font-medium text-accent hover:text-accent-hover"
+                >
+                  Quản lý bạn bè
+                </Link>
+              </div>
+              <p className="mt-1 text-xs leading-normal text-pretty text-ink-muted">
+                Gửi lời mời chuyến đi (hạn 7 ngày) để bạn bè xác nhận tham gia.
+              </p>
+
+              {acceptedFriends.length === 0 ? (
+                <p className="mt-3 text-xs text-ink-muted">
+                  Bạn chưa kết nối bạn bè nào. Hãy kết bạn ở mục{' '}
+                  <Link
+                    to="/friends"
+                    className="font-medium text-accent underline [text-underline-position:from-font] decoration-from-font"
+                  >
+                    Bạn bè
+                  </Link>{' '}
+                  để mời nhanh chỉ với 1 chạm.
+                </p>
+              ) : (
+                <div className="mt-3.5 space-y-3">
+                  {acceptedFriends.length >= 4 ? (
+                    <div className="relative">
+                      <Search
+                        className="pointer-events-none absolute top-1/2 start-2.5 size-3.5 -translate-y-1/2 text-ink-muted"
+                        strokeWidth={1.75}
+                        aria-hidden="true"
+                      />
+                      <input
+                        type="text"
+                        value={friendFilter}
+                        onChange={(event) =>
+                          setFriendFilter(event.target.value)
+                        }
+                        placeholder="Lọc nhanh tên bạn bè…"
+                        aria-label="Lọc tên bạn bè để mời"
+                        className="w-full rounded-lg border border-black/15 bg-surface py-1.5 ps-8 pe-3 text-base text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none sm:text-xs"
+                      />
+                    </div>
+                  ) : null}
+
+                  {invitableFriends.length === 0 ? (
+                    <p className="text-xs text-ink-muted">
+                      {friendFilter.trim()
+                        ? 'Không có bạn bè phù hợp với từ khóa.'
+                        : 'Tất cả bạn bè của bạn đều đã tham gia chuyến đi này.'}
+                    </p>
+                  ) : (
+                    <ul className="max-h-56 divide-y divide-black/6 overflow-y-auto overscroll-contain">
+                      {invitableFriends.map((friend) => {
+                        const alreadyInvited = invitedFriendIds.includes(
+                          friend.userId,
+                        );
+                        return (
+                          <li
+                            key={friend.userId}
+                            className="flex items-center justify-between gap-2.5 py-2 first:pt-0 last:pb-0"
+                          >
+                            <div className="flex min-w-0 items-center gap-2.5">
+                              <UserAvatar
+                                name={friend.name}
+                                avatarUrl={friend.avatarUrl}
+                                size="xs"
+                              />
+                              <span className="truncate text-xs font-medium text-ink">
+                                {friend.name}
+                              </span>
+                            </div>
+
+                            {alreadyInvited ? (
+                              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-success-soft px-2.5 py-1 text-[11px] font-medium text-success">
+                                <Check
+                                  className="size-3 shrink-0"
+                                  strokeWidth={2}
+                                  aria-hidden="true"
+                                />
+                                <span>Đã gửi lời mời</span>
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={inviteFriendMutation.isPending}
+                                onClick={() =>
+                                  inviteFriendMutation.mutate({
+                                    userId: friend.userId,
+                                    name: friend.name,
+                                  })
+                                }
+                                className="shrink-0 rounded-lg border border-accent/30 bg-accent-soft/60 px-2.5 py-1 text-xs font-medium text-accent-hover transition-colors hover:bg-accent hover:text-white disabled:opacity-60"
+                              >
+                                Mời bạn
+                              </button>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </div>
+              )}
+            </section>
+
             <section className="tb-card rounded-2xl p-5">
               <div className="flex items-center gap-2 text-sm font-semibold text-ink">
                 <UserPlus
