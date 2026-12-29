@@ -1,10 +1,16 @@
 import { AlertCircle, CheckCircle2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { authErrorMessage, forgotPasswordApi } from './auth-api';
+import { useToast } from '../../components/toast-store';
+import {
+  authErrorMessage,
+  forgotPasswordApi,
+  validateEmailInput,
+} from './auth-api';
 import { AuthLayout } from './auth-layout';
 
 export const ForgotPasswordPage = () => {
+  const toast = useToast();
   const [email, setEmail] = useState('');
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -13,13 +19,24 @@ export const ForgotPasswordPage = () => {
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     setError(null);
+
+    const emailError = validateEmailInput(email);
+    if (emailError) {
+      setError(emailError);
+      toast.error(emailError, { title: 'Thông tin chưa hợp lệ' });
+      return;
+    }
+
     setSubmitting(true);
 
     try {
-      await forgotPasswordApi(email);
+      await forgotPasswordApi(email.trim());
       setSubmitted(true);
+      toast.success('Yêu cầu đặt lại mật khẩu đã được gửi.');
     } catch (err) {
-      setError(authErrorMessage(err));
+      const message = authErrorMessage(err);
+      setError(message);
+      toast.error(message, { title: 'Không thể gửi yêu cầu' });
     } finally {
       setSubmitting(false);
     }
@@ -34,9 +51,13 @@ export const ForgotPasswordPage = () => {
         <div className="space-y-4">
           <div
             role="status"
-            className="flex items-start gap-2.5 rounded-lg border border-[#15803D]/20 bg-[#F0FDF4] p-4 text-sm text-[#15803D]"
+            className="flex items-start gap-2.5 rounded-lg border border-success/20 bg-success-soft p-4 text-sm leading-normal text-pretty text-success"
           >
-            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.6} />
+            <CheckCircle2
+              className="mt-0.5 size-4 shrink-0"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
             <p>
               Nếu email <span className="font-medium">{email}</span> đã đăng ký,
               liên kết đặt lại mật khẩu có hiệu lực trong 15 phút đã được gửi
@@ -45,7 +66,7 @@ export const ForgotPasswordPage = () => {
           </div>
           <Link
             to="/login"
-            className="block w-full rounded-lg border border-black/12 bg-white px-4 py-2.5 text-center text-sm font-medium text-[#1A1917] transition-colors hover:bg-[#F7F6F2]"
+            className="block w-full rounded-lg border border-black/12 bg-surface px-4 py-2.5 text-center text-sm font-medium text-ink transition-colors hover:bg-paper"
           >
             Quay lại đăng nhập
           </Link>
@@ -55,21 +76,22 @@ export const ForgotPasswordPage = () => {
           {error ? (
             <div
               role="alert"
-              className="mb-4 flex items-start gap-2 rounded-lg border border-[#B91C1C]/20 bg-[#FEF2F2] px-3.5 py-2.5 text-sm text-[#B91C1C]"
+              className="mb-4 flex items-start gap-2 rounded-lg border border-danger/20 bg-danger-soft px-3.5 py-2.5 text-sm leading-normal text-pretty text-danger"
             >
               <AlertCircle
-                className="mt-0.5 h-4 w-4 shrink-0"
-                strokeWidth={1.6}
+                className="mt-0.5 size-4 shrink-0"
+                strokeWidth={1.75}
+                aria-hidden="true"
               />
               <span>{error}</span>
             </div>
           ) : null}
 
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleSubmit} noValidate className="space-y-4">
             <div className="space-y-1.5">
               <label
                 htmlFor="forgot-email"
-                className="block text-sm font-medium text-[#1A1917]"
+                className="block text-sm font-medium text-ink"
               >
                 Email
               </label>
@@ -81,24 +103,24 @@ export const ForgotPasswordPage = () => {
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
                 placeholder="ban@example.com"
-                className="w-full rounded-lg border border-black/12 bg-white px-3.5 py-2.5 text-sm text-[#1A1917] placeholder:text-[#78716C] focus:border-[#C2410C] focus:outline-none focus:ring-2 focus:ring-[#C2410C]/20"
+                className="w-full rounded-lg border border-black/15 bg-surface px-3.5 py-2.5 text-base text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20 sm:text-sm"
               />
             </div>
 
             <button
               type="submit"
               disabled={submitting}
-              className="w-full rounded-lg bg-[#C2410C] px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#9A3412] focus:outline-none focus:ring-2 focus:ring-[#C2410C]/30 disabled:cursor-not-allowed disabled:opacity-60"
+              className="w-full rounded-lg bg-accent px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-accent-hover focus:outline-none focus:ring-2 focus:ring-accent/30 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {submitting ? 'Đang gửi yêu cầu' : 'Gửi liên kết đặt lại'}
             </button>
           </form>
 
-          <p className="mt-6 text-center text-sm text-[#57534E]">
+          <p className="mt-6 text-center text-sm text-ink-secondary">
             Nhớ lại mật khẩu?{' '}
             <Link
               to="/login"
-              className="font-medium text-[#C2410C] hover:text-[#9A3412]"
+              className="font-medium text-accent transition-colors hover:text-accent-hover hover:underline [text-underline-position:from-font] decoration-from-font"
             >
               Đăng nhập
             </Link>

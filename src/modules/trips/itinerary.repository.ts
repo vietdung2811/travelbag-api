@@ -71,6 +71,26 @@ export class ItineraryRepository {
       .exec();
   }
 
+  setFinalized(
+    tripId: string,
+    dayId: string,
+    expectedVersion: number,
+    payload: {
+      isFinalized: boolean;
+      finalizedAt: Date | null;
+      finalizedBy: string | null;
+      finalizedByName: string | null;
+    },
+  ): Promise<ItineraryDayDocument | null> {
+    return this.model
+      .findOneAndUpdate(
+        { tripId, dayId, version: expectedVersion },
+        { $set: payload, $inc: { version: 1 } },
+        { new: true },
+      )
+      .exec();
+  }
+
   async deleteMissing(tripId: string, dayIds: string[]): Promise<void> {
     await this.model.deleteMany({ tripId, dayId: { $nin: dayIds } }).exec();
   }

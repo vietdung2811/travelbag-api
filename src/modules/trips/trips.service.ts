@@ -97,6 +97,7 @@ export class TripsService {
         this.toDestination(destination),
       ),
       note: input.note?.trim() || null,
+      requireApproval: Boolean(input.requireApproval),
       status: TripStatus.Draft,
       version: 1,
     });
@@ -144,6 +145,8 @@ export class TripsService {
       update.numberOfDays = input.numberOfDays;
     if (input.note !== undefined && input.note !== null)
       update.note = input.note.trim() || null;
+    if (input.requireApproval !== undefined)
+      update.requireApproval = Boolean(input.requireApproval);
     if (input.destinations !== undefined)
       update.destinations = input.destinations.map((destination) =>
         this.toDestination(destination),
@@ -317,8 +320,16 @@ export class TripsService {
             trip.destinations[index]?.providerPlaceId,
         ));
 
+    const approvalChanged =
+      input.requireApproval !== undefined &&
+      Boolean(input.requireApproval) !== Boolean(trip.requireApproval);
+
     return (
-      nameChanged || startDateChanged || lengthChanged || destinationsChanged
+      nameChanged ||
+      startDateChanged ||
+      lengthChanged ||
+      destinationsChanged ||
+      approvalChanged
     );
   }
 

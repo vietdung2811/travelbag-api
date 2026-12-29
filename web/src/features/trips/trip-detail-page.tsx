@@ -17,18 +17,32 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
   ArrowLeft,
+  ArrowUpDown,
   Calendar,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  GitPullRequest,
+  History,
+  Lock,
   Map as MapIcon,
   Pencil,
   Play,
   RefreshCw,
+  ShieldCheck,
+  Unlock,
   Users,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { AppShell } from '../../components/app-shell';
+import { useToast } from '../../components/toast-store';
 import { ApiClientError } from '../../lib/api-client';
+import {
+  getPlaceTimeWarnings,
+  isDayChronological,
+  sortPlacesByTime,
+} from '../../lib/itinerary-time';
 import {
   formatDateRangeVi,
   formatDateVi,
@@ -37,12 +51,15 @@ import {
 } from '../../lib/trip-utils';
 import type {
   AddTripPlaceInput,
+  ChangeRequestAction,
   TripDay,
   TripDetail,
   UpdateTripInput,
   UpdateTripPlaceInput,
 } from '../../types/api';
 import { ChecklistTab } from './checklist-tab';
+import { DayHistoryPanel } from './day-history-panel';
+import { DayProposalsPanel } from './day-proposals-panel';
 import { EditTripModal } from './edit-trip-modal';
 import { ExpensesTab } from './expenses-tab';
 import { ItineraryMap, type MapStop } from './itinerary-map';
@@ -53,19 +70,32 @@ import { SortableStopCard } from './sortable-stop-card';
 import {
   addTripPlaceApi,
   completeTripApi,
+  createDayProposalApi,
   deleteTripApi,
+  fetchDayProposalsApi,
   fetchTripDetail,
+  finalizeTripDayApi,
   removeTripPlaceApi,
   reorderTripPlacesApi,
+  restoreDayRevisionApi,
   startTripApi,
+  unfinalizeTripDayApi,
   updateTripApi,
   updateTripPlaceApi,
 } from './trips-api';
 import { useTripRealtime } from './use-trip-realtime';
 
-type WorkspaceTab = 'itinerary' | 'photos' | 'checklist' | 'expenses' | 'members';
+type WorkspaceTab =
+  'itinerary' | 'photos' | 'checklist' | 'expenses' | 'members';
 
-const WORKSPACE_TABS: Array<{ id: WorkspaceTab; label: string; ready: boolean }> = [
+const DAYS_PER_PAGE = 5;
+const PLACES_PER_PAGE = 5;
+
+const WORKSPACE_TABS: Array<{
+  id: WorkspaceTab;
+  label: string;
+  ready: boolean;
+}> = [
   { id: 'itinerary', label: 'Lịch trình & Bản đồ', ready: true },
   { id: 'photos', label: 'Ảnh', ready: true },
   { id: 'checklist', label: 'Checklist', ready: true },
@@ -73,7 +103,10 @@ const WORKSPACE_TABS: Array<{ id: WorkspaceTab; label: string; ready: boolean }>
   { id: 'members', label: 'Thành viên', ready: true },
 ];
 
-const replaceDayInTrip = (trip: TripDetail, updatedDay: TripDay): TripDetail => ({
+const replaceDayInTrip = (
+  trip: TripDetail,
+  updatedDay: TripDay,
+): TripDetail => ({
   ...trip,
   days: trip.days.map((day) => (day.id === updatedDay.id ? updatedDay : day)),
 });
@@ -82,9 +115,15 @@ export const TripDetailPage = () => {
   const { tripId = '' } = useParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const toast = useToast();
 
   const [activeTab, setActiveTab] = useState<WorkspaceTab>('itinerary');
   const [selectedDayId, setSelectedDayId] = useState<string>('');
+  const [dayPage, setDayPage] = useState(1);
+  const [placesPage, setPlacesPage] = useState(1);
+  const [showAllPlaces, setShowAllPlaces] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [proposalsOpen, setProposalsOpen] = useState(false);
   const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null);
   const [mapScope, setMapScope] = useState<'day' | 'trip'>('day');
   const [editModalOpen, setEditModalOpen] = useState(false);
@@ -122,10 +161,80 @@ export const TripDetailPage = () => {
     [trip, selectedDayId],
   );
 
-  const canEditItinerary =
+  const totalDayPages = Math.max(
+    1,
+    Math.ceil((trip?.days.length ?? 0) / DAYS_PER_PAGE),
+  );
+  const safeDayPage = Math.min(dayPage, totalDayPages);
+  const visibleDays = useMemo(() => {
+    const days = trip?.days ?? [];
+    const start = (safeDayPage - 1) * DAYS_PER_PAGE;
+    return days.slice(start, start + DAYS_PER_PAGE);
+  }, [trip, safeDayPage]);
+
+  const totalPlaces = activeDay?.places.length ?? 0;
+  const totalPlacesPages = Math.max(
+    1,
+    Math.ceil(totalPlaces / PLACES_PER_PAGE),
+  );
+  const safePlacesPage = Math.min(placesPage, totalPlacesPages);
+  const placesOffset = showAllPlaces
+    ? 0
+    : (safePlacesPage - 1) * PLACES_PER_PAGE;
+  const visiblePlaces = useMemo(() => {
+    const places = activeDay?.places ?? [];
+    if (showAllPlaces || places.length <= PLACES_PER_PAGE) {
+      return places;
+    }
+    return places.slice(placesOffset, placesOffset + PLACES_PER_PAGE);
+  }, [activeDay, placesOffset, showAllPlaces]);
+
+  const timeWarnings = useMemo(
+    () => getPlaceTimeWarnings(activeDay?.places ?? []),
+    [activeDay],
+  );
+
+  const needsTimeSort = useMemo(
+    () => Boolean(activeDay && !isDayChronological(activeDay.places)),
+    [activeDay],
+  );
+
+  const canManageTripItinerary =
     Boolean(trip) &&
     (trip?.role === 'owner' || trip?.role === 'editor') &&
     trip?.status !== 'completed';
+
+  const requireApproval = Boolean(trip?.requireApproval);
+  const isDayFinalized = Boolean(activeDay?.isFinalized);
+  const canDirectEditItinerary =
+    Boolean(trip) &&
+    trip?.status !== 'completed' &&
+    !isDayFinalized &&
+    (trip?.role === 'owner' || (trip?.role === 'editor' && !requireApproval));
+  const canProposeItinerary =
+    Boolean(trip) &&
+    trip?.status !== 'completed' &&
+    !canDirectEditItinerary &&
+    (trip?.role === 'editor' || (trip?.role === 'member' && requireApproval));
+  const canEditItinerary = canDirectEditItinerary || canProposeItinerary;
+  const canUnfinalizeDay =
+    Boolean(trip) && trip?.role === 'owner' && trip?.status !== 'completed';
+
+  const { data: pendingProposalsData } = useQuery({
+    queryKey: [
+      'trips',
+      'day-proposals',
+      tripId,
+      activeDay?.id ?? '',
+      'pending',
+    ],
+    queryFn: () => fetchDayProposalsApi(tripId, activeDay!.id, 'pending'),
+    enabled: Boolean(trip && activeDay?.id),
+    retry: false,
+  });
+  const pendingProposalCount = Array.isArray(pendingProposalsData)
+    ? pendingProposalsData.length
+    : 0;
 
   const locationBias = useMemo(() => {
     const searchPool = [
@@ -196,16 +305,28 @@ export const TripDetailPage = () => {
       current ? replaceDayInTrip(current, updatedDay) : current,
     );
     void queryClient.invalidateQueries({ queryKey: ['trips', 'summaries'] });
+    void queryClient.invalidateQueries({
+      queryKey: ['trips', 'day-history', tripId, updatedDay.id],
+    });
   };
 
   const addPlaceMutation = useMutation({
     mutationFn: (params: { dayId: string; input: AddTripPlaceInput }) =>
       addTripPlaceApi(tripId, params.dayId, params.input),
-    onSuccess: (updatedDay) => {
+    onMutate: (params) => {
+      const currentTrip = queryClient.getQueryData<TripDetail>(queryKey);
+      const currentDay = currentTrip?.days.find((d) => d.id === params.dayId);
+      return {
+        existingIds: new Set((currentDay?.places ?? []).map((p) => p.id)),
+      };
+    },
+    onSuccess: (updatedDay, _variables, context) => {
       applyDayUpdate(updatedDay);
-      const last = updatedDay.places[updatedDay.places.length - 1];
-      if (last) {
-        setSelectedPlaceId(last.id);
+      const added =
+        updatedDay.places.find((item) => !context?.existingIds.has(item.id)) ??
+        updatedDay.places[updatedDay.places.length - 1];
+      if (added) {
+        setSelectedPlaceId(added.id);
       }
     },
     onError: handleMutationError,
@@ -216,7 +337,8 @@ export const TripDetailPage = () => {
       dayId: string;
       placeId: string;
       input: UpdateTripPlaceInput;
-    }) => updateTripPlaceApi(tripId, params.dayId, params.placeId, params.input),
+    }) =>
+      updateTripPlaceApi(tripId, params.dayId, params.placeId, params.input),
     onSuccess: applyDayUpdate,
     onError: handleMutationError,
   });
@@ -270,7 +392,9 @@ export const TripDetailPage = () => {
                 const place = byId.get(id);
                 return place ? { ...place, position } : null;
               })
-              .filter((item): item is NonNullable<typeof item> => item !== null);
+              .filter(
+                (item): item is NonNullable<typeof item> => item !== null,
+              );
             return { ...day, places: nextPlaces };
           }),
         });
@@ -320,6 +444,73 @@ export const TripDetailPage = () => {
     onError: handleMutationError,
   });
 
+  const finalizeDayMutation = useMutation({
+    mutationFn: (params: {
+      dayId: string;
+      action: 'finalize' | 'unfinalize';
+      expectedVersion: number;
+    }) =>
+      params.action === 'finalize'
+        ? finalizeTripDayApi(tripId, params.dayId, params.expectedVersion)
+        : unfinalizeTripDayApi(tripId, params.dayId, params.expectedVersion),
+    onSuccess: (updatedDay, variables) => {
+      applyDayUpdate(updatedDay);
+      toast.success(
+        variables.action === 'finalize'
+          ? `Đã chốt lịch trình Ngày ${updatedDay.dayNumber}.`
+          : `Đã mở khoá chỉnh sửa Ngày ${updatedDay.dayNumber}.`,
+      );
+    },
+    onError: handleMutationError,
+  });
+
+  const restoreRevisionMutation = useMutation({
+    mutationFn: (params: {
+      dayId: string;
+      targetVersion: number;
+      expectedVersion: number;
+    }) =>
+      restoreDayRevisionApi(
+        tripId,
+        params.dayId,
+        params.targetVersion,
+        params.expectedVersion,
+      ),
+    onSuccess: (updatedDay, variables) => {
+      applyDayUpdate(updatedDay);
+      toast.success(
+        `Đã khôi phục Ngày ${updatedDay.dayNumber} về phiên bản v${variables.targetVersion}.`,
+      );
+    },
+    onError: handleMutationError,
+  });
+
+  const createProposalMutation = useMutation({
+    mutationFn: (params: {
+      dayId: string;
+      action: ChangeRequestAction;
+      payload: Record<string, unknown>;
+      baseVersion: number;
+    }) =>
+      createDayProposalApi(tripId, params.dayId, {
+        action: params.action,
+        payload: params.payload,
+        baseVersion: params.baseVersion,
+      }),
+    onSuccess: (_created, variables) => {
+      setConflictMessage(null);
+      setActionError(null);
+      setProposalsOpen(true);
+      void queryClient.invalidateQueries({
+        queryKey: ['trips', 'day-proposals', tripId, variables.dayId],
+      });
+      toast.success(
+        'Đã gửi đề xuất chỉnh sửa để cả nhóm bình chọn và chủ chuyến đi duyệt.',
+      );
+    },
+    onError: handleMutationError,
+  });
+
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(KeyboardSensor, {
@@ -336,16 +527,28 @@ export const TripDetailPage = () => {
       return;
     }
 
-    const oldIndex = activeDay.places.findIndex((item) => item.id === active.id);
+    const oldIndex = activeDay.places.findIndex(
+      (item) => item.id === active.id,
+    );
     const newIndex = activeDay.places.findIndex((item) => item.id === over.id);
     if (oldIndex < 0 || newIndex < 0) {
       return;
     }
 
     const reordered = arrayMove(activeDay.places, oldIndex, newIndex);
+    const placeIds = reordered.map((item) => item.id);
+    if (canProposeItinerary) {
+      createProposalMutation.mutate({
+        dayId: activeDay.id,
+        action: 'places_reordered',
+        payload: { placeIds },
+        baseVersion: activeDay.version,
+      });
+      return;
+    }
     reorderMutation.mutate({
       dayId: activeDay.id,
-      placeIds: reordered.map((item) => item.id),
+      placeIds,
       expectedVersion: activeDay.version,
     });
   };
@@ -353,11 +556,22 @@ export const TripDetailPage = () => {
   const handleSelectPlaceFromMap = (placeId: string) => {
     setSelectedPlaceId(placeId);
     if (trip) {
-      const ownerDay = trip.days.find((day) =>
+      const ownerDayIndex = trip.days.findIndex((day) =>
         day.places.some((place) => place.id === placeId),
       );
-      if (ownerDay && ownerDay.id !== selectedDayId) {
-        setSelectedDayId(ownerDay.id);
+      if (ownerDayIndex >= 0) {
+        const ownerDay = trip.days[ownerDayIndex];
+        const targetDayPage = Math.floor(ownerDayIndex / DAYS_PER_PAGE) + 1;
+        setDayPage(targetDayPage);
+        if (ownerDay.id !== selectedDayId) {
+          setSelectedDayId(ownerDay.id);
+        }
+        const placeIndex = ownerDay.places.findIndex(
+          (place) => place.id === placeId,
+        );
+        if (placeIndex >= 0 && !showAllPlaces) {
+          setPlacesPage(Math.floor(placeIndex / PLACES_PER_PAGE) + 1);
+        }
       }
     }
     const element = document.querySelector(`[data-stop-id="${placeId}"]`);
@@ -370,63 +584,80 @@ export const TripDetailPage = () => {
     addPlaceMutation.isPending ||
     updatePlaceMutation.isPending ||
     removePlaceMutation.isPending ||
-    reorderMutation.isPending;
+    reorderMutation.isPending ||
+    finalizeDayMutation.isPending ||
+    restoreRevisionMutation.isPending ||
+    createProposalMutation.isPending;
 
   return (
     <AppShell>
       <div className="space-y-6">
         <Link
           to="/trips"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-[#57534E] transition-colors hover:text-[#1A1917]"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-secondary transition-colors hover:text-ink"
         >
-          <ArrowLeft className="h-4 w-4" strokeWidth={1.6} />
+          <ArrowLeft className="size-4" strokeWidth={1.6} aria-hidden="true" />
           <span>Quay lại danh sách chuyến đi</span>
         </Link>
 
         {isLoading ? (
-          <div className="rounded-2xl border border-black/8 bg-white p-6 text-sm text-[#57534E]">
+          <div className="tb-card rounded-2xl p-6 text-sm text-ink-secondary">
             Đang tải chi tiết chuyến đi
           </div>
         ) : isError || !trip ? (
-          <div className="flex items-center gap-2 rounded-2xl border border-[#B91C1C]/20 bg-[#FEF2F2] p-6 text-sm text-[#B91C1C]">
-            <AlertCircle className="h-4 w-4" strokeWidth={1.6} />
-            <span>Không tìm thấy chuyến đi hoặc bạn không có quyền truy cập.</span>
+          <div className="flex items-center gap-2 rounded-2xl border border-danger/20 bg-danger-soft p-6 text-sm text-danger">
+            <AlertCircle
+              className="size-4 shrink-0"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
+            <span>
+              Không tìm thấy chuyến đi hoặc bạn không có quyền truy cập.
+            </span>
           </div>
         ) : (
           <>
-            <section className="rounded-2xl border border-black/8 bg-white p-6">
+            <section className="tb-card rounded-2xl p-6">
               <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-                <div>
+                <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2.5">
-                    <h1 className="text-2xl font-semibold tracking-tight text-[#1A1917]">
+                    <h1 className="text-2xl leading-[1.2] font-semibold tracking-[-0.015em] text-balance text-ink">
                       {trip.name}
                     </h1>
-                    <span className="rounded-md bg-[#EFEDE6] px-2.5 py-0.5 text-xs font-medium text-[#57534E]">
+                    <span className="shrink-0 rounded-md bg-subtle px-2.5 py-0.5 text-xs font-medium whitespace-nowrap text-ink-secondary">
                       {tripStatusLabel(trip.status)}
                     </span>
                   </div>
-                  <div className="mt-2 flex flex-wrap items-center gap-4 text-xs text-[#57534E]">
+                  <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-ink-secondary">
                     <span className="inline-flex items-center gap-1.5 font-mono tabular-nums">
-                      <Calendar className="h-3.5 w-3.5 text-[#78716C]" strokeWidth={1.6} />
-                      {formatDateRangeVi(trip.startDate, trip.numberOfDays)} ({trip.numberOfDays}{' '}
-                      ngày)
+                      <Calendar
+                        className="size-3.5 shrink-0 text-ink-muted"
+                        strokeWidth={1.6}
+                        aria-hidden="true"
+                      />
+                      {formatDateRangeVi(trip.startDate, trip.numberOfDays)} (
+                      {trip.numberOfDays} ngày)
                     </span>
                     <span className="inline-flex items-center gap-1.5 tabular-nums">
-                      <Users className="h-3.5 w-3.5 text-[#78716C]" strokeWidth={1.6} />
+                      <Users
+                        className="size-3.5 shrink-0 text-ink-muted"
+                        strokeWidth={1.6}
+                        aria-hidden="true"
+                      />
                       {trip.memberCount} thành viên
                     </span>
-                    <span className="text-[#78716C]">
+                    <span className="text-ink-muted">
                       Vai trò: {tripRoleLabel(trip.role)}
                     </span>
-                    <span className="font-mono text-[#78716C] tabular-nums">
+                    <span className="font-mono text-ink-muted tabular-nums">
                       v{trip.version}
                     </span>
                     {realtimeConnected ? (
                       <span
                         data-testid="presence-indicator"
-                        className="inline-flex items-center gap-1.5 rounded-full border border-[#15803D]/25 bg-[#F0FDF4] px-2.5 py-0.5 text-[11px] font-medium text-[#15803D]"
+                        className="inline-flex items-center gap-1.5 rounded-full border border-success/25 bg-success-soft px-2.5 py-0.5 text-[11px] font-medium whitespace-nowrap text-success"
                       >
-                        <span className="h-1.5 w-1.5 rounded-full bg-[#15803D]" />
+                        <span className="size-1.5 shrink-0 rounded-full bg-success" />
                         <span>
                           {onlineUsers.length > 0
                             ? `Đang xem (${onlineUsers.length}): ${onlineUsers.map((entry) => entry.name).join(', ')}`
@@ -439,13 +670,58 @@ export const TripDetailPage = () => {
 
                 {trip.role === 'owner' || trip.role === 'editor' ? (
                   <div className="flex shrink-0 flex-wrap items-center gap-2">
+                    {trip.role === 'owner' && trip.status !== 'completed' ? (
+                      <button
+                        type="button"
+                        disabled={updateTripMutation.isPending}
+                        onClick={() =>
+                          updateTripMutation.mutate(
+                            {
+                              requireApproval: !requireApproval,
+                              expectedVersion: trip.version,
+                            },
+                            {
+                              onSuccess: (updated) => {
+                                toast.success(
+                                  updated.requireApproval
+                                    ? 'Đã bật chế độ bình chọn & duyệt chỉnh sửa lịch trình.'
+                                    : 'Đã tắt chế độ bắt buộc duyệt chỉnh sửa.',
+                                );
+                              },
+                            },
+                          )
+                        }
+                        className={`inline-flex items-center gap-1.5 rounded-lg border py-2 ps-2.5 pe-3 text-xs font-medium transition-colors disabled:opacity-60 ${
+                          requireApproval
+                            ? 'border-success/30 bg-success-soft text-success hover:bg-green-100'
+                            : 'border-black/12 bg-surface text-ink-secondary hover:bg-paper'
+                        }`}
+                      >
+                        <ShieldCheck
+                          className="size-3.5 shrink-0"
+                          strokeWidth={1.75}
+                          absoluteStrokeWidth
+                          aria-hidden="true"
+                        />
+                        <span>
+                          {requireApproval
+                            ? 'Chế độ duyệt: Bật'
+                            : 'Chế độ duyệt: Tắt'}
+                        </span>
+                      </button>
+                    ) : null}
                     {trip.status !== 'completed' ? (
                       <button
                         type="button"
                         onClick={() => setEditModalOpen(true)}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-black/12 bg-white px-3.5 py-2 text-xs font-medium text-[#1A1917] transition-colors hover:bg-[#F7F6F2]"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-black/12 bg-surface py-2 ps-3 pe-3.5 text-xs font-medium text-ink transition-colors hover:bg-paper"
                       >
-                        <Pencil className="h-3.5 w-3.5 text-[#57534E]" strokeWidth={1.7} />
+                        <Pencil
+                          className="size-3.5 shrink-0 text-ink-secondary"
+                          strokeWidth={1.75}
+                          absoluteStrokeWidth
+                          aria-hidden="true"
+                        />
                         <span>Chỉnh sửa</span>
                       </button>
                     ) : null}
@@ -459,9 +735,14 @@ export const TripDetailPage = () => {
                             version: trip.version,
                           })
                         }
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-black/12 bg-white px-3.5 py-2 text-xs font-medium text-[#1A1917] transition-colors hover:bg-[#F7F6F2] disabled:opacity-60"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-black/12 bg-surface py-2 ps-3 pe-3.5 text-xs font-medium text-ink transition-colors hover:bg-paper disabled:opacity-60"
                       >
-                        <Play className="h-3.5 w-3.5 text-[#C2410C]" strokeWidth={1.7} />
+                        <Play
+                          className="size-3.5 shrink-0 translate-x-[1px] text-accent"
+                          strokeWidth={1.75}
+                          absoluteStrokeWidth
+                          aria-hidden="true"
+                        />
                         <span>Bắt đầu chuyến đi</span>
                       </button>
                     ) : null}
@@ -475,9 +756,14 @@ export const TripDetailPage = () => {
                             version: trip.version,
                           })
                         }
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-black/12 bg-white px-3.5 py-2 text-xs font-medium text-[#1A1917] transition-colors hover:bg-[#F7F6F2] disabled:opacity-60"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-black/12 bg-surface py-2 ps-3 pe-3.5 text-xs font-medium text-ink transition-colors hover:bg-paper disabled:opacity-60"
                       >
-                        <CheckCircle2 className="h-3.5 w-3.5 text-[#15803D]" strokeWidth={1.7} />
+                        <CheckCircle2
+                          className="size-3.5 shrink-0 text-success"
+                          strokeWidth={1.75}
+                          absoluteStrokeWidth
+                          aria-hidden="true"
+                        />
                         <span>Hoàn thành chuyến đi</span>
                       </button>
                     ) : null}
@@ -486,7 +772,7 @@ export const TripDetailPage = () => {
               </div>
 
               {trip.note ? (
-                <p className="mt-4 border-t border-black/6 pt-4 text-sm text-[#57534E]">
+                <p className="mt-4 max-w-[68ch] border-t border-black/6 pt-4 text-sm leading-relaxed text-pretty break-words text-ink-secondary">
                   {trip.note}
                 </p>
               ) : null}
@@ -507,8 +793,8 @@ export const TripDetailPage = () => {
                       onClick={() => setActiveTab(tab.id)}
                       className={`rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
                         active
-                          ? 'bg-[#1A1917] text-white'
-                          : 'text-[#57534E] hover:bg-black/5 hover:text-[#1A1917]'
+                          ? 'bg-ink text-white'
+                          : 'text-ink-secondary hover:bg-black/5 hover:text-ink'
                       }`}
                     >
                       {tab.label}
@@ -521,10 +807,14 @@ export const TripDetailPage = () => {
             {conflictMessage ? (
               <div
                 role="alert"
-                className="flex flex-col items-start justify-between gap-3 rounded-xl border border-[#C2410C]/30 bg-[#FFF7ED] px-4 py-3 text-sm text-[#9A3412] sm:flex-row sm:items-center"
+                className="flex flex-col items-start justify-between gap-3 rounded-xl border border-accent/30 bg-accent-soft px-4 py-3 text-sm text-accent-hover sm:flex-row sm:items-center"
               >
                 <div className="flex items-start gap-2">
-                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.7} />
+                  <AlertCircle
+                    className="mt-0.5 size-4 shrink-0"
+                    strokeWidth={1.7}
+                    aria-hidden="true"
+                  />
                   <span>{conflictMessage}</span>
                 </div>
                 <button
@@ -533,9 +823,13 @@ export const TripDetailPage = () => {
                     setConflictMessage(null);
                     void refetch();
                   }}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#C2410C] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#9A3412]"
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-xs font-medium text-white hover:bg-accent-hover"
                 >
-                  <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.7} />
+                  <RefreshCw
+                    className="size-3.5"
+                    strokeWidth={1.7}
+                    aria-hidden="true"
+                  />
                   <span>Tải bản mới nhất</span>
                 </button>
               </div>
@@ -544,10 +838,14 @@ export const TripDetailPage = () => {
             {actionError ? (
               <div
                 role="alert"
-                className="flex items-center justify-between gap-2 rounded-xl border border-[#B91C1C]/20 bg-[#FEF2F2] px-4 py-3 text-sm text-[#B91C1C]"
+                className="flex items-center justify-between gap-2 rounded-xl border border-danger/20 bg-danger-soft px-4 py-3 text-sm text-danger"
               >
                 <div className="flex items-center gap-2">
-                  <AlertCircle className="h-4 w-4 shrink-0" strokeWidth={1.6} />
+                  <AlertCircle
+                    className="size-4 shrink-0"
+                    strokeWidth={1.6}
+                    aria-hidden="true"
+                  />
                   <span>{actionError}</span>
                 </div>
                 <button
@@ -561,60 +859,303 @@ export const TripDetailPage = () => {
             ) : null}
 
             {activeTab === 'itinerary' && activeDay ? (
-              <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1.08fr_0.92fr]">
-                <section className="space-y-4">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {trip.days.map((day) => {
-                      const active = day.id === activeDay.id;
-                      return (
-                        <button
-                          key={day.id}
-                          type="button"
-                          onClick={() => {
-                            setSelectedDayId(day.id);
-                            setSelectedPlaceId(null);
-                          }}
-                          className={`rounded-lg border px-3 py-1.5 text-left transition-colors ${
-                            active
-                              ? 'border-[#C2410C] bg-[#FFF7ED] text-[#9A3412]'
-                              : 'border-black/8 bg-white text-[#57534E] hover:border-black/20 hover:text-[#1A1917]'
-                          }`}
-                        >
-                          <span className="block text-xs font-semibold">
-                            Ngày {day.dayNumber}
+              <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)]">
+                <section className="min-w-0 space-y-4">
+                  <div className="space-y-2.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {visibleDays.map((day) => {
+                        const active = day.id === activeDay.id;
+                        return (
+                          <button
+                            key={day.id}
+                            type="button"
+                            onClick={() => {
+                              setSelectedDayId(day.id);
+                              setSelectedPlaceId(null);
+                              setPlacesPage(1);
+                            }}
+                            className={`rounded-xl border px-3 py-1.5 text-start transition-colors ${
+                              active
+                                ? 'border-accent bg-accent-soft text-accent-hover'
+                                : 'tb-card tb-card-interactive text-ink-secondary hover:border-black/15 hover:text-ink'
+                            }`}
+                          >
+                            <span className="flex items-center gap-1 text-xs font-semibold">
+                              <span>Ngày {day.dayNumber}</span>
+                              {day.isFinalized ? (
+                                <Lock
+                                  className="size-3 text-success"
+                                  strokeWidth={2}
+                                  aria-label="Đã chốt"
+                                />
+                              ) : null}
+                            </span>
+                            <span className="block font-mono text-[11px] opacity-80 tabular-nums">
+                              {formatDateVi(day.date)} · {day.places.length}{' '}
+                              điểm
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {totalDayPages > 1 ? (
+                      <div
+                        data-testid="days-pagination"
+                        className="flex items-center justify-between text-xs text-ink-secondary"
+                      >
+                        <span className="font-mono tabular-nums">
+                          Ngày {(safeDayPage - 1) * DAYS_PER_PAGE + 1}–
+                          {Math.min(
+                            safeDayPage * DAYS_PER_PAGE,
+                            trip.days.length,
+                          )}{' '}
+                          / {trip.days.length}
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            disabled={safeDayPage <= 1}
+                            onClick={() =>
+                              setDayPage((current) => Math.max(1, current - 1))
+                            }
+                            aria-label="Trang ngày trước"
+                            className="inline-flex items-center gap-1 rounded-md border border-black/12 bg-surface px-2 py-1 text-xs font-medium text-ink hover:bg-paper disabled:opacity-45"
+                          >
+                            <ChevronLeft
+                              className="size-3.5"
+                              strokeWidth={1.7}
+                              aria-hidden="true"
+                            />
+                            <span>Trước</span>
+                          </button>
+                          <span className="font-mono text-[11px] tabular-nums">
+                            {safeDayPage}/{totalDayPages}
                           </span>
-                          <span className="block font-mono text-[11px] opacity-80 tabular-nums">
-                            {formatDateVi(day.date)} · {day.places.length} điểm
-                          </span>
-                        </button>
-                      );
-                    })}
+                          <button
+                            type="button"
+                            disabled={safeDayPage >= totalDayPages}
+                            onClick={() =>
+                              setDayPage((current) =>
+                                Math.min(totalDayPages, current + 1),
+                              )
+                            }
+                            aria-label="Trang ngày sau"
+                            className="inline-flex items-center gap-1 rounded-md border border-black/12 bg-surface px-2 py-1 text-xs font-medium text-ink hover:bg-paper disabled:opacity-45"
+                          >
+                            <span>Sau</span>
+                            <ChevronRight
+                              className="size-3.5"
+                              strokeWidth={1.7}
+                              aria-hidden="true"
+                            />
+                          </button>
+                        </div>
+                      </div>
+                    ) : null}
                   </div>
 
-                  <div className="rounded-2xl border border-black/8 bg-white p-5">
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/6 pb-3.5">
-                      <div>
-                        <h2 className="text-base font-semibold text-[#1A1917]">
-                          Ngày {activeDay.dayNumber} — {formatDateVi(activeDay.date)}
-                        </h2>
-                        <p className="mt-0.5 text-xs text-[#78716C]">
-                          {canEditItinerary
-                            ? 'Tìm địa điểm hoặc kéo thả tay cầm để sắp xếp lại thứ tự trong ngày'
-                            : 'Chế độ chỉ xem lịch trình'}
+                  <div className="tb-card rounded-2xl p-5">
+                    <div className="flex flex-wrap items-start justify-between gap-3 border-b border-black/6 pb-4">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h2 className="text-base leading-[1.3] font-semibold text-balance text-ink">
+                            Ngày {activeDay.dayNumber} —{' '}
+                            {formatDateVi(activeDay.date)}
+                          </h2>
+                          {isDayFinalized ? (
+                            <span
+                              data-testid="day-finalized-badge"
+                              className="inline-flex shrink-0 items-center gap-1 rounded-full border border-success/25 bg-success-soft px-2 py-0.5 text-[11px] font-medium whitespace-nowrap text-success"
+                            >
+                              <Lock
+                                className="size-3 shrink-0"
+                                strokeWidth={2}
+                                aria-hidden="true"
+                              />
+                              <span>Đã chốt</span>
+                            </span>
+                          ) : null}
+                        </div>
+                        <p className="mt-1 max-w-[62ch] text-xs leading-normal text-pretty text-ink-muted">
+                          {canProposeItinerary
+                            ? 'Chế độ đề xuất: thay đổi của bạn sẽ gửi để cả nhóm bình chọn (👍/👎) và chủ chuyến đi duyệt.'
+                            : isDayFinalized
+                              ? activeDay.finalizedByName
+                                ? `Đã chốt bởi ${activeDay.finalizedByName}. ${canUnfinalizeDay ? 'Chủ chuyến đi có thể mở khoá để chỉnh sửa tiếp.' : 'Chỉ chủ chuyến đi mới mở khoá lại được.'}`
+                                : 'Lịch trình ngày này đã được chốt và tạm khoá chỉnh sửa.'
+                              : canDirectEditItinerary
+                                ? 'Tìm địa điểm hoặc kéo thả tay cầm để sắp xếp lại thứ tự trong ngày'
+                                : 'Chế độ chỉ xem lịch trình'}
                         </p>
                       </div>
-                      <span className="font-mono text-xs text-[#78716C] tabular-nums">
-                        {activeDay.places.length} điểm · v{activeDay.version}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {canEditItinerary && needsTimeSort ? (
+                          <button
+                            type="button"
+                            disabled={anyMutating}
+                            onClick={() => {
+                              const placeIds = sortPlacesByTime(
+                                activeDay.places,
+                              ).map((item) => item.id);
+                              if (canProposeItinerary) {
+                                createProposalMutation.mutate({
+                                  dayId: activeDay.id,
+                                  action: 'places_reordered',
+                                  payload: { placeIds },
+                                  baseVersion: activeDay.version,
+                                });
+                                return;
+                              }
+                              reorderMutation.mutate({
+                                dayId: activeDay.id,
+                                placeIds,
+                                expectedVersion: activeDay.version,
+                              });
+                            }}
+                            className="inline-flex items-center gap-1 rounded-lg border border-accent/30 bg-accent-soft px-2.5 py-1 text-xs font-medium text-accent-hover transition-colors hover:bg-orange-100 disabled:opacity-60"
+                          >
+                            <ArrowUpDown
+                              className="size-3.5"
+                              strokeWidth={1.7}
+                              aria-hidden="true"
+                            />
+                            <span>Sắp xếp theo giờ</span>
+                          </button>
+                        ) : null}
+                        <button
+                          type="button"
+                          onClick={() => setProposalsOpen((prev) => !prev)}
+                          className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors ${
+                            proposalsOpen
+                              ? 'border-accent bg-accent text-white'
+                              : pendingProposalCount > 0
+                                ? 'border-accent/40 bg-accent-soft text-accent-hover hover:bg-orange-100'
+                                : 'border-black/12 bg-surface text-ink-secondary hover:bg-paper hover:text-ink'
+                          }`}
+                        >
+                          <GitPullRequest
+                            className="size-3.5"
+                            strokeWidth={1.7}
+                            aria-hidden="true"
+                          />
+                          <span>
+                            Đề xuất
+                            {pendingProposalCount > 0
+                              ? ` (${pendingProposalCount})`
+                              : ''}
+                          </span>
+                        </button>
+                        {canManageTripItinerary && !isDayFinalized ? (
+                          <button
+                            type="button"
+                            disabled={anyMutating}
+                            onClick={() =>
+                              finalizeDayMutation.mutate({
+                                dayId: activeDay.id,
+                                action: 'finalize',
+                                expectedVersion: activeDay.version,
+                              })
+                            }
+                            className="inline-flex items-center gap-1 rounded-lg border border-success/30 bg-success-soft px-2.5 py-1 text-xs font-medium text-success transition-colors hover:bg-green-100 disabled:opacity-60"
+                          >
+                            <Lock
+                              className="size-3.5"
+                              strokeWidth={1.7}
+                              aria-hidden="true"
+                            />
+                            <span>Chốt ngày</span>
+                          </button>
+                        ) : null}
+                        {isDayFinalized && canUnfinalizeDay ? (
+                          <button
+                            type="button"
+                            disabled={anyMutating}
+                            onClick={() =>
+                              finalizeDayMutation.mutate({
+                                dayId: activeDay.id,
+                                action: 'unfinalize',
+                                expectedVersion: activeDay.version,
+                              })
+                            }
+                            className="inline-flex items-center gap-1 rounded-lg border border-black/15 bg-surface px-2.5 py-1 text-xs font-medium text-ink transition-colors hover:bg-paper disabled:opacity-60"
+                          >
+                            <Unlock
+                              className="size-3.5 text-accent"
+                              strokeWidth={1.7}
+                              aria-hidden="true"
+                            />
+                            <span>Mở khoá</span>
+                          </button>
+                        ) : null}
+                        <button
+                          type="button"
+                          onClick={() => setHistoryOpen((prev) => !prev)}
+                          className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors ${
+                            historyOpen
+                              ? 'border-ink bg-ink text-white'
+                              : 'border-black/12 bg-surface text-ink-secondary hover:bg-paper hover:text-ink'
+                          }`}
+                        >
+                          <History
+                            className="size-3.5"
+                            strokeWidth={1.7}
+                            aria-hidden="true"
+                          />
+                          <span>Lịch sử</span>
+                        </button>
+                        <span className="font-mono text-xs text-ink-muted tabular-nums">
+                          {activeDay.places.length} điểm · v{activeDay.version}
+                        </span>
+                      </div>
                     </div>
+
+                    {proposalsOpen ? (
+                      <DayProposalsPanel
+                        tripId={trip.id}
+                        day={activeDay}
+                        onDayApproved={applyDayUpdate}
+                        onClose={() => setProposalsOpen(false)}
+                      />
+                    ) : null}
+
+                    {historyOpen ? (
+                      <DayHistoryPanel
+                        tripId={trip.id}
+                        day={activeDay}
+                        canRestore={canDirectEditItinerary}
+                        restoring={restoreRevisionMutation.isPending}
+                        onRestore={(targetVersion) =>
+                          restoreRevisionMutation.mutate({
+                            dayId: activeDay.id,
+                            targetVersion,
+                            expectedVersion: activeDay.version,
+                          })
+                        }
+                        onClose={() => setHistoryOpen(false)}
+                      />
+                    ) : null}
 
                     <div className="mt-4">
                       <PlaceSearchBox
                         dayVersion={activeDay.version}
                         locationBias={locationBias}
                         disabled={!canEditItinerary}
-                        isAdding={addPlaceMutation.isPending}
+                        isAdding={
+                          addPlaceMutation.isPending ||
+                          createProposalMutation.isPending
+                        }
                         onAddPlace={async (input) => {
+                          if (canProposeItinerary) {
+                            const { expectedVersion, ...rest } = input;
+                            await createProposalMutation.mutateAsync({
+                              dayId: activeDay.id,
+                              action: 'place_added',
+                              payload: rest,
+                              baseVersion: expectedVersion,
+                            });
+                            return;
+                          }
                           await addPlaceMutation.mutateAsync({
                             dayId: activeDay.id,
                             input,
@@ -624,74 +1165,178 @@ export const TripDetailPage = () => {
                     </div>
 
                     {activeDay.places.length === 0 ? (
-                      <div className="mt-5 rounded-xl border border-dashed border-black/12 bg-[#F7F6F2]/60 p-8 text-center">
-                        <p className="text-sm font-medium text-[#1A1917]">
+                      <div className="mt-5 rounded-xl border border-dashed border-black/12 bg-paper/60 p-8 text-center">
+                        <p className="text-sm font-medium text-ink">
                           Chưa có địa điểm nào trong Ngày {activeDay.dayNumber}
                         </p>
-                        <p className="mt-1 text-xs text-[#78716C]">
+                        <p className="mt-1 text-xs text-ink-muted">
                           {canEditItinerary
                             ? 'Nhập tên địa điểm vào ô tìm kiếm phía trên hoặc bấm Thêm thủ công.'
-                            : 'Chủ chuyến đi hoặc biên tập viên chưa thêm địa điểm cho ngày này.'}
+                            : isDayFinalized
+                              ? 'Ngày này đã được chốt.'
+                              : 'Chủ chuyến đi hoặc biên tập viên chưa thêm địa điểm cho ngày này.'}
                         </p>
                       </div>
                     ) : (
-                      <DndContext
-                        sensors={sensors}
-                        collisionDetection={closestCenter}
-                        onDragEnd={handleDragEnd}
-                      >
-                        <SortableContext
-                          items={activeDay.places.map((item) => item.id)}
-                          strategy={verticalListSortingStrategy}
+                      <>
+                        <DndContext
+                          sensors={sensors}
+                          collisionDetection={closestCenter}
+                          onDragEnd={handleDragEnd}
                         >
-                          <ol className="mt-4 space-y-2.5">
-                            {activeDay.places.map((place, index) => (
-                              <SortableStopCard
-                                key={place.id}
-                                place={place}
-                                index={index}
-                                dayVersion={activeDay.version}
-                                canEdit={canEditItinerary}
-                                selected={selectedPlaceId === place.id}
-                                busy={anyMutating}
-                                onSelect={() => setSelectedPlaceId(place.id)}
-                                onUpdate={async (placeId, input) => {
-                                  await updatePlaceMutation.mutateAsync({
-                                    dayId: activeDay.id,
-                                    placeId,
-                                    input,
-                                  });
-                                }}
-                                onDelete={(placeId) => {
-                                  removePlaceMutation.mutate({
-                                    dayId: activeDay.id,
-                                    placeId,
-                                    expectedVersion: activeDay.version,
-                                  });
-                                }}
-                              />
-                            ))}
-                          </ol>
-                        </SortableContext>
-                      </DndContext>
+                          <SortableContext
+                            items={visiblePlaces.map((item) => item.id)}
+                            strategy={verticalListSortingStrategy}
+                          >
+                            <ol className="mt-4 space-y-2.5">
+                              {visiblePlaces.map((place, index) => (
+                                <SortableStopCard
+                                  key={place.id}
+                                  place={place}
+                                  index={placesOffset + index}
+                                  dayVersion={activeDay.version}
+                                  canEdit={canEditItinerary}
+                                  selected={selectedPlaceId === place.id}
+                                  busy={anyMutating}
+                                  timeWarning={timeWarnings[place.id]}
+                                  onSelect={() => setSelectedPlaceId(place.id)}
+                                  onUpdate={async (placeId, input) => {
+                                    if (canProposeItinerary) {
+                                      const { expectedVersion, ...updates } =
+                                        input;
+                                      await createProposalMutation.mutateAsync({
+                                        dayId: activeDay.id,
+                                        action: 'place_updated',
+                                        payload: { placeId, updates },
+                                        baseVersion: expectedVersion,
+                                      });
+                                      return;
+                                    }
+                                    await updatePlaceMutation.mutateAsync({
+                                      dayId: activeDay.id,
+                                      placeId,
+                                      input,
+                                    });
+                                  }}
+                                  onDelete={(placeId) => {
+                                    if (canProposeItinerary) {
+                                      createProposalMutation.mutate({
+                                        dayId: activeDay.id,
+                                        action: 'place_removed',
+                                        payload: { placeId },
+                                        baseVersion: activeDay.version,
+                                      });
+                                      return;
+                                    }
+                                    removePlaceMutation.mutate({
+                                      dayId: activeDay.id,
+                                      placeId,
+                                      expectedVersion: activeDay.version,
+                                    });
+                                  }}
+                                />
+                              ))}
+                            </ol>
+                          </SortableContext>
+                        </DndContext>
+
+                        {activeDay.places.length > PLACES_PER_PAGE ? (
+                          <div
+                            data-testid="places-pagination"
+                            className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-black/6 pt-3 text-xs text-ink-secondary"
+                          >
+                            <span className="font-mono tabular-nums">
+                              {showAllPlaces
+                                ? `Đang hiển thị tất cả ${activeDay.places.length} điểm`
+                                : `Hiển thị ${placesOffset + 1}–${Math.min(
+                                    placesOffset + PLACES_PER_PAGE,
+                                    activeDay.places.length,
+                                  )} / ${activeDay.places.length} điểm`}
+                            </span>
+                            <div className="flex items-center gap-1.5">
+                              {!showAllPlaces ? (
+                                <>
+                                  <button
+                                    type="button"
+                                    disabled={safePlacesPage <= 1}
+                                    onClick={() =>
+                                      setPlacesPage((current) =>
+                                        Math.max(1, current - 1),
+                                      )
+                                    }
+                                    aria-label="Trang điểm dừng trước"
+                                    className="inline-flex items-center gap-1 rounded-md border border-black/12 bg-surface px-2 py-1 text-xs font-medium text-ink hover:bg-paper disabled:opacity-45"
+                                  >
+                                    <ChevronLeft
+                                      className="size-3.5"
+                                      strokeWidth={1.7}
+                                      aria-hidden="true"
+                                    />
+                                    <span>Trước</span>
+                                  </button>
+                                  <span className="font-mono text-[11px] tabular-nums">
+                                    {safePlacesPage}/{totalPlacesPages}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    disabled={
+                                      safePlacesPage >= totalPlacesPages
+                                    }
+                                    onClick={() =>
+                                      setPlacesPage((current) =>
+                                        Math.min(totalPlacesPages, current + 1),
+                                      )
+                                    }
+                                    aria-label="Trang điểm dừng sau"
+                                    className="inline-flex items-center gap-1 rounded-md border border-black/12 bg-surface px-2 py-1 text-xs font-medium text-ink hover:bg-paper disabled:opacity-45"
+                                  >
+                                    <span>Sau</span>
+                                    <ChevronRight
+                                      className="size-3.5"
+                                      strokeWidth={1.7}
+                                      aria-hidden="true"
+                                    />
+                                  </button>
+                                </>
+                              ) : null}
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setShowAllPlaces((prev) => !prev)
+                                }
+                                className="rounded-md border border-black/12 bg-surface px-2.5 py-1 text-xs font-medium text-ink hover:bg-paper"
+                              >
+                                {showAllPlaces
+                                  ? 'Thu gọn theo trang'
+                                  : 'Xem tất cả'}
+                              </button>
+                            </div>
+                          </div>
+                        ) : null}
+                      </>
                     )}
                   </div>
                 </section>
 
-                <aside className="space-y-3 lg:sticky lg:top-20 lg:self-start">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-1.5 text-sm font-medium text-[#1A1917]">
-                      <MapIcon className="h-4 w-4 text-[#C2410C]" strokeWidth={1.6} />
+                <aside className="min-w-0 space-y-3 lg:sticky lg:top-20 lg:self-start">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 text-sm font-medium text-ink">
+                      <MapIcon
+                        className="size-4 shrink-0 text-accent"
+                        strokeWidth={1.75}
+                        absoluteStrokeWidth
+                        aria-hidden="true"
+                      />
                       <span>Bản đồ tuyến đi</span>
                     </div>
-                    <div className="inline-flex rounded-lg border border-black/10 bg-white p-0.5 text-xs">
+                    <div className="tb-card inline-flex rounded-xl p-1 text-xs">
                       <button
                         type="button"
                         onClick={() => setMapScope('day')}
-                        className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
+                        className={`rounded-lg px-2.5 py-1 font-medium transition-colors ${
                           mapScope === 'day'
-                            ? 'bg-[#1A1917] text-white'
-                            : 'text-[#57534E] hover:text-[#1A1917]'
+                            ? 'bg-ink text-white'
+                            : 'text-ink-secondary hover:text-ink'
                         }`}
                       >
                         Ngày {activeDay.dayNumber}
@@ -699,10 +1344,10 @@ export const TripDetailPage = () => {
                       <button
                         type="button"
                         onClick={() => setMapScope('trip')}
-                        className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
+                        className={`rounded-lg px-2.5 py-1 font-medium transition-colors ${
                           mapScope === 'trip'
-                            ? 'bg-[#1A1917] text-white'
-                            : 'text-[#57534E] hover:text-[#1A1917]'
+                            ? 'bg-ink text-white'
+                            : 'text-ink-secondary hover:text-ink'
                         }`}
                       >
                         Cả chuyến
@@ -729,11 +1374,11 @@ export const TripDetailPage = () => {
             ) : activeTab === 'members' ? (
               <MembersTab trip={trip} />
             ) : (
-              <section className="rounded-2xl border border-dashed border-black/12 bg-white p-8 text-center">
-                <p className="text-sm font-medium text-[#1A1917]">
+              <section className="rounded-2xl border border-dashed border-black/12 bg-surface p-8 text-center">
+                <p className="text-sm font-medium text-ink">
                   Phân mục này sẽ được hoàn thiện ở MR tiếp theo
                 </p>
-                <p className="mt-1 text-xs text-[#78716C]">
+                <p className="mt-1 text-xs text-ink-muted">
                   Chuyển về tab Lịch trình & Bản đồ để tiếp tục lên kế hoạch địa
                   điểm.
                 </p>

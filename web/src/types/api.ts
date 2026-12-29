@@ -73,7 +73,42 @@ export type TripDay = {
   dayNumber: number;
   date: string;
   version: number;
+  isFinalized?: boolean;
+  finalizedAt?: string | null;
+  finalizedBy?: string | null;
+  finalizedByName?: string | null;
   places: TripPlace[];
+};
+
+export type ItineraryRevisionAction =
+  | 'place_added'
+  | 'place_updated'
+  | 'place_removed'
+  | 'places_reordered'
+  | 'day_finalized'
+  | 'day_unfinalized'
+  | 'day_restored';
+
+export type DayRevisionItem = {
+  id: string;
+  tripId: string;
+  dayId: string;
+  version: number;
+  action: ItineraryRevisionAction;
+  actorId: string | null;
+  actorName: string;
+  summary: string;
+  details: Record<string, unknown> | null;
+  placeCount: number;
+  createdAt: string;
+};
+
+export type DayHistoryPage = {
+  items: DayRevisionItem[];
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
 };
 
 export type TripDetail = {
@@ -89,6 +124,7 @@ export type TripDetail = {
   role: TripRole;
   memberCount: number;
   note: string | null;
+  requireApproval?: boolean;
   startedAt: string | null;
   completedAt: string | null;
 };
@@ -105,6 +141,7 @@ export type CreateTripInput = {
     places: [];
   }>;
   note?: string;
+  requireApproval?: boolean;
 };
 
 export type UpdateTripInput = {
@@ -112,6 +149,7 @@ export type UpdateTripInput = {
   startDate?: string;
   numberOfDays?: number;
   note?: string;
+  requireApproval?: boolean;
   days?: Array<{
     id: string;
     dayNumber: number;
@@ -220,12 +258,7 @@ export type TripInvitationPreview = {
 };
 
 export type MediaStatus =
-  | 'uploading'
-  | 'pending'
-  | 'processing'
-  | 'ready'
-  | 'failed'
-  | 'expired';
+  'uploading' | 'pending' | 'processing' | 'ready' | 'failed' | 'expired';
 
 export type MediaUploadSession = {
   mediaId: string;
@@ -258,17 +291,29 @@ export type MemoryReaction = {
   isYou: boolean;
 };
 
+export type MemorySortOption =
+  | 'newest'
+  | 'oldest'
+  | 'author_asc'
+  | 'author_desc'
+  | 'most_reacted'
+  | 'by_stop';
+
 export type TripMemory = {
   id: string;
   tripId: string;
+  authorId?: string;
   authorName: string;
   isYou: boolean;
+  canEdit?: boolean;
   canDelete: boolean;
   kind: 'note' | 'checkin' | 'photo';
   stopId: string | null;
   stopName: string | null;
   dayDate: string | null;
   text: string | null;
+  collectionId?: string | null;
+  collectionTitle?: string | null;
   hasPhoto: boolean;
   createdAt: string;
   googlePlace: boolean;
@@ -279,12 +324,95 @@ export type TripMemory = {
   longitude: number | null;
 };
 
+export type NotificationKind =
+  | 'friend_request'
+  | 'friend_accepted'
+  | 'trip_invitation'
+  | 'memory_reaction'
+  | 'friend_checkin'
+  | 'post_like'
+  | 'post_comment'
+  | 'post_save'
+  | 'itinerary_copy'
+  | 'checklist_assigned'
+  | 'itinerary_day_finalized'
+  | 'trip_expense_added'
+  | 'trip_photo_added'
+  | 'change_request_created'
+  | 'change_request_approved'
+  | 'change_request_rejected';
+
+export type ChangeRequestAction =
+  'place_added' | 'place_updated' | 'place_removed' | 'places_reordered';
+
+export type ChangeRequestStatus =
+  'pending' | 'approved' | 'rejected' | 'cancelled';
+
+export type ChangeRequestVoteValue = 'up' | 'down';
+
+export type ChangeRequestVoteItem = {
+  userId: string;
+  userName: string;
+  value: ChangeRequestVoteValue;
+};
+
+export type DayChangeProposal = {
+  id: string;
+  tripId: string;
+  dayId: string;
+  dayNumber: number;
+  proposerId: string;
+  proposerName: string;
+  action: ChangeRequestAction;
+  summary: string;
+  reason: string | null;
+  payload: Record<string, unknown>;
+  baseVersion: number;
+  status: ChangeRequestStatus;
+  upVotes: number;
+  downVotes: number;
+  totalVotes: number;
+  approvalPercent: number | null;
+  myVote: ChangeRequestVoteValue | null;
+  votes: ChangeRequestVoteItem[];
+  canApprove: boolean;
+  canCancel: boolean;
+  reviewedByName: string | null;
+  reviewNote: string | null;
+  reviewedAt: string | null;
+  createdAt: string;
+};
+
+export type ApproveProposalResponse = {
+  proposal: DayChangeProposal;
+  day: TripDay;
+};
+
+export type NotificationItem = {
+  id: string;
+  kind: NotificationKind;
+  actorName: string | null;
+  title: string | null;
+  createdAt: string;
+  isRead: boolean;
+  postId: string | null;
+  tripId: string | null;
+  available: boolean;
+  message: string;
+};
+
+export type NotificationsPage = {
+  items: NotificationItem[];
+  nextCursor: string | null;
+  unreadCount: number;
+};
+
+export type UnreadNotificationsResponse = {
+  unreadCount: number;
+};
+
 export type ChecklistCategory =
-  | 'documents'
-  | 'clothing'
-  | 'health'
-  | 'shared'
-  | 'other';
+  'documents' | 'clothing' | 'health' | 'shared' | 'other';
 
 export type ChecklistItem = {
   id: string;

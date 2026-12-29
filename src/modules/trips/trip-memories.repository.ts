@@ -16,6 +16,8 @@ export type NewTripMemory = {
   stopPlaceId: string | null;
   dayDate: string | null;
   text: string | null;
+  collectionId: string | null;
+  collectionTitle: string | null;
   photoId: string | null;
   captureLatitude: number | null;
   captureLongitude: number | null;
@@ -74,6 +76,20 @@ export class TripMemoriesRepository {
 
   async deleteOne(tripId: string, id: string): Promise<void> {
     await this.model.deleteOne({ tripId, id }).exec();
+  }
+
+  async updateOne(
+    tripId: string,
+    id: string,
+    patch: {
+      text?: string | null;
+      collectionId?: string | null;
+      collectionTitle?: string | null;
+    },
+  ): Promise<TripMemoryDocument | null> {
+    return this.model
+      .findOneAndUpdate({ tripId, id }, { $set: patch }, { new: true })
+      .exec();
   }
 
   async deleteByTrip(tripId: string): Promise<void> {

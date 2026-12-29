@@ -5,7 +5,8 @@ export type RealtimeEventName =
   | 'expense:updated'
   | 'memory:updated'
   | 'media:ready'
-  | 'presence:updated';
+  | 'presence:updated'
+  | 'notification:new';
 
 export type RealtimeTargetScope = 'trip' | 'user';
 

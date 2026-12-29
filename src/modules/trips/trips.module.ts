@@ -14,7 +14,20 @@ import {
 import { FriendTripInvitationsRepository } from './friend-trip-invitations.repository';
 import { FriendTripInvitationsService } from './friend-trip-invitations.service';
 import { InvitationsController } from './invitations.controller';
+import {
+  ItineraryChangeRequest,
+  ItineraryChangeRequestSchema,
+} from './itinerary-change-request.schema';
+import { ItineraryChangeRequestsRepository } from './itinerary-change-requests.repository';
 import { ItineraryDay, ItineraryDaySchema } from './itinerary-day.schema';
+import {
+  ItineraryDayRevision,
+  ItineraryDayRevisionSchema,
+} from './itinerary-day-revision.schema';
+import { ItineraryDaysController } from './itinerary-days.controller';
+import { ItineraryProposalsController } from './itinerary-proposals.controller';
+import { ItineraryProposalsService } from './itinerary-proposals.service';
+import { ItineraryRevisionsRepository } from './itinerary-revisions.repository';
 import { ItineraryController } from './itinerary.controller';
 import { ItineraryRepository } from './itinerary.repository';
 import { ItineraryService } from './itinerary.service';
@@ -41,6 +54,11 @@ import { TripsService } from './trips.service';
     MongooseModule.forFeature([
       { name: Trip.name, schema: TripSchema },
       { name: ItineraryDay.name, schema: ItineraryDaySchema },
+      { name: ItineraryDayRevision.name, schema: ItineraryDayRevisionSchema },
+      {
+        name: ItineraryChangeRequest.name,
+        schema: ItineraryChangeRequestSchema,
+      },
       { name: FriendTripInvitation.name, schema: FriendTripInvitationSchema },
       { name: TripMemory.name, schema: TripMemorySchema },
     ]),
@@ -50,6 +68,8 @@ import { TripsService } from './trips.service';
     TripSharingController,
     InvitationsController,
     ItineraryController,
+    ItineraryDaysController,
+    ItineraryProposalsController,
     FriendTripInvitationsController,
     TripInvitationsController,
     TripMemoriesController,
@@ -60,6 +80,9 @@ import { TripsService } from './trips.service';
     TripsRepository,
     ItineraryService,
     ItineraryRepository,
+    ItineraryRevisionsRepository,
+    ItineraryChangeRequestsRepository,
+    ItineraryProposalsService,
     TripSharingService,
     FriendTripInvitationsService,
     FriendTripInvitationsRepository,

@@ -45,7 +45,8 @@ backend:quality:
   script:
     - npm run build
     - npx tsc --noEmit
-    - npx eslint "{src,apps,libs,test}/**/*.ts"
+    - npm run format:check
+    - npm run lint:check
 
 docker:compose-check:
   stage: validate
@@ -59,6 +60,7 @@ frontend:quality:
   extends: .frontend_job
   stage: validate
   script:
+    - npm run format:check
     - npm run typecheck
     - npm run lint
     - npm run build

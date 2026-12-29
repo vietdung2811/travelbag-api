@@ -64,4 +64,70 @@ describe('RequestLoggingInterceptor', () => {
       writeSpy.mockRestore();
     }
   });
+
+  it('logs the final statusCode on response finish when an error filter overrides the status', async () => {
+    const config = {
+      get: () => ({
+        appVersion: '2.0.1',
+        sentryDsn: '',
+        sentryEnvironment: 'production',
+        jsonLogs: true,
+      }),
+    } as unknown as ConfigService;
+
+    const interceptor = new RequestLoggingInterceptor(config);
+    const writeSpy = jest
+      .spyOn(process.stdout, 'write')
+      .mockImplementation(() => true);
+
+    let finishHandler: (() => void) | undefined;
+    const response = {
+      statusCode: 201,
+      setHeader: jest.fn(),
+      once: (event: string, listener: () => void) => {
+        if (event === 'finish') {
+          finishHandler = listener;
+        }
+      },
+    };
+
+    const context = {
+      getType: () => 'http',
+      switchToHttp: () => ({
+        getRequest: () => ({
+          method: 'POST',
+          baseUrl: '/v1',
+          path: '/v1/trips/t1/days/day-1/places',
+          route: { path: '/trips/:tripId/days/:dayId/places' },
+          headers: {},
+          user: { id: 'u1' },
+        }),
+        getResponse: () => response,
+      }),
+    } as unknown as ExecutionContext;
+
+    try {
+      await lastValueFrom(
+        interceptor.intercept(context, { handle: () => of({ ok: true }) }),
+      );
+      expect(writeSpy).not.toHaveBeenCalled();
+
+      response.statusCode = 409;
+      finishHandler?.();
+
+      expect(writeSpy).toHaveBeenCalledTimes(1);
+      const parsed = JSON.parse(String(writeSpy.mock.calls[0][0])) as Record<
+        string,
+        unknown
+      >;
+      expect(parsed).toMatchObject({
+        level: 'warn',
+        statusCode: 409,
+        method: 'POST',
+        appVersion: '2.0.1',
+      });
+    } finally {
+      writeSpy.mockRestore();
+    }
+  });
 });

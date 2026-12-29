@@ -27,6 +27,7 @@ export const toTripResponse = (
   })),
   destination: (trip.destinations ?? [])[0] ?? null,
   note: trip.note ?? null,
+  requireApproval: Boolean(trip.requireApproval),
   startedAt: trip.startedAt ?? null,
   completedAt: trip.completedAt ?? null,
 });

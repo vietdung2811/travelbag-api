@@ -521,4 +521,352 @@ describeWithDatabase('HTTP (e2e)', () => {
       .set('Authorization', `Bearer ${memberToken}`)
       .expect(204);
   });
+
+  it('supports chronological place auto-insert, day finalize/unfinalize, paginated history and revision restore', async () => {
+    const suffix = Date.now();
+    const ownerEmail = `fin-owner-${suffix}@travelbag.app`;
+    const editorEmail = `fin-editor-${suffix}@travelbag.app`;
+
+    const ownerAuth = await request(server)
+      .post('/v1/auth/register')
+      .send({ email: ownerEmail, password: 'password123' })
+      .expect(201);
+    const ownerToken = bodyOf<LoginBody>(ownerAuth).accessToken;
+
+    const editorAuth = await request(server)
+      .post('/v1/auth/register')
+      .send({ email: editorEmail, password: 'password123' })
+      .expect(201);
+    const editorToken = bodyOf<LoginBody>(editorAuth).accessToken;
+
+    const tripId = `fin-trip-${suffix}`;
+    await request(server)
+      .post('/v1/trips')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({
+        id: tripId,
+        name: 'Finalize & History E2E Trip',
+        startDate: '2026-12-20',
+        numberOfDays: 1,
+        days: [
+          {
+            id: 'day-1',
+            dayNumber: 1,
+            date: '2026-12-20',
+            places: [],
+          },
+        ],
+      })
+      .expect(201);
+
+    await request(server)
+      .post(`/v1/trips/${tripId}/members`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ email: editorEmail, role: 'editor' })
+      .expect(201);
+
+    const afternoonDayRes = await request(server)
+      .post(`/v1/trips/${tripId}/days/day-1/places`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({
+        name: 'Đồi chè Cầu Đất',
+        startTime: '14:00',
+        endTime: '16:00',
+        expectedVersion: 1,
+      })
+      .expect(201);
+    const dayAfterFirst = bodyOf<{
+      version: number;
+      places: Array<{ id: string; name: string }>;
+    }>(afternoonDayRes);
+    expect(dayAfterFirst.places.map((p) => p.name)).toEqual([
+      'Đồi chè Cầu Đất',
+    ]);
+
+    const morningDayRes = await request(server)
+      .post(`/v1/trips/${tripId}/days/day-1/places`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({
+        name: 'Bánh căn sáng',
+        startTime: '08:00',
+        endTime: '09:00',
+        expectedVersion: dayAfterFirst.version,
+      })
+      .expect(201);
+    const dayAfterSecond = bodyOf<{
+      version: number;
+      places: Array<{ id: string; name: string }>;
+    }>(morningDayRes);
+    expect(dayAfterSecond.places.map((p) => p.name)).toEqual([
+      'Bánh căn sáng',
+      'Đồi chè Cầu Đất',
+    ]);
+
+    const finalizedRes = await request(server)
+      .post(`/v1/trips/${tripId}/days/day-1/finalize`)
+      .set('Authorization', `Bearer ${editorToken}`)
+      .send({ expectedVersion: dayAfterSecond.version })
+      .expect(200);
+    const finalizedDay = bodyOf<{
+      version: number;
+      isFinalized: boolean;
+    }>(finalizedRes);
+    expect(finalizedDay.isFinalized).toBe(true);
+
+    const lockedAdd = await request(server)
+      .post(`/v1/trips/${tripId}/days/day-1/places`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({
+        name: 'Quán tối',
+        expectedVersion: finalizedDay.version,
+      })
+      .expect(409);
+    expect(bodyOf<ErrorBody>(lockedAdd).code).toBe('DAY_FINALIZED');
+
+    await request(server)
+      .post(`/v1/trips/${tripId}/days/day-1/unfinalize`)
+      .set('Authorization', `Bearer ${editorToken}`)
+      .send({ expectedVersion: finalizedDay.version })
+      .expect(403);
+
+    const unfinalizedRes = await request(server)
+      .post(`/v1/trips/${tripId}/days/day-1/unfinalize`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ expectedVersion: finalizedDay.version })
+      .expect(200);
+    const unfinalizedDay = bodyOf<{ version: number; isFinalized: boolean }>(
+      unfinalizedRes,
+    );
+    expect(unfinalizedDay.isFinalized).toBe(false);
+
+    const historyRes = await request(server)
+      .get(`/v1/trips/${tripId}/days/day-1/history?page=1&limit=2`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .expect(200);
+    const historyPage = bodyOf<{
+      items: Array<{ version: number; action: string }>;
+      page: number;
+      limit: number;
+      total: number;
+      totalPages: number;
+    }>(historyRes);
+    expect(historyPage.page).toBe(1);
+    expect(historyPage.limit).toBe(2);
+    expect(historyPage.items).toHaveLength(2);
+    expect(historyPage.total).toBeGreaterThanOrEqual(4);
+    expect(historyPage.totalPages).toBeGreaterThanOrEqual(2);
+
+    const restoredRes = await request(server)
+      .post(
+        `/v1/trips/${tripId}/days/day-1/history/${dayAfterFirst.version}/restore`,
+      )
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ expectedVersion: unfinalizedDay.version })
+      .expect(200);
+    expect(
+      bodyOf<{ places: Array<{ name: string }> }>(restoredRes).places.map(
+        (p) => p.name,
+      ),
+    ).toEqual(['Đồi chè Cầu Đất']);
+  });
+
+  it('enforces owner approval mode, group voting on proposals, and atomic owner approval', async () => {
+    const suffix = Date.now();
+    const ownerEmail = `prop-owner-${suffix}@travelbag.app`;
+    const editorEmail = `prop-editor-${suffix}@travelbag.app`;
+    const memberEmail = `prop-member-${suffix}@travelbag.app`;
+
+    const ownerToken = bodyOf<LoginBody>(
+      await request(server)
+        .post('/v1/auth/register')
+        .send({ email: ownerEmail, password: 'password123' })
+        .expect(201),
+    ).accessToken;
+    const editorToken = bodyOf<LoginBody>(
+      await request(server)
+        .post('/v1/auth/register')
+        .send({ email: editorEmail, password: 'password123' })
+        .expect(201),
+    ).accessToken;
+    const memberToken = bodyOf<LoginBody>(
+      await request(server)
+        .post('/v1/auth/register')
+        .send({ email: memberEmail, password: 'password123' })
+        .expect(201),
+    ).accessToken;
+
+    const tripId = `prop-trip-${suffix}`;
+    await request(server)
+      .post('/v1/trips')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({
+        id: tripId,
+        name: 'Approval Mode E2E Trip',
+        startDate: '2026-12-20',
+        numberOfDays: 1,
+        requireApproval: true,
+        days: [
+          {
+            id: 'day-1',
+            dayNumber: 1,
+            date: '2026-12-20',
+            places: [],
+          },
+        ],
+      })
+      .expect(201);
+
+    await request(server)
+      .post(`/v1/trips/${tripId}/members`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ email: editorEmail, role: 'editor' })
+      .expect(201);
+    await request(server)
+      .post(`/v1/trips/${tripId}/members`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ email: memberEmail, role: 'member' })
+      .expect(201);
+
+    const directBlocked = await request(server)
+      .post(`/v1/trips/${tripId}/days/day-1/places`)
+      .set('Authorization', `Bearer ${editorToken}`)
+      .send({ name: 'Không được sửa thẳng', expectedVersion: 1 })
+      .expect(403);
+    expect(bodyOf<ErrorBody>(directBlocked).code).toBe('APPROVAL_REQUIRED');
+
+    const proposalRes = await request(server)
+      .post(`/v1/trips/${tripId}/days/day-1/proposals`)
+      .set('Authorization', `Bearer ${editorToken}`)
+      .send({
+        action: 'place_added',
+        payload: {
+          name: 'Hồ Tuyền Lâm',
+          startTime: '09:30',
+          endTime: '11:00',
+        },
+        reason: 'Cảnh đẹp buổi sáng',
+        baseVersion: 1,
+      })
+      .expect(201);
+    const proposal = bodyOf<{ id: string; upVotes: number; status: string }>(
+      proposalRes,
+    );
+    expect(proposal.status).toBe('pending');
+    expect(proposal.upVotes).toBe(1);
+
+    const votedRes = await request(server)
+      .put(`/v1/trips/${tripId}/days/day-1/proposals/${proposal.id}/vote`)
+      .set('Authorization', `Bearer ${memberToken}`)
+      .send({ value: 'up' })
+      .expect(200);
+    expect(
+      bodyOf<{ upVotes: number; approvalPercent: number }>(votedRes),
+    ).toEqual(expect.objectContaining({ upVotes: 2, approvalPercent: 100 }));
+
+    await request(server)
+      .post(`/v1/trips/${tripId}/days/day-1/proposals/${proposal.id}/approve`)
+      .set('Authorization', `Bearer ${editorToken}`)
+      .send({})
+      .expect(403);
+
+    const approvedRes = await request(server)
+      .post(`/v1/trips/${tripId}/days/day-1/proposals/${proposal.id}/approve`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ reviewNote: 'Chốt luôn!' })
+      .expect(200);
+    const approved = bodyOf<{
+      proposal: { status: string };
+      day: { places: Array<{ name: string; startTime: string | null }> };
+    }>(approvedRes);
+    expect(approved.proposal.status).toBe('approved');
+    expect(approved.day.places).toEqual([
+      expect.objectContaining({ name: 'Hồ Tuyền Lâm', startTime: '09:30' }),
+    ]);
+  });
+
+  it('supports album collections, inline description editing, and sorting in trip memories', async () => {
+    const suffix = Date.now();
+    const ownerEmail = `mem-owner-${suffix}@travelbag.app`;
+
+    const ownerToken = bodyOf<LoginBody>(
+      await request(server)
+        .post('/v1/auth/register')
+        .send({ email: ownerEmail, password: 'password123' })
+        .expect(201),
+    ).accessToken;
+
+    const tripId = `mem-trip-${suffix}`;
+    await request(server)
+      .post('/v1/trips')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({
+        id: tripId,
+        name: 'Memories Collection E2E Trip',
+        startDate: '2026-12-20',
+        numberOfDays: 1,
+        days: [
+          {
+            id: 'day-1',
+            dayNumber: 1,
+            date: '2026-12-20',
+            places: [],
+          },
+        ],
+      })
+      .expect(201);
+
+    const firstId = `mem_a_${suffix}`;
+    const secondId = `mem_b_${suffix}`;
+
+    await request(server)
+      .post(`/v1/trips/${tripId}/memories`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({
+        id: firstId,
+        kind: 'note',
+        text: 'Hoàng hôn Đà Lạt',
+        collectionId: 'col_sunset',
+        collectionTitle: 'Hoàng hôn Đà Lạt',
+      })
+      .expect(200);
+
+    await request(server)
+      .post(`/v1/trips/${tripId}/memories`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({
+        id: secondId,
+        kind: 'note',
+        text: 'Hoàng hôn Đà Lạt',
+        collectionId: 'col_sunset',
+        collectionTitle: 'Hoàng hôn Đà Lạt',
+      })
+      .expect(200);
+
+    const patchedRes = await request(server)
+      .patch(`/v1/trips/${tripId}/memories/${firstId}`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({
+        text: 'Góc chụp đồi thông',
+        collectionTitle: 'Album Hoàng Hôn',
+      })
+      .expect(200);
+    expect(
+      bodyOf<{ text: string; collectionTitle: string }>(patchedRes),
+    ).toEqual(
+      expect.objectContaining({
+        text: 'Góc chụp đồi thông',
+        collectionTitle: 'Album Hoàng Hôn',
+      }),
+    );
+
+    const sortedRes = await request(server)
+      .get(`/v1/trips/${tripId}/memories?sort=oldest&collectionId=col_sunset`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .expect(200);
+    const items =
+      bodyOf<Array<{ id: string; collectionId: string }>>(sortedRes);
+    expect(items).toHaveLength(2);
+    expect(items[0].id).toBe(firstId);
+    expect(items[1].id).toBe(secondId);
+  });
 });

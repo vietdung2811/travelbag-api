@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
+  IsIn,
   IsNotEmpty,
   IsNumber,
   IsOptional,
@@ -8,6 +9,17 @@ import {
   MaxLength,
   ValidateNested,
 } from 'class-validator';
+
+export const MEMORY_SORT_OPTIONS = [
+  'newest',
+  'oldest',
+  'author_asc',
+  'author_desc',
+  'most_reacted',
+  'by_stop',
+] as const;
+
+export type MemorySortOption = (typeof MEMORY_SORT_OPTIONS)[number];
 
 export class MemoryPlaceDto {
   @ApiProperty({ example: 'ChIJ123' })
@@ -57,6 +69,18 @@ export class MemoryRequestDto {
   @MaxLength(10000)
   text?: string | null;
 
+  @ApiPropertyOptional({ nullable: true, example: 'col_dalat_sunset' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  collectionId?: string | null;
+
+  @ApiPropertyOptional({ nullable: true, example: 'Hoàng hôn Hồ Xuân Hương' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  collectionTitle?: string | null;
+
   @ApiPropertyOptional({ nullable: true })
   @IsOptional()
   @IsString()
@@ -94,4 +118,43 @@ export class MemoryReactorsQueryDto {
   @IsOptional()
   @IsString()
   cursor?: string;
+}
+
+export class MemoriesListQueryDto {
+  @ApiPropertyOptional({ enum: MEMORY_SORT_OPTIONS, default: 'newest' })
+  @IsOptional()
+  @IsIn(MEMORY_SORT_OPTIONS)
+  sort?: MemorySortOption;
+
+  @ApiPropertyOptional({ example: 'col_dalat_sunset' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  collectionId?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  authorId?: string;
+}
+
+export class UpdateMemoryDto {
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  text?: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  collectionId?: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  collectionTitle?: string | null;
 }

@@ -66,6 +66,12 @@ export const useTripRealtime = (tripId: string | undefined) => {
       void queryClient.invalidateQueries({
         queryKey: ['trips', 'detail', tripId],
       });
+      void queryClient.invalidateQueries({
+        queryKey: ['trips', 'day-history', tripId],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ['trips', 'day-proposals', tripId],
+      });
     };
 
     const handleChecklistUpdated = () => {

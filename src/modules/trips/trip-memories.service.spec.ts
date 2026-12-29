@@ -118,6 +118,7 @@ const build = () => {
     countByTrip: jest.fn(),
     findQuickCheckin: jest.fn(),
     create: jest.fn(),
+    updateOne: jest.fn(),
     deleteOne: jest.fn(),
     setReaction: jest.fn(),
   } as unknown as TripMemoriesRepository;
@@ -149,6 +150,7 @@ const build = () => {
       countByTrip: jest.Mock;
       findQuickCheckin: jest.Mock;
       create: jest.Mock;
+      updateOne: jest.Mock;
       deleteOne: jest.Mock;
       setReaction: jest.Mock;
     },
@@ -709,6 +711,98 @@ describe('TripMemoriesService', () => {
       const result = await service.author(trip(), 'memory_aaaaaaaa');
 
       expect(result.authorName).toBe('Editor');
+    });
+  });
+
+  describe('collections, update description, and sorting', () => {
+    it('sorts memories by oldest, author_asc, and filters by collectionId', async () => {
+      const { service, memories, users } = build();
+      users.findById.mockImplementation((id: string) =>
+        Promise.resolve(id === OWNER ? user(OWNER, 'Bảo') : user(MEMBER, 'An')),
+      );
+
+      memories.listByTrip.mockResolvedValue([
+        memory({
+          id: 'mem_new',
+          authorId: OWNER,
+          authorName: 'Bảo',
+          collectionId: 'col_1',
+          collectionTitle: 'Chiều Đà Lạt',
+          createdAt: new Date('2026-12-18T10:00:00.000Z'),
+        }),
+        memory({
+          id: 'mem_old',
+          authorId: MEMBER,
+          authorName: 'An',
+          collectionId: 'col_1',
+          collectionTitle: 'Chiều Đà Lạt',
+          createdAt: new Date('2026-12-18T08:00:00.000Z'),
+        }),
+        memory({
+          id: 'mem_other',
+          authorId: OWNER,
+          authorName: 'Bảo',
+          collectionId: 'col_2',
+          createdAt: new Date('2026-12-18T09:00:00.000Z'),
+        }),
+      ]);
+
+      const oldest = await service.list(trip(), OWNER, { sort: 'oldest' });
+      expect(oldest.map((item) => item.id)).toEqual([
+        'mem_old',
+        'mem_other',
+        'mem_new',
+      ]);
+
+      const byAuthor = await service.list(trip(), OWNER, {
+        sort: 'author_asc',
+      });
+      expect(byAuthor.map((item) => item.authorName)).toEqual([
+        'An',
+        'Bảo',
+        'Bảo',
+      ]);
+
+      const byCollection = await service.list(trip(), OWNER, {
+        collectionId: 'col_1',
+      });
+      expect(byCollection.map((item) => item.id)).toEqual([
+        'mem_new',
+        'mem_old',
+      ]);
+    });
+
+    it('lets the author or owner update memory description and rejects other members', async () => {
+      const { service, memories, users } = build();
+      const target = memory({
+        id: 'mem_photo_1',
+        kind: MemoryKind.Photo,
+        photoId: 'p1',
+        authorId: MEMBER,
+        text: 'Mô tả cũ',
+      });
+      memories.findOne.mockResolvedValue(target);
+      memories.updateOne.mockResolvedValue({
+        ...target,
+        text: 'Mô tả mới đã sửa',
+      });
+      users.findById.mockResolvedValue(user(MEMBER, 'Minh'));
+
+      const updated = await service.update(trip(), MEMBER, 'mem_photo_1', {
+        text: 'Mô tả mới đã sửa',
+      });
+
+      expect(memories.updateOne).toHaveBeenCalledWith('trip-1', 'mem_photo_1', {
+        text: 'Mô tả mới đã sửa',
+      });
+      expect(updated.text).toBe('Mô tả mới đã sửa');
+      expect(updated.canEdit).toBe(true);
+
+      await expectApiError(
+        service.update(trip(), OUTSIDER, 'mem_photo_1', { text: 'Hack' }),
+        403,
+        'MEMORY_EDIT_FORBIDDEN',
+      );
     });
   });
 });

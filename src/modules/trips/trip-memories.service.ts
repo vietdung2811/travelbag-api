@@ -18,7 +18,12 @@ import {
   MemoryReactorResponseDto,
   MemoryResponseDto,
 } from './dto/memory-response.dto';
-import { MemoryRequestDto } from './dto/memory.dto';
+import {
+  MemoriesListQueryDto,
+  MemoryRequestDto,
+  MemorySortOption,
+  UpdateMemoryDto,
+} from './dto/memory.dto';
 import { ItineraryRepository } from './itinerary.repository';
 import { Trip } from './trip.schema';
 import { MemoryReaction, TripMemoryDocument } from './trip-memory.schema';
@@ -75,8 +80,27 @@ export class TripMemoriesService {
     @Optional() private readonly realtime?: RealtimeEventsService,
   ) {}
 
-  async list(trip: Trip, userId: string): Promise<MemoryResponseDto[]> {
-    const memories = await this.memories.listByTrip(trip.id);
+  async list(
+    trip: Trip,
+    userId: string,
+    query?: MemoriesListQueryDto,
+  ): Promise<MemoryResponseDto[]> {
+    const rawMemories = await this.memories.listByTrip(trip.id);
+    const collectionFilter = query?.collectionId?.trim() || null;
+    const authorFilter = query?.authorId?.trim() || null;
+    const memories = rawMemories.filter((entry) => {
+      if (
+        collectionFilter &&
+        (entry.collectionId ?? null) !== collectionFilter
+      ) {
+        return false;
+      }
+      if (authorFilter && entry.authorId !== authorFilter) {
+        return false;
+      }
+      return true;
+    });
+
     const authors = new Map<string, UserDocument>();
 
     for (const authorId of new Set(memories.map((memory) => memory.authorId))) {
@@ -91,7 +115,7 @@ export class TripMemoriesService {
       avatars.set(authorId, await this.avatarOf(author));
     }
 
-    return memories.map((memory) =>
+    const views = memories.map((memory) =>
       this.view(
         trip,
         memory,
@@ -100,6 +124,8 @@ export class TripMemoriesService {
         avatars.get(memory.authorId) ?? null,
       ),
     );
+
+    return this.sortViews(views, query?.sort ?? 'newest');
   }
 
   async add(
@@ -110,6 +136,8 @@ export class TripMemoriesService {
     const kind = input.kind as MemoryKind;
     const stopId = input.stopId?.trim() || null;
     const text = input.text?.trim() || null;
+    const collectionId = input.collectionId?.trim() || null;
+    const collectionTitle = input.collectionTitle?.trim() || null;
     const photoId = input.photoId?.trim() || null;
     const place = input.place ?? null;
     const location = input.location ?? null;
@@ -117,7 +145,9 @@ export class TripMemoriesService {
     if (
       !MEMORY_ID_PATTERN.test(input.id) ||
       !Object.values(MemoryKind).includes(kind) ||
-      (input.text?.length ?? 0) > 2000
+      (input.text?.length ?? 0) > 2000 ||
+      (collectionId?.length ?? 0) > 120 ||
+      (collectionTitle?.length ?? 0) > 200
     ) {
       throw new ApiError(
         400,
@@ -301,6 +331,8 @@ export class TripMemoriesService {
         stop && stop.provider === PlaceProvider.Google ? stop.placeId : null,
       dayDate: day?.date ?? null,
       text,
+      collectionId,
+      collectionTitle,
       photoId,
       captureLatitude: location?.latitude ?? null,
       captureLongitude: location?.longitude ?? null,
@@ -344,6 +376,29 @@ export class TripMemoriesService {
       memoryId: created.id,
       actorId: userId,
     });
+
+    if (kind === MemoryKind.Photo) {
+      const recipients = new Set<string>([
+        trip.ownerId,
+        ...(trip.members ?? []).map((member) => member.userId),
+      ]);
+      const albumTitle = collectionTitle
+        ? `${collectionTitle} (${trip.name})`
+        : trip.name;
+      const dedupeKey = collectionId
+        ? `photo-col:${collectionId}:${userId}`
+        : `photo:${created.id}`;
+      for (const recipientId of recipients) {
+        await this.notifications.dispatch({
+          recipientId,
+          actorId: userId,
+          kind: NotificationKind.TripPhotoAdded,
+          tripId: trip.id,
+          title: albumTitle,
+          dedupeKey,
+        });
+      }
+    }
 
     return this.view(
       trip,
@@ -469,6 +524,70 @@ export class TripMemoriesService {
     };
   }
 
+  async update(
+    trip: Trip,
+    userId: string,
+    memoryId: string,
+    input: UpdateMemoryDto,
+  ): Promise<MemoryResponseDto> {
+    const existing = await this.required(trip, memoryId);
+    if (existing.authorId !== userId && trip.ownerId !== userId) {
+      throw new ApiError(
+        403,
+        'MEMORY_EDIT_FORBIDDEN',
+        'You can only edit your own memories.',
+      );
+    }
+
+    const patch: {
+      text?: string | null;
+      collectionId?: string | null;
+      collectionTitle?: string | null;
+    } = {};
+
+    if (input.text !== undefined) {
+      const normalized = input.text === null ? null : input.text.trim() || null;
+      if (normalized && normalized.length > 2000) {
+        throw new ApiError(
+          400,
+          'INVALID_MEMORY',
+          'Keep memory text under 2,000 characters.',
+        );
+      }
+      if (existing.kind === MemoryKind.Note && !normalized) {
+        throw new ApiError(400, 'INVALID_MEMORY', 'Notes need non-empty text.');
+      }
+      patch.text = normalized;
+    }
+
+    if (input.collectionId !== undefined) {
+      patch.collectionId =
+        input.collectionId === null ? null : input.collectionId.trim() || null;
+    }
+
+    if (input.collectionTitle !== undefined) {
+      patch.collectionTitle =
+        input.collectionTitle === null
+          ? null
+          : input.collectionTitle.trim() || null;
+    }
+
+    const updated =
+      Object.keys(patch).length > 0
+        ? await this.memories.updateOne(trip.id, memoryId, patch)
+        : existing;
+
+    const target = updated ?? existing;
+    await this.realtime?.emitTripEvent(trip.id, 'memory:updated', {
+      tripId: trip.id,
+      memoryId,
+      actorId: userId,
+    });
+
+    const author = await this.findUser(target.authorId);
+    return this.view(trip, target, userId, author, await this.avatarOf(author));
+  }
+
   async remove(trip: Trip, userId: string, memoryId: string): Promise<void> {
     const memory = await this.memories.findOne(trip.id, memoryId);
     if (!memory) {
@@ -555,14 +674,18 @@ export class TripMemoriesService {
     return {
       id: memory.id,
       tripId: memory.tripId,
+      authorId: memory.authorId,
       authorName: author ? displayNameOf(author) : memory.authorName,
       isYou: memory.authorId === userId,
+      canEdit: memory.authorId === userId || trip.ownerId === userId,
       canDelete: memory.authorId === userId || trip.ownerId === userId,
       kind: memory.kind,
       stopId: memory.stopId ?? null,
       stopName: memory.stopName ?? null,
       dayDate: memory.dayDate ?? null,
       text: memory.text ?? null,
+      collectionId: memory.collectionId ?? null,
+      collectionTitle: memory.collectionTitle ?? null,
       hasPhoto: memory.photoId !== null,
       createdAt: memory.createdAt ?? new Date(),
       googlePlace: memory.stopProviderId !== null,
@@ -573,6 +696,44 @@ export class TripMemoriesService {
       latitude: coordinatesOnly ? memory.captureLatitude : null,
       longitude: coordinatesOnly ? memory.captureLongitude : null,
     };
+  }
+
+  private sortViews(
+    views: MemoryResponseDto[],
+    sort: MemorySortOption,
+  ): MemoryResponseDto[] {
+    const timeOf = (entry: MemoryResponseDto) =>
+      new Date(entry.createdAt).getTime();
+    const reactionCountOf = (entry: MemoryResponseDto) =>
+      entry.reactions.reduce((sum, item) => sum + item.count, 0);
+
+    return [...views].sort((left, right) => {
+      switch (sort) {
+        case 'oldest':
+          return timeOf(left) - timeOf(right);
+        case 'author_asc': {
+          const cmp = left.authorName.localeCompare(right.authorName, 'vi');
+          return cmp !== 0 ? cmp : timeOf(right) - timeOf(left);
+        }
+        case 'author_desc': {
+          const cmp = right.authorName.localeCompare(left.authorName, 'vi');
+          return cmp !== 0 ? cmp : timeOf(right) - timeOf(left);
+        }
+        case 'most_reacted': {
+          const diff = reactionCountOf(right) - reactionCountOf(left);
+          return diff !== 0 ? diff : timeOf(right) - timeOf(left);
+        }
+        case 'by_stop': {
+          const leftStop = left.stopName ?? '\uffff';
+          const rightStop = right.stopName ?? '\uffff';
+          const cmp = leftStop.localeCompare(rightStop, 'vi');
+          return cmp !== 0 ? cmp : timeOf(right) - timeOf(left);
+        }
+        case 'newest':
+        default:
+          return timeOf(right) - timeOf(left);
+      }
+    });
   }
 
   private reactions(

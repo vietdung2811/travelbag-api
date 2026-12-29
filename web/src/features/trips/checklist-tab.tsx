@@ -45,6 +45,32 @@ const CATEGORY_LABELS: Record<ChecklistCategory, string> = {
   other: 'Khác',
 };
 
+const MIN_QUANTITY = 1;
+const MAX_QUANTITY = 999;
+
+const validateChecklistQuantity = (
+  raw: string,
+): { value: number | null; error: string | null } => {
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return { value: null, error: 'Vui lòng nhập số lượng.' };
+  }
+  if (/^-?\d+[.,]\d+$/.test(trimmed)) {
+    return { value: null, error: 'Số lượng phải là số nguyên.' };
+  }
+  if (!/^-?\d+$/.test(trimmed)) {
+    return { value: null, error: 'Số lượng chỉ được chứa chữ số.' };
+  }
+  const parsed = Number.parseInt(trimmed, 10);
+  if (parsed < MIN_QUANTITY || parsed > MAX_QUANTITY) {
+    return {
+      value: null,
+      error: `Số lượng phải từ ${MIN_QUANTITY} đến ${MAX_QUANTITY}.`,
+    };
+  }
+  return { value: parsed, error: null };
+};
+
 const checklistErrorMessage = (error: unknown): string => {
   if (!(error instanceof ApiClientError)) {
     return 'Không thể cập nhật checklist lúc này. Vui lòng thử lại.';
@@ -66,7 +92,10 @@ export const ChecklistTab = ({ trip }: { trip: TripDetail }) => {
   const queryClient = useQueryClient();
 
   const canManage = trip.role === 'owner' || trip.role === 'editor';
-  const checklistKey = useMemo(() => ['trips', 'checklist', trip.id], [trip.id]);
+  const checklistKey = useMemo(
+    () => ['trips', 'checklist', trip.id],
+    [trip.id],
+  );
 
   const [viewFilter, setViewFilter] = useState<ViewFilter>('all');
   const [categoryFilter, setCategoryFilter] = useState<
@@ -74,15 +103,24 @@ export const ChecklistTab = ({ trip }: { trip: TripDetail }) => {
   >('all');
   const [newTitle, setNewTitle] = useState('');
   const [newCategory, setNewCategory] = useState<ChecklistCategory>('shared');
-  const [newQuantity, setNewQuantity] = useState(1);
+  const [newQuantityInput, setNewQuantityInput] = useState('1');
   const [newAssigneeId, setNewAssigneeId] = useState('');
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState('');
   const [editCategory, setEditCategory] = useState<ChecklistCategory>('other');
-  const [editQuantity, setEditQuantity] = useState(1);
+  const [editQuantityInput, setEditQuantityInput] = useState('1');
   const [editAssigneeId, setEditAssigneeId] = useState('');
   const [editVersion, setEditVersion] = useState(1);
+
+  const newQuantityValidation = useMemo(
+    () => validateChecklistQuantity(newQuantityInput),
+    [newQuantityInput],
+  );
+  const editQuantityValidation = useMemo(
+    () => validateChecklistQuantity(editQuantityInput),
+    [editQuantityInput],
+  );
 
   const [conflictMessage, setConflictMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -119,16 +157,16 @@ export const ChecklistTab = ({ trip }: { trip: TripDetail }) => {
   };
 
   const createMutation = useMutation({
-    mutationFn: () =>
+    mutationFn: (quantity: number) =>
       createChecklistItemApi(trip.id, {
         title: newTitle.trim(),
         category: newCategory,
-        quantity: newQuantity,
+        quantity,
         assigneeId: newAssigneeId || null,
       }),
     onSuccess: () => {
       setNewTitle('');
-      setNewQuantity(1);
+      setNewQuantityInput('1');
       setErrorMessage(null);
       setConflictMessage(null);
       void queryClient.invalidateQueries({ queryKey: checklistKey });
@@ -137,10 +175,8 @@ export const ChecklistTab = ({ trip }: { trip: TripDetail }) => {
   });
 
   const updateMutation = useMutation({
-    mutationFn: (params: {
-      itemId: string;
-      input: UpdateChecklistItemInput;
-    }) => updateChecklistItemApi(trip.id, params.itemId, params.input),
+    mutationFn: (params: { itemId: string; input: UpdateChecklistItemInput }) =>
+      updateChecklistItemApi(trip.id, params.itemId, params.input),
     onSuccess: () => {
       setEditingId(null);
       setErrorMessage(null);
@@ -162,18 +198,18 @@ export const ChecklistTab = ({ trip }: { trip: TripDetail }) => {
 
   const handleCreateSubmit = (event: FormEvent) => {
     event.preventDefault();
-    if (!newTitle.trim()) {
+    if (!newTitle.trim() || newQuantityValidation.value === null) {
       return;
     }
     setErrorMessage(null);
-    createMutation.mutate();
+    createMutation.mutate(newQuantityValidation.value);
   };
 
   const startEditing = (item: ChecklistItem) => {
     setEditingId(item.id);
     setEditTitle(item.title);
     setEditCategory(item.category);
-    setEditQuantity(item.quantity);
+    setEditQuantityInput(String(item.quantity));
     setEditAssigneeId(item.assigneeId ?? '');
     setEditVersion(item.version);
     setErrorMessage(null);
@@ -181,7 +217,7 @@ export const ChecklistTab = ({ trip }: { trip: TripDetail }) => {
 
   const handleEditSubmit = (event: FormEvent, itemId: string) => {
     event.preventDefault();
-    if (!editTitle.trim()) {
+    if (!editTitle.trim() || editQuantityValidation.value === null) {
       return;
     }
     updateMutation.mutate({
@@ -189,7 +225,7 @@ export const ChecklistTab = ({ trip }: { trip: TripDetail }) => {
       input: {
         title: editTitle.trim(),
         category: editCategory,
-        quantity: editQuantity,
+        quantity: editQuantityValidation.value,
         assigneeId: editAssigneeId || null,
         expectedVersion: editVersion,
       },
@@ -225,10 +261,14 @@ export const ChecklistTab = ({ trip }: { trip: TripDetail }) => {
   );
 
   const groupedItems = useMemo(() => {
-    const groups: Array<{ category: ChecklistCategory; items: ChecklistItem[] }> =
-      [];
+    const groups: Array<{
+      category: ChecklistCategory;
+      items: ChecklistItem[];
+    }> = [];
     for (const category of CATEGORY_ORDER) {
-      const matched = filteredItems.filter((item) => item.category === category);
+      const matched = filteredItems.filter(
+        (item) => item.category === category,
+      );
       if (matched.length > 0) {
         groups.push({ category, items: matched });
       }
@@ -238,38 +278,41 @@ export const ChecklistTab = ({ trip }: { trip: TripDetail }) => {
 
   return (
     <div className="space-y-5">
-      <section className="rounded-2xl border border-black/8 bg-white p-5">
+      <section className="tb-card rounded-2xl p-5">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
+          <div className="min-w-0">
             <div className="flex items-center gap-2">
               <ClipboardList
-                className="h-4 w-4 text-[#C2410C]"
-                strokeWidth={1.7}
+                className="size-4 shrink-0 text-accent"
+                strokeWidth={1.75}
+                aria-hidden="true"
               />
-              <h2 className="text-base font-semibold text-[#1A1917]">
+              <h2 className="text-base leading-[1.3] font-semibold text-balance text-ink">
                 Danh sách đồ chuẩn bị chung
               </h2>
             </div>
-            <p className="mt-1 text-xs text-[#78716C]">
+            <p className="mt-1 max-w-[66ch] text-xs leading-normal text-pretty text-ink-muted">
               {canManage
                 ? 'Thêm đồ cần mang, phân công cho từng thành viên và theo dõi tiến độ chuẩn bị của cả nhóm.'
                 : 'Vai trò Chỉ xem lịch trình: bạn có thể tick hoàn thành các mục được giao cho chính mình.'}
             </p>
           </div>
 
-          <div className="flex items-center gap-3">
-            <div className="text-right">
-              <p className="font-mono text-sm font-semibold text-[#1A1917] tabular-nums">
+          <div className="flex shrink-0 items-center gap-3">
+            <div className="text-end">
+              <p className="font-mono text-sm font-semibold text-ink tabular-nums">
                 {summary.checked}/{summary.total} mục
               </p>
-              <p className="font-mono text-[11px] text-[#78716C] tabular-nums">
+              <p className="font-mono text-[11px] text-ink-muted tabular-nums">
                 {progressPercent}% hoàn tất
               </p>
             </div>
-            <div className="h-2 w-24 overflow-hidden rounded-full bg-[#EFEDE6]">
+            <div className="h-2 w-24 overflow-hidden rounded-full bg-subtle">
               <div
-                className="h-full rounded-full bg-[#15803D] transition-[width] duration-200"
-                style={{ width: `${progressPercent}%` }}
+                className="h-full w-full origin-left rounded-full bg-success transition-transform duration-200 ease-out"
+                style={{
+                  transform: `scaleX(${Math.min(1, Math.max(0, progressPercent / 100))})`,
+                }}
               />
             </div>
           </div>
@@ -278,69 +321,91 @@ export const ChecklistTab = ({ trip }: { trip: TripDetail }) => {
         {canManage ? (
           <form
             onSubmit={handleCreateSubmit}
-            className="mt-5 grid grid-cols-1 gap-2.5 border-t border-black/6 pt-4 md:grid-cols-[1.6fr_0.9fr_0.45fr_1fr_auto]"
+            noValidate
+            className="mt-5 border-t border-black/6 pt-4"
           >
-            <input
-              type="text"
-              required
-              maxLength={160}
-              value={newTitle}
-              onChange={(event) => setNewTitle(event.target.value)}
-              placeholder="Tên vật dụng (vd: Sạc dự phòng, Hộ chiếu...)"
-              aria-label="Tên vật dụng"
-              className="rounded-lg border border-black/12 bg-white px-3 py-2 text-sm text-[#1A1917] placeholder:text-[#78716C] focus:border-[#C2410C] focus:outline-none focus:ring-2 focus:ring-[#C2410C]/20"
-            />
+            <div className="grid grid-cols-1 gap-2.5 md:grid-cols-[minmax(0,1.6fr)_minmax(0,0.9fr)_minmax(0,0.55fr)_minmax(0,1fr)_auto]">
+              <input
+                type="text"
+                required
+                maxLength={160}
+                value={newTitle}
+                onChange={(event) => setNewTitle(event.target.value)}
+                placeholder="Tên vật dụng (vd: Sạc dự phòng, Hộ chiếu…)"
+                aria-label="Tên vật dụng"
+                className="rounded-lg border border-black/15 bg-surface px-3 py-2 text-base text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20 sm:text-sm"
+              />
 
-            <select
-              aria-label="Nhóm vật dụng"
-              value={newCategory}
-              onChange={(event) =>
-                setNewCategory(event.target.value as ChecklistCategory)
-              }
-              className="rounded-lg border border-black/12 bg-white px-3 py-2 text-sm text-[#1A1917] focus:border-[#C2410C] focus:outline-none"
-            >
-              {CATEGORY_ORDER.map((category) => (
-                <option key={category} value={category}>
-                  {CATEGORY_LABELS[category]}
-                </option>
-              ))}
-            </select>
+              <select
+                aria-label="Nhóm vật dụng"
+                value={newCategory}
+                onChange={(event) =>
+                  setNewCategory(event.target.value as ChecklistCategory)
+                }
+                className="rounded-lg border border-black/15 bg-surface px-3 py-2 text-base text-ink focus:border-accent focus:outline-none sm:text-sm"
+              >
+                {CATEGORY_ORDER.map((category) => (
+                  <option key={category} value={category}>
+                    {CATEGORY_LABELS[category]}
+                  </option>
+                ))}
+              </select>
 
-            <input
-              type="number"
-              min={1}
-              max={999}
-              value={newQuantity}
-              onChange={(event) =>
-                setNewQuantity(Math.max(1, Number(event.target.value) || 1))
-              }
-              aria-label="Số lượng"
-              className="rounded-lg border border-black/12 bg-white px-3 py-2 font-mono text-sm text-[#1A1917] tabular-nums focus:border-[#C2410C] focus:outline-none"
-            />
+              <input
+                type="text"
+                inputMode="numeric"
+                value={newQuantityInput}
+                onChange={(event) => setNewQuantityInput(event.target.value)}
+                aria-label="Số lượng"
+                aria-invalid={Boolean(newQuantityValidation.error)}
+                className={`rounded-lg border bg-surface px-3 py-2 font-mono text-base text-ink tabular-nums focus:outline-none sm:text-sm ${
+                  newQuantityValidation.error
+                    ? 'border-danger focus:border-danger focus:ring-2 focus:ring-danger/20'
+                    : 'border-black/15 focus:border-accent'
+                }`}
+              />
 
-            <select
-              aria-label="Người phụ trách"
-              value={newAssigneeId}
-              onChange={(event) => setNewAssigneeId(event.target.value)}
-              className="rounded-lg border border-black/12 bg-white px-3 py-2 text-sm text-[#1A1917] focus:border-[#C2410C] focus:outline-none"
-            >
-              <option value="">Chưa giao ai</option>
-              {members.map((member) => (
-                <option key={member.userId} value={member.userId}>
-                  {member.name}
-                  {member.isYou ? ' (Bạn)' : ''}
-                </option>
-              ))}
-            </select>
+              <select
+                aria-label="Người phụ trách"
+                value={newAssigneeId}
+                onChange={(event) => setNewAssigneeId(event.target.value)}
+                className="rounded-lg border border-black/15 bg-surface px-3 py-2 text-base text-ink focus:border-accent focus:outline-none sm:text-sm"
+              >
+                <option value="">Chưa giao ai</option>
+                {members.map((member) => (
+                  <option key={member.userId} value={member.userId}>
+                    {member.name}
+                    {member.isYou ? ' (Bạn)' : ''}
+                  </option>
+                ))}
+              </select>
 
-            <button
-              type="submit"
-              disabled={createMutation.isPending}
-              className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#C2410C] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#9A3412] disabled:opacity-60"
-            >
-              <Plus className="h-4 w-4" strokeWidth={1.8} />
-              <span>Thêm</span>
-            </button>
+              <button
+                type="submit"
+                disabled={
+                  createMutation.isPending ||
+                  Boolean(newQuantityValidation.error)
+                }
+                className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-accent py-2 ps-3.5 pe-4 text-sm font-medium text-white transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                <Plus
+                  className="size-4 shrink-0"
+                  strokeWidth={2}
+                  absoluteStrokeWidth
+                  aria-hidden="true"
+                />
+                <span>Thêm</span>
+              </button>
+            </div>
+            {newQuantityValidation.error ? (
+              <p
+                role="alert"
+                data-testid="new-quantity-error"
+                className="mt-1.5 text-xs text-danger"
+              >
+                {newQuantityValidation.error}
+              </p>
+            ) : null}
           </form>
         ) : null}
 
@@ -363,10 +428,10 @@ export const ChecklistTab = ({ trip }: { trip: TripDetail }) => {
                 key={option.id}
                 type="button"
                 onClick={() => setViewFilter(option.id)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+                className={`rounded-lg px-3 py-1.5 text-xs font-medium tabular-nums transition-colors ${
                   viewFilter === option.id
-                    ? 'bg-[#1A1917] text-white'
-                    : 'bg-[#F7F6F2] text-[#57534E] hover:bg-[#EFEDE6] hover:text-[#1A1917]'
+                    ? 'bg-ink text-white'
+                    : 'bg-paper text-ink-secondary hover:bg-subtle hover:text-ink'
                 }`}
               >
                 {option.label}
@@ -378,11 +443,9 @@ export const ChecklistTab = ({ trip }: { trip: TripDetail }) => {
             aria-label="Lọc theo nhóm"
             value={categoryFilter}
             onChange={(event) =>
-              setCategoryFilter(
-                event.target.value as ChecklistCategory | 'all',
-              )
+              setCategoryFilter(event.target.value as ChecklistCategory | 'all')
             }
-            className="rounded-lg border border-black/12 bg-white px-2.5 py-1.5 text-xs text-[#1A1917] focus:border-[#C2410C] focus:outline-none"
+            className="rounded-lg border border-black/15 bg-surface px-2.5 py-1.5 text-base text-ink focus:border-accent focus:outline-none sm:text-xs"
           >
             <option value="all">Tất cả nhóm đồ</option>
             {CATEGORY_ORDER.map((category) => (
@@ -397,10 +460,14 @@ export const ChecklistTab = ({ trip }: { trip: TripDetail }) => {
       {conflictMessage ? (
         <div
           role="alert"
-          className="flex flex-col items-start justify-between gap-3 rounded-xl border border-[#C2410C]/30 bg-[#FFF7ED] px-4 py-3 text-sm text-[#9A3412] sm:flex-row sm:items-center"
+          className="flex flex-col items-start justify-between gap-3 rounded-xl border border-accent/30 bg-accent-soft px-4 py-3 text-sm text-accent-hover sm:flex-row sm:items-center"
         >
           <div className="flex items-start gap-2">
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.7} />
+            <AlertCircle
+              className="mt-0.5 size-4 shrink-0"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
             <span>{conflictMessage}</span>
           </div>
           <button
@@ -409,9 +476,13 @@ export const ChecklistTab = ({ trip }: { trip: TripDetail }) => {
               setConflictMessage(null);
               void refetch();
             }}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#C2410C] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#9A3412]"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-accent py-1.5 ps-2.5 pe-3 text-xs font-medium text-white transition-colors hover:bg-accent-hover"
           >
-            <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.7} />
+            <RefreshCw
+              className="size-3.5 shrink-0"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
             <span>Tải bản mới nhất</span>
           </button>
         </div>
@@ -420,16 +491,20 @@ export const ChecklistTab = ({ trip }: { trip: TripDetail }) => {
       {errorMessage ? (
         <div
           role="alert"
-          className="flex items-center justify-between gap-2 rounded-xl border border-[#B91C1C]/20 bg-[#FEF2F2] px-4 py-3 text-sm text-[#B91C1C]"
+          className="flex items-center justify-between gap-2 rounded-xl border border-danger/20 bg-danger-soft px-4 py-3 text-sm text-danger"
         >
           <div className="flex items-center gap-2">
-            <AlertCircle className="h-4 w-4 shrink-0" strokeWidth={1.6} />
+            <AlertCircle
+              className="size-4 shrink-0"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
             <span>{errorMessage}</span>
           </div>
           <button
             type="button"
             onClick={() => setErrorMessage(null)}
-            className="text-xs font-medium underline"
+            className="text-xs font-medium underline [text-underline-position:from-font] decoration-from-font"
           >
             Đóng
           </button>
@@ -437,28 +512,28 @@ export const ChecklistTab = ({ trip }: { trip: TripDetail }) => {
       ) : null}
 
       {isLoading ? (
-        <div className="rounded-2xl border border-black/8 bg-white p-6 text-sm text-[#78716C]">
+        <div className="tb-card rounded-2xl p-6 text-sm text-ink-muted">
           Đang tải danh sách đồ chuẩn bị
         </div>
       ) : isError ? (
-        <div className="flex items-center gap-3 rounded-2xl border border-[#B91C1C]/20 bg-[#FEF2F2] p-5 text-sm text-[#B91C1C]">
+        <div className="flex items-center gap-3 rounded-2xl border border-danger/20 bg-danger-soft p-5 text-sm text-danger">
           <span>Không tải được checklist.</span>
           <button
             type="button"
             onClick={() => void refetch()}
-            className="underline"
+            className="underline [text-underline-position:from-font] decoration-from-font"
           >
             Thử lại
           </button>
         </div>
       ) : groupedItems.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-black/12 bg-white p-10 text-center">
-          <p className="text-sm font-medium text-[#1A1917]">
+        <div className="rounded-2xl border border-dashed border-black/15 bg-surface p-10 text-center">
+          <p className="text-sm font-medium text-ink">
             {items.length === 0
               ? 'Chưa có vật dụng nào trong checklist'
               : 'Không có mục nào khớp bộ lọc hiện tại'}
           </p>
-          <p className="mt-1 text-xs text-[#78716C]">
+          <p className="mx-auto mt-1 max-w-[48ch] text-xs leading-normal text-pretty text-ink-muted">
             {items.length === 0
               ? canManage
                 ? 'Thêm vật dụng đầu tiên ở khung phía trên để phân công cho cả nhóm.'
@@ -469,15 +544,12 @@ export const ChecklistTab = ({ trip }: { trip: TripDetail }) => {
       ) : (
         <div className="space-y-4">
           {groupedItems.map((group) => (
-            <section
-              key={group.category}
-              className="rounded-2xl border border-black/8 bg-white p-5"
-            >
+            <section key={group.category} className="tb-card rounded-2xl p-5">
               <div className="flex items-center justify-between border-b border-black/6 pb-2.5">
-                <h3 className="text-sm font-semibold text-[#1A1917]">
+                <h3 className="text-sm font-semibold text-ink">
                   {CATEGORY_LABELS[group.category]}
                 </h3>
-                <span className="font-mono text-xs text-[#78716C] tabular-nums">
+                <span className="font-mono text-xs text-ink-muted tabular-nums">
                   {group.items.filter((item) => item.checked).length}/
                   {group.items.length}
                 </span>
@@ -495,81 +567,107 @@ export const ChecklistTab = ({ trip }: { trip: TripDetail }) => {
                       <li key={item.id} className="py-3 first:pt-0 last:pb-0">
                         <form
                           onSubmit={(event) => handleEditSubmit(event, item.id)}
-                          className="grid grid-cols-1 gap-2 md:grid-cols-[1.5fr_0.9fr_0.45fr_1fr_auto]"
+                          noValidate
+                          className="space-y-1.5"
                         >
-                          <input
-                            type="text"
-                            required
-                            maxLength={160}
-                            value={editTitle}
-                            onChange={(event) =>
-                              setEditTitle(event.target.value)
-                            }
-                            aria-label="Sửa tên vật dụng"
-                            className="rounded-lg border border-black/15 bg-white px-2.5 py-1.5 text-sm text-[#1A1917] focus:border-[#C2410C] focus:outline-none"
-                          />
-                          <select
-                            aria-label="Sửa nhóm vật dụng"
-                            value={editCategory}
-                            onChange={(event) =>
-                              setEditCategory(
-                                event.target.value as ChecklistCategory,
-                              )
-                            }
-                            className="rounded-lg border border-black/15 bg-white px-2.5 py-1.5 text-xs text-[#1A1917] focus:border-[#C2410C] focus:outline-none"
-                          >
-                            {CATEGORY_ORDER.map((category) => (
-                              <option key={category} value={category}>
-                                {CATEGORY_LABELS[category]}
-                              </option>
-                            ))}
-                          </select>
-                          <input
-                            type="number"
-                            min={1}
-                            max={999}
-                            value={editQuantity}
-                            onChange={(event) =>
-                              setEditQuantity(
-                                Math.max(1, Number(event.target.value) || 1),
-                              )
-                            }
-                            aria-label="Sửa số lượng"
-                            className="rounded-lg border border-black/15 bg-white px-2.5 py-1.5 font-mono text-xs text-[#1A1917] tabular-nums focus:border-[#C2410C] focus:outline-none"
-                          />
-                          <select
-                            aria-label="Sửa người phụ trách"
-                            value={editAssigneeId}
-                            onChange={(event) =>
-                              setEditAssigneeId(event.target.value)
-                            }
-                            className="rounded-lg border border-black/15 bg-white px-2.5 py-1.5 text-xs text-[#1A1917] focus:border-[#C2410C] focus:outline-none"
-                          >
-                            <option value="">Chưa giao ai</option>
-                            {members.map((member) => (
-                              <option key={member.userId} value={member.userId}>
-                                {member.name}
-                                {member.isYou ? ' (Bạn)' : ''}
-                              </option>
-                            ))}
-                          </select>
-                          <div className="flex items-center gap-1.5">
-                            <button
-                              type="submit"
-                              disabled={updateMutation.isPending}
-                              className="rounded-lg bg-[#1A1917] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#1A1917]/90 disabled:opacity-60"
+                          <div className="grid grid-cols-1 gap-2 md:grid-cols-[minmax(0,1.5fr)_minmax(0,0.9fr)_minmax(0,0.55fr)_minmax(0,1fr)_auto]">
+                            <input
+                              type="text"
+                              required
+                              maxLength={160}
+                              value={editTitle}
+                              onChange={(event) =>
+                                setEditTitle(event.target.value)
+                              }
+                              aria-label="Sửa tên vật dụng"
+                              className="rounded-lg border border-black/15 bg-surface px-2.5 py-1.5 text-base text-ink focus:border-accent focus:outline-none sm:text-sm"
+                            />
+                            <select
+                              aria-label="Sửa nhóm vật dụng"
+                              value={editCategory}
+                              onChange={(event) =>
+                                setEditCategory(
+                                  event.target.value as ChecklistCategory,
+                                )
+                              }
+                              className="rounded-lg border border-black/15 bg-surface px-2.5 py-1.5 text-base text-ink focus:border-accent focus:outline-none sm:text-xs"
                             >
-                              Lưu
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setEditingId(null)}
-                              aria-label="Hủy sửa"
-                              className="rounded-lg border border-black/12 p-1.5 text-[#57534E] hover:bg-[#F7F6F2]"
+                              {CATEGORY_ORDER.map((category) => (
+                                <option key={category} value={category}>
+                                  {CATEGORY_LABELS[category]}
+                                </option>
+                              ))}
+                            </select>
+                            <input
+                              type="text"
+                              inputMode="numeric"
+                              value={editQuantityInput}
+                              onChange={(event) =>
+                                setEditQuantityInput(event.target.value)
+                              }
+                              aria-label="Sửa số lượng"
+                              aria-invalid={Boolean(
+                                editQuantityValidation.error,
+                              )}
+                              className={`rounded-lg border bg-surface px-2.5 py-1.5 font-mono text-base text-ink tabular-nums focus:outline-none sm:text-xs ${
+                                editQuantityValidation.error
+                                  ? 'border-danger focus:border-danger'
+                                  : 'border-black/15 focus:border-accent'
+                              }`}
+                            />
+                            <select
+                              aria-label="Sửa người phụ trách"
+                              value={editAssigneeId}
+                              onChange={(event) =>
+                                setEditAssigneeId(event.target.value)
+                              }
+                              className="rounded-lg border border-black/15 bg-surface px-2.5 py-1.5 text-base text-ink focus:border-accent focus:outline-none sm:text-xs"
                             >
-                              <X className="h-3.5 w-3.5" strokeWidth={1.7} />
-                            </button>
+                              <option value="">Chưa giao ai</option>
+                              {members.map((member) => (
+                                <option
+                                  key={member.userId}
+                                  value={member.userId}
+                                >
+                                  {member.name}
+                                  {member.isYou ? ' (Bạn)' : ''}
+                                </option>
+                              ))}
+                            </select>
+                            <div className="flex shrink-0 items-center gap-1.5">
+                              <button
+                                type="submit"
+                                disabled={
+                                  updateMutation.isPending ||
+                                  Boolean(editQuantityValidation.error)
+                                }
+                                className="rounded-lg bg-ink px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-ink/90 disabled:cursor-not-allowed disabled:opacity-60"
+                              >
+                                Lưu
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setEditingId(null)}
+                                aria-label="Hủy sửa"
+                                className="rounded-lg border border-black/12 p-1.5 text-ink-secondary hover:bg-paper"
+                              >
+                                <X
+                                  className="size-3.5 shrink-0"
+                                  strokeWidth={1.75}
+                                  aria-hidden="true"
+                                />
+                              </button>
+                            </div>
                           </div>
+                          {editQuantityValidation.error ? (
+                            <p
+                              role="alert"
+                              data-testid="edit-quantity-error"
+                              className="text-xs text-danger"
+                            >
+                              {editQuantityValidation.error}
+                            </p>
+                          ) : null}
                         </form>
                       </li>
                     );
@@ -603,46 +701,54 @@ export const ChecklistTab = ({ trip }: { trip: TripDetail }) => {
                               },
                             })
                           }
-                          className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors ${
+                          className={`mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-md border transition-colors ${
                             item.checked
-                              ? 'border-[#15803D] bg-[#15803D] text-white'
+                              ? 'border-success bg-success text-white'
                               : canToggle
-                                ? 'border-black/25 bg-white hover:border-[#C2410C]'
-                                : 'cursor-not-allowed border-black/12 bg-[#F7F6F2] opacity-55'
+                                ? 'border-black/25 bg-surface hover:border-accent'
+                                : 'cursor-not-allowed border-black/12 bg-paper opacity-55'
                           }`}
                         >
                           {item.checked ? (
-                            <Check className="h-3.5 w-3.5" strokeWidth={2.4} />
+                            <Check
+                              className="size-3.5 shrink-0"
+                              strokeWidth={2.25}
+                              aria-hidden="true"
+                            />
                           ) : null}
                         </button>
 
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
                             <span
-                              className={`text-sm font-medium ${
+                              className={`text-sm font-medium break-words ${
                                 item.checked
-                                  ? 'text-[#78716C] line-through'
-                                  : 'text-[#1A1917]'
+                                  ? 'text-ink-muted line-through'
+                                  : 'text-ink'
                               }`}
                             >
                               {item.title}
                             </span>
                             {item.quantity > 1 ? (
-                              <span className="rounded bg-[#EFEDE6] px-1.5 py-0.5 font-mono text-[11px] text-[#57534E] tabular-nums">
+                              <span className="shrink-0 rounded bg-subtle px-1.5 py-0.5 font-mono text-[11px] whitespace-nowrap text-ink-secondary tabular-nums">
                                 ×{item.quantity}
                               </span>
                             ) : null}
                           </div>
 
-                          <div className="mt-1 flex flex-wrap items-center gap-2.5 text-xs text-[#78716C]">
+                          <div className="mt-1 flex flex-wrap items-center gap-2.5 text-xs text-ink-muted">
                             <span
                               className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 ${
                                 assignedToMe
-                                  ? 'bg-[#FFF7ED] font-medium text-[#9A3412]'
-                                  : 'bg-[#F7F6F2] text-[#57534E]'
+                                  ? 'bg-accent-soft font-medium text-accent-hover'
+                                  : 'bg-paper text-ink-secondary'
                               }`}
                             >
-                              <User className="h-3 w-3" strokeWidth={1.6} />
+                              <User
+                                className="size-3 shrink-0"
+                                strokeWidth={1.6}
+                                aria-hidden="true"
+                              />
                               <span>
                                 {item.assigneeName
                                   ? assignedToMe
@@ -664,18 +770,26 @@ export const ChecklistTab = ({ trip }: { trip: TripDetail }) => {
                             type="button"
                             onClick={() => startEditing(item)}
                             aria-label={`Sửa ${item.title}`}
-                            className="rounded-md p-1.5 text-[#78716C] transition-colors hover:bg-[#F7F6F2] hover:text-[#1A1917]"
+                            className="rounded-md p-1.5 text-ink-muted transition-colors hover:bg-paper hover:text-ink"
                           >
-                            <Pencil className="h-3.5 w-3.5" strokeWidth={1.6} />
+                            <Pencil
+                              className="size-3.5 shrink-0"
+                              strokeWidth={1.6}
+                              aria-hidden="true"
+                            />
                           </button>
                           <button
                             type="button"
                             disabled={deleteMutation.isPending}
                             onClick={() => deleteMutation.mutate(item.id)}
                             aria-label={`Xóa ${item.title}`}
-                            className="rounded-md p-1.5 text-[#78716C] transition-colors hover:bg-[#FEF2F2] hover:text-[#B91C1C]"
+                            className="rounded-md p-1.5 text-ink-muted transition-colors hover:bg-danger-soft hover:text-danger"
                           >
-                            <Trash2 className="h-3.5 w-3.5" strokeWidth={1.6} />
+                            <Trash2
+                              className="size-3.5 shrink-0"
+                              strokeWidth={1.6}
+                              aria-hidden="true"
+                            />
                           </button>
                         </div>
                       ) : null}

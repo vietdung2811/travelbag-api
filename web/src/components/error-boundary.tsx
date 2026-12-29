@@ -27,22 +27,34 @@ export class ErrorBoundary extends Component<Props, State> {
     }
 
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#F7F6F2] p-6 text-[#1A1917]">
-        <div className="w-full max-w-md rounded-2xl border border-black/8 bg-white p-6">
-          <div className="flex items-center gap-2 text-[#B91C1C]">
-            <AlertCircle className="h-5 w-5 shrink-0" strokeWidth={1.7} />
-            <h1 className="text-base font-semibold">Đã xảy ra lỗi giao diện</h1>
+      <div className="flex min-h-dvh items-center justify-center bg-paper p-6 text-ink">
+        <div className="tb-card w-full max-w-md rounded-2xl p-6">
+          <div className="flex items-center gap-2 text-danger">
+            <AlertCircle
+              className="size-5 shrink-0"
+              strokeWidth={1.75}
+              absoluteStrokeWidth
+              aria-hidden="true"
+            />
+            <h1 className="text-base leading-[1.3] font-semibold text-balance">
+              Đã xảy ra lỗi giao diện
+            </h1>
           </div>
-          <p className="mt-2 text-sm text-[#57534E]">
+          <p className="mt-2 max-w-[60ch] text-sm leading-normal text-pretty text-ink-secondary">
             Sự cố đã được ghi nhận. Bạn có thể tải lại trang để tiếp tục lập kế
             hoạch chuyến đi mà không mất dữ liệu đã lưu.
           </p>
           <button
             type="button"
             onClick={() => window.location.reload()}
-            className="mt-5 inline-flex items-center gap-1.5 rounded-lg bg-[#C2410C] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#9A3412]"
+            className="mt-5 inline-flex items-center gap-1.5 rounded-lg bg-accent py-2 ps-3.5 pe-4 text-sm font-medium text-white transition-colors hover:bg-accent-hover"
           >
-            <RefreshCw className="h-4 w-4" strokeWidth={1.7} />
+            <RefreshCw
+              className="size-4 shrink-0"
+              strokeWidth={1.75}
+              absoluteStrokeWidth
+              aria-hidden="true"
+            />
             <span>Tải lại trang</span>
           </button>
         </div>

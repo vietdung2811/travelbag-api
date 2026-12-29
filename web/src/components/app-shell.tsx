@@ -2,6 +2,7 @@ import { Compass, LogOut } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../features/auth/auth-store';
+import { NotificationBell } from '../features/notifications/notification-bell';
 
 export const AppShell = ({ children }: { children: ReactNode }) => {
   const { user, logout } = useAuth();
@@ -13,41 +14,50 @@ export const AppShell = ({ children }: { children: ReactNode }) => {
   };
 
   return (
-    <div className="min-h-screen bg-[#F7F6F2] text-[#1A1917]">
-      <header className="sticky top-0 z-20 border-b border-black/8 bg-[#F7F6F2]/95 backdrop-blur-xs">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:px-6">
-          <div className="flex items-center gap-6">
-            <Link to="/trips" className="flex items-center gap-2.5">
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#C2410C] text-white">
-                <Compass className="h-4 w-4" strokeWidth={1.7} />
+    <div className="min-h-dvh bg-paper text-ink">
+      <header className="sticky top-0 z-20 border-b border-black/8 bg-paper/95 backdrop-blur-xs">
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+          <div className="flex min-w-0 items-center gap-6">
+            <Link to="/trips" className="flex shrink-0 items-center gap-2.5">
+              <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-accent text-white">
+                <Compass
+                  className="size-4 shrink-0"
+                  strokeWidth={2}
+                  absoluteStrokeWidth
+                  aria-hidden="true"
+                />
               </span>
-              <span className="text-sm font-semibold tracking-tight text-[#1A1917]">
-                TravelBag
-              </span>
+              <span className="text-sm font-semibold text-ink">TravelBag</span>
             </Link>
 
             <nav aria-label="Điều hướng chính" className="hidden sm:flex">
               <Link
                 to="/trips"
-                className="rounded-md px-2.5 py-1.5 text-sm font-medium text-[#1A1917] transition-colors hover:bg-black/5"
+                className="rounded-lg px-2.5 py-1.5 text-sm font-medium text-ink transition-colors hover:bg-black/5"
               >
                 Chuyến đi
               </Link>
             </nav>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex shrink-0 items-center gap-3">
+            <NotificationBell />
             {user ? (
-              <span className="hidden max-w-[220px] truncate text-xs text-[#57534E] sm:inline">
+              <span className="hidden max-w-[220px] truncate text-xs text-ink-secondary sm:inline">
                 {user.email}
               </span>
             ) : null}
             <button
               type="button"
               onClick={handleLogout}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-black/10 bg-white px-3 py-1.5 text-xs font-medium text-[#1A1917] transition-colors hover:bg-[#EFEDE6]"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-black/10 bg-surface py-1.5 ps-2.5 pe-3 text-xs font-medium text-ink transition-colors hover:bg-subtle"
             >
-              <LogOut className="h-3.5 w-3.5 text-[#57534E]" strokeWidth={1.6} />
+              <LogOut
+                className="size-3.5 shrink-0 text-ink-secondary"
+                strokeWidth={1.75}
+                absoluteStrokeWidth
+                aria-hidden="true"
+              />
               <span>Đăng xuất</span>
             </button>
           </div>

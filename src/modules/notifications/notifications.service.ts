@@ -2,6 +2,7 @@ import { Injectable, Logger, Optional } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import { isValidObjectId } from 'mongoose';
 import { ApiError } from '../../common/errors/api-error';
+import { RealtimeEventsService } from '../realtime/realtime.events';
 import { displayNameOf } from '../users/user-names';
 import { UsersRepository } from '../users/users.repository';
 import {
@@ -50,6 +51,7 @@ export class NotificationsService {
     private readonly repository: NotificationsRepository,
     private readonly users: UsersRepository,
     @Optional() private readonly queue?: NotificationsQueue,
+    @Optional() private readonly realtime?: RealtimeEventsService,
   ) {}
 
   async dispatch(input: DispatchNotificationInput): Promise<boolean> {
@@ -76,7 +78,7 @@ export class NotificationsService {
       return false;
     }
 
-    return this.repository.insertOnce({
+    const inserted = await this.repository.insertOnce({
       eventId: stableEventId(input),
       recipientId: input.recipientId,
       actorId: input.actorId,
@@ -86,6 +88,23 @@ export class NotificationsService {
       title: input.title ?? null,
       order: Date.now(),
     });
+
+    if (inserted && this.realtime) {
+      const actor = isValidObjectId(input.actorId)
+        ? await this.users.findById(input.actorId)
+        : null;
+      const actorName = displayNameOf(actor);
+      await this.realtime.emitUserEvent(input.recipientId, 'notification:new', {
+        kind: input.kind,
+        tripId: input.tripId ?? null,
+        postId: input.postId ?? null,
+        title: input.title ?? null,
+        actorName,
+        message: this.formatMessage(input.kind, actorName, input.title ?? null),
+      });
+    }
+
+    return inserted;
   }
 
   async list(
@@ -220,7 +239,13 @@ export class NotificationsService {
     if (
       row.kind === NotificationKind.MemoryReaction ||
       row.kind === NotificationKind.FriendCheckin ||
-      row.kind === NotificationKind.ChecklistAssigned
+      row.kind === NotificationKind.ChecklistAssigned ||
+      row.kind === NotificationKind.ItineraryDayFinalized ||
+      row.kind === NotificationKind.TripExpenseAdded ||
+      row.kind === NotificationKind.TripPhotoAdded ||
+      row.kind === NotificationKind.ChangeRequestCreated ||
+      row.kind === NotificationKind.ChangeRequestApproved ||
+      row.kind === NotificationKind.ChangeRequestRejected
     ) {
       if (!row.tripId) {
         return false;
@@ -282,6 +307,18 @@ export class NotificationsService {
         return `${actorName} used your itinerary${suffix}`;
       case NotificationKind.ChecklistAssigned:
         return `${actorName} assigned you a checklist item${suffix}`;
+      case NotificationKind.ItineraryDayFinalized:
+        return `${actorName} finalized the itinerary${suffix}`;
+      case NotificationKind.TripExpenseAdded:
+        return `${actorName} added a new expense${suffix}`;
+      case NotificationKind.TripPhotoAdded:
+        return `${actorName} uploaded new photos to${suffix || ' a trip'}`;
+      case NotificationKind.ChangeRequestCreated:
+        return `${actorName} proposed an itinerary change in${suffix || ' a trip'}`;
+      case NotificationKind.ChangeRequestApproved:
+        return `${actorName} approved your itinerary proposal in${suffix || ' a trip'}`;
+      case NotificationKind.ChangeRequestRejected:
+        return `${actorName} rejected your itinerary proposal in${suffix || ' a trip'}`;
     }
   }
 }

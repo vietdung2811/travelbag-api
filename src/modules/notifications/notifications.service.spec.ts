@@ -1,6 +1,7 @@
 import { Types } from 'mongoose';
 import { ApiError } from '../../common/errors/api-error';
 import { TripRole } from '../../shared/enums/trip-role.enum';
+import { RealtimeEventsService } from '../realtime/realtime.events';
 import { TripDocument } from '../trips/trip.schema';
 import { UserDocument } from '../users/user.schema';
 import { UsersRepository } from '../users/users.repository';
@@ -329,6 +330,43 @@ describe('NotificationsService', () => {
         updatedCount: 6,
         unreadCount: 0,
       });
+    });
+
+    it('emits realtime notification:new when a new notification is persisted and supports new trip kinds', async () => {
+      const { repository, users } = build();
+      const emitUserEvent = jest.fn().mockResolvedValue(undefined);
+      const realtime = {
+        emitUserEvent,
+      } as unknown as RealtimeEventsService;
+      const service = new NotificationsService(
+        repository as unknown as NotificationsRepository,
+        users as unknown as UsersRepository,
+        undefined,
+        realtime,
+      );
+
+      repository.insertOnce.mockResolvedValue(true);
+      users.findById.mockResolvedValue(userRow(ACTOR, 'Dũng'));
+
+      await service.persist({
+        recipientId: RECIPIENT,
+        actorId: ACTOR,
+        kind: NotificationKind.ItineraryDayFinalized,
+        tripId: 'trip-1',
+        title: 'Đà Lạt — Ngày 1',
+        dedupeKey: 'day-finalize:day-1:v2',
+      });
+
+      expect(emitUserEvent).toHaveBeenCalledWith(
+        RECIPIENT,
+        'notification:new',
+        expect.objectContaining({
+          kind: NotificationKind.ItineraryDayFinalized,
+          tripId: 'trip-1',
+          actorName: 'Dũng',
+          title: 'Đà Lạt — Ngày 1',
+        }),
+      );
     });
   });
 });

@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { TripAccessGuard } from '../../common/guards/trip-access.guard';
+import { NotificationsModule } from '../notifications/notifications.module';
 import { TripsModule } from '../trips/trips.module';
 import { UsersModule } from '../users/users.module';
 import { ExpensesController } from './expenses.controller';
@@ -13,6 +14,7 @@ import { TripSettlement, TripSettlementSchema } from './trip-settlement.schema';
   imports: [
     TripsModule,
     UsersModule,
+    NotificationsModule,
     MongooseModule.forFeature([
       { name: TripExpense.name, schema: TripExpenseSchema },
       { name: TripSettlement.name, schema: TripSettlementSchema },

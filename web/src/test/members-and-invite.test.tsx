@@ -50,7 +50,10 @@ const renderMembersTab = (role: TripDetail['role']) => {
       >
         <MemoryRouter initialEntries={['/trips/trip-1']}>
           <Routes>
-            <Route path="/trips/:tripId" element={<MembersTab trip={makeTrip(role)} />} />
+            <Route
+              path="/trips/:tripId"
+              element={<MembersTab trip={makeTrip(role)} />}
+            />
             <Route path="/trips" element={<div>Trips list</div>} />
           </Routes>
         </MemoryRouter>
@@ -88,49 +91,54 @@ describe('MembersTab and InvitePage', () => {
       invitationExpiresAt: null,
     };
 
-    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
-      const url = typeof input === 'string' ? input : input.toString();
-      const method = init?.method ?? 'GET';
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation((input, init) => {
+        const url = typeof input === 'string' ? input : input.toString();
+        const method = init?.method ?? 'GET';
 
-      if (url.endsWith('/v1/trips/trip-1/members') && method === 'GET') {
-        return Promise.resolve(jsonResponse(membersPayload));
-      }
-      if (url.endsWith('/v1/trips/trip-1/members') && method === 'POST') {
-        return Promise.resolve(
-          jsonResponse(
-            {
-              userId: 'u3',
-              name: 'An',
-              role: 'editor',
-              joinedAt: '2026-12-18T00:00:00.000Z',
-              isYou: false,
-            },
-            201,
-          ),
-        );
-      }
-      if (url.endsWith('/v1/trips/trip-1/members/u2') && method === 'PATCH') {
-        return Promise.resolve(new Response(null, { status: 204 }));
-      }
-      if (url.endsWith('/v1/trips/trip-1/invitation') && method === 'POST') {
-        return Promise.resolve(
-          jsonResponse(
-            {
-              token: 'tok_abc123',
-              expiresAt: '2026-12-25T00:00:00.000Z',
-            },
-            201,
-          ),
-        );
-      }
-      return Promise.resolve(jsonResponse({}));
-    });
+        if (url.endsWith('/v1/trips/trip-1/members') && method === 'GET') {
+          return Promise.resolve(jsonResponse(membersPayload));
+        }
+        if (url.endsWith('/v1/trips/trip-1/members') && method === 'POST') {
+          return Promise.resolve(
+            jsonResponse(
+              {
+                userId: 'u3',
+                name: 'An',
+                role: 'editor',
+                joinedAt: '2026-12-18T00:00:00.000Z',
+                isYou: false,
+              },
+              201,
+            ),
+          );
+        }
+        if (url.endsWith('/v1/trips/trip-1/members/u2') && method === 'PATCH') {
+          return Promise.resolve(new Response(null, { status: 204 }));
+        }
+        if (url.endsWith('/v1/trips/trip-1/invitation') && method === 'POST') {
+          return Promise.resolve(
+            jsonResponse(
+              {
+                token: 'tok_abc123',
+                expiresAt: '2026-12-25T00:00:00.000Z',
+              },
+              201,
+            ),
+          );
+        }
+        return Promise.resolve(jsonResponse({}));
+      });
 
     renderMembersTab('owner');
 
     expect(await screen.findByText('Minh')).toBeInTheDocument();
 
-    await user.type(screen.getByLabelText('Email người được mời'), 'an@travelbag.app');
+    await user.type(
+      screen.getByLabelText('Email người được mời'),
+      'an@travelbag.app',
+    );
     await user.selectOptions(
       screen.getByLabelText('Chọn quyền cho thành viên mới'),
       'editor',
@@ -147,7 +155,10 @@ describe('MembersTab and InvitePage', () => {
       );
     });
 
-    await user.selectOptions(screen.getByLabelText('Vai trò của Minh'), 'editor');
+    await user.selectOptions(
+      screen.getByLabelText('Vai trò của Minh'),
+      'editor',
+    );
 
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledWith(
@@ -162,7 +173,9 @@ describe('MembersTab and InvitePage', () => {
     await user.click(screen.getByRole('button', { name: 'Tạo link mời' }));
 
     const linkInput = await screen.findByLabelText('Liên kết mời');
-    expect(linkInput).toHaveValue(`${window.location.origin}/invite/tok_abc123`);
+    expect(linkInput).toHaveValue(
+      `${window.location.origin}/invite/tok_abc123`,
+    );
   });
 
   it('hides owner controls and shows leave trip button for non-owner members', async () => {
@@ -192,8 +205,12 @@ describe('MembersTab and InvitePage', () => {
     renderMembersTab('member');
 
     expect(await screen.findByText('Minh')).toBeInTheDocument();
-    expect(screen.queryByLabelText('Email người được mời')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Tạo link mời' })).not.toBeInTheDocument();
+    expect(
+      screen.queryByLabelText('Email người được mời'),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Tạo link mời' }),
+    ).not.toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: 'Rời chuyến đi' }),
     ).toBeInTheDocument();
@@ -241,7 +258,10 @@ describe('MembersTab and InvitePage', () => {
           <MemoryRouter initialEntries={['/invite/tok_join1']}>
             <Routes>
               <Route path="/invite/:token" element={<InvitePage />} />
-              <Route path="/trips/:tripId" element={<div>Đã vào chuyến đi</div>} />
+              <Route
+                path="/trips/:tripId"
+                element={<div>Đã vào chuyến đi</div>}
+              />
             </Routes>
           </MemoryRouter>
         </AuthContext.Provider>
@@ -249,7 +269,9 @@ describe('MembersTab and InvitePage', () => {
     );
 
     expect(await screen.findByText('Phú Quốc 4 ngày')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Tham gia chuyến đi' }));
+    await user.click(
+      screen.getByRole('button', { name: 'Tham gia chuyến đi' }),
+    );
 
     expect(await screen.findByText('Đã vào chuyến đi')).toBeInTheDocument();
   });

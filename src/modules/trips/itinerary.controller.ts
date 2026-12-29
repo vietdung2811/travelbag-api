@@ -15,6 +15,8 @@ import {
   ApiParam,
   ApiTags,
 } from '@nestjs/swagger';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import type { AuthUser } from '../../common/decorators/current-user.decorator';
 import { TripRoles } from '../../common/decorators/trip-roles.decorator';
 import { TripAccessGuard } from '../../common/guards/trip-access.guard';
 import type { AuthenticatedRequest } from '../../common/types/authenticated-request';
@@ -41,10 +43,11 @@ export class ItineraryController {
   })
   add(
     @Req() request: AuthenticatedRequest,
+    @CurrentUser() user: AuthUser,
     @Param('dayId') dayId: string,
     @Body() input: AddTripPlaceDto,
   ) {
-    return this.itinerary.addPlace(request.trip!, dayId, input);
+    return this.itinerary.addPlace(request.trip!, dayId, input, user.id);
   }
 
   @Patch(':placeId')
@@ -55,11 +58,18 @@ export class ItineraryController {
   })
   update(
     @Req() request: AuthenticatedRequest,
+    @CurrentUser() user: AuthUser,
     @Param('dayId') dayId: string,
     @Param('placeId') placeId: string,
     @Body() input: UpdateTripPlaceDto,
   ) {
-    return this.itinerary.updatePlace(request.trip!, dayId, placeId, input);
+    return this.itinerary.updatePlace(
+      request.trip!,
+      dayId,
+      placeId,
+      input,
+      user.id,
+    );
   }
 
   @Delete(':placeId')
@@ -69,6 +79,7 @@ export class ItineraryController {
   })
   remove(
     @Req() request: AuthenticatedRequest,
+    @CurrentUser() user: AuthUser,
     @Param('dayId') dayId: string,
     @Param('placeId') placeId: string,
     @Body() input: RemoveTripPlaceDto,
@@ -78,6 +89,7 @@ export class ItineraryController {
       dayId,
       placeId,
       input.expectedVersion,
+      user.id,
     );
   }
 
@@ -89,6 +101,7 @@ export class ItineraryController {
   })
   reorder(
     @Req() request: AuthenticatedRequest,
+    @CurrentUser() user: AuthUser,
     @Param('dayId') dayId: string,
     @Body() input: ReorderPlacesDto,
   ) {
@@ -97,6 +110,7 @@ export class ItineraryController {
       dayId,
       input.placeIds,
       input.expectedVersion,
+      user.id,
     );
   }
 }

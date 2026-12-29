@@ -53,7 +53,9 @@ export const ItineraryMap = ({
   const locatedStops = useMemo(
     () =>
       stops.filter(
-        (item): item is MapStop & {
+        (
+          item,
+        ): item is MapStop & {
           place: TripPlace & { latitude: number; longitude: number };
         } =>
           typeof item.place.latitude === 'number' &&
@@ -175,15 +177,19 @@ export const ItineraryMap = ({
   }, [selectedPlaceId]);
 
   return (
-    <div className="relative h-full w-full overflow-hidden rounded-2xl border border-black/10 bg-[#EFEDE6]">
+    <div className="tb-card relative h-full w-full overflow-hidden rounded-2xl bg-subtle">
       <div
         ref={containerRef}
         aria-label="Bản đồ lịch trình chuyến đi"
         className="h-full w-full"
       />
       {locatedStops.length === 0 ? (
-        <div className="pointer-events-none absolute inset-x-4 bottom-4 z-10 flex items-center gap-2 rounded-xl border border-black/10 bg-white/95 px-3.5 py-2.5 text-xs text-[#57534E] shadow-xs">
-          <MapPin className="h-4 w-4 shrink-0 text-[#C2410C]" strokeWidth={1.6} />
+        <div className="tb-popover pointer-events-none absolute inset-x-4 bottom-4 z-10 flex items-center gap-2 rounded-xl bg-surface/95 px-3.5 py-2.5 text-xs leading-normal text-pretty text-ink-secondary backdrop-blur-xs">
+          <MapPin
+            className="size-4 shrink-0 text-accent"
+            strokeWidth={1.75}
+            aria-hidden="true"
+          />
           <span>
             Thêm địa điểm có toạ độ (qua Google Places hoặc nhập vĩ độ/kinh độ)
             để hiển thị tuyến đường trên bản đồ.

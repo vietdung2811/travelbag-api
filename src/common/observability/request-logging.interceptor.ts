@@ -41,43 +41,50 @@ export class RequestLoggingInterceptor implements NestInterceptor {
     response.setHeader('X-App-Version', this.appVersion);
 
     const started = process.hrtime.bigint();
+    let logged = false;
 
-    return next.handle().pipe(
-      finalize(() => {
-        if (!this.jsonLogs) {
-          return;
-        }
-        const routeObj = request.route as { path?: string } | undefined;
-        const route =
-          routeObj?.path !== undefined
-            ? `${request.baseUrl}${routeObj.path}`
-            : request.path;
-        if (route === '/metrics') {
-          return;
-        }
-        const durationMs =
-          Math.round(
-            (Number(process.hrtime.bigint() - started) / 1_000_000) * 100,
-          ) / 100;
+    const emitLog = () => {
+      if (logged || !this.jsonLogs) {
+        return;
+      }
+      logged = true;
+      const routeObj = request.route as { path?: string } | undefined;
+      const route =
+        routeObj?.path !== undefined
+          ? `${request.baseUrl}${routeObj.path}`
+          : request.path;
+      if (route === '/metrics') {
+        return;
+      }
+      const durationMs =
+        Math.round(
+          (Number(process.hrtime.bigint() - started) / 1_000_000) * 100,
+        ) / 100;
 
-        const record = {
-          level:
-            response.statusCode >= 500
-              ? 'error'
-              : response.statusCode >= 400
-                ? 'warn'
-                : 'info',
-          ts: new Date().toISOString(),
-          requestId,
-          method: request.method,
-          route,
-          statusCode: response.statusCode,
-          durationMs,
-          userId: request.user?.id ?? null,
-          appVersion: this.appVersion,
-        };
-        process.stdout.write(`${JSON.stringify(record)}\n`);
-      }),
-    );
+      const record = {
+        level:
+          response.statusCode >= 500
+            ? 'error'
+            : response.statusCode >= 400
+              ? 'warn'
+              : 'info',
+        ts: new Date().toISOString(),
+        requestId,
+        method: request.method,
+        route,
+        statusCode: response.statusCode,
+        durationMs,
+        userId: request.user?.id ?? null,
+        appVersion: this.appVersion,
+      };
+      process.stdout.write(`${JSON.stringify(record)}\n`);
+    };
+
+    if (typeof response.once === 'function') {
+      response.once('finish', emitLog);
+      return next.handle();
+    }
+
+    return next.handle().pipe(finalize(emitLog));
   }
 }

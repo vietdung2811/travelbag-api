@@ -7,8 +7,8 @@ export const ProtectedRoute = () => {
 
   if (isLoading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#F7F6F2] text-sm text-[#57534E]">
-        Đang khôi phục phiên đăng nhập
+      <div className="flex min-h-dvh items-center justify-center bg-paper text-sm text-ink-secondary">
+        Đang khôi phục phiên đăng nhập…
       </div>
     );
   }
