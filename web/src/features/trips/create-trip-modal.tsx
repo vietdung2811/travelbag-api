@@ -1,7 +1,8 @@
 import { AlertCircle, X } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { ApiClientError } from '../../lib/api-client';
 import { buildCreateTripPayload, todayIsoDate } from '../../lib/trip-utils';
+import { useDialogFocus } from '../../lib/use-dialog-focus';
 import type { CreateTripInput } from '../../types/api';
 
 export const CreateTripModal = ({
@@ -21,6 +22,9 @@ export const CreateTripModal = ({
   const [note, setNote] = useState('');
   const [requireApproval, setRequireApproval] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  useDialogFocus({ open, containerRef: dialogRef, onClose });
 
   if (!open) {
     return null;
@@ -68,7 +72,11 @@ export const CreateTripModal = ({
       aria-labelledby="create-trip-title"
       className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4"
     >
-      <div className="tb-popover max-h-[90dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-2xl p-6">
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        className="tb-popover max-h-[90dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-2xl p-6 focus:outline-none"
+      >
         <div className="flex items-center justify-between gap-2 border-b border-black/8 pb-4">
           <h2
             id="create-trip-title"
