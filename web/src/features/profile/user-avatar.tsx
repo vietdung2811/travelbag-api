@@ -13,8 +13,8 @@ const SIZE_CLASSES: Record<AvatarSize, string> = {
 const TINT_CLASSES = [
   'bg-accent-soft text-accent-hover',
   'bg-success-soft text-success',
-  'bg-warning-soft text-warning',
   'bg-subtle text-ink-secondary',
+  'bg-paper text-ink',
 ] as const;
 
 const getInitials = (name: string): string => {
