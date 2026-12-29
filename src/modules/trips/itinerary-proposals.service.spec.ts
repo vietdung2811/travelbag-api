@@ -106,6 +106,8 @@ const build = () => {
     create: jest.fn(),
     listByDay: jest.fn(),
     findOne: jest.fn(),
+    findPendingByProposer: jest.fn().mockResolvedValue([]),
+    deleteByIds: jest.fn().mockResolvedValue(0),
     setVote: jest.fn(),
     updateStatus: jest.fn(),
     deleteByTrip: jest.fn(),
@@ -139,6 +141,8 @@ const build = () => {
       create: jest.Mock;
       listByDay: jest.Mock;
       findOne: jest.Mock;
+      findPendingByProposer: jest.Mock;
+      deleteByIds: jest.Mock;
       setVote: jest.Mock;
       updateStatus: jest.Mock;
     },
@@ -309,6 +313,80 @@ describe('ItineraryProposalsService', () => {
         }),
       ]),
     );
+  });
+
+  it('replaces earlier pending proposals on the same place and retracts old notifications', async () => {
+    const { service, proposalsRepo, notifications } = build();
+    const olderUpdate = makeProposal({
+      id: 'cr_old_edit',
+      action: ChangeRequestAction.PlaceUpdated,
+      payload: { placeId: 'stop-1', updates: { startTime: '09:00' } },
+    });
+    const unrelatedAdd = makeProposal({
+      id: 'cr_other_add',
+      action: ChangeRequestAction.PlaceAdded,
+      payload: { name: 'Chợ đêm Đà Lạt' },
+    });
+    proposalsRepo.findPendingByProposer.mockResolvedValue([
+      olderUpdate,
+      unrelatedAdd,
+    ]);
+    proposalsRepo.deleteByIds.mockResolvedValue(1);
+    proposalsRepo.create.mockImplementation((entry: Record<string, unknown>) =>
+      Promise.resolve(
+        makeProposal({
+          ...entry,
+          status: ChangeRequestStatus.Pending,
+        }),
+      ),
+    );
+
+    const created = await service.create(sampleTrip(), 'day-1', EDITOR, {
+      action: ChangeRequestAction.PlaceUpdated,
+      payload: { placeId: 'stop-1', updates: { startTime: '10:00' } },
+      baseVersion: 2,
+    });
+
+    expect(created.supersededCount).toBe(1);
+    expect(proposalsRepo.deleteByIds).toHaveBeenCalledWith('trip-1', 'day-1', [
+      'cr_old_edit',
+    ]);
+    expect(notifications.retract).toHaveBeenCalledWith(
+      expect.arrayContaining([
+        expect.objectContaining({
+          recipientId: OWNER,
+          actorId: EDITOR,
+          dedupeKey: 'proposal-created:cr_old_edit',
+        }),
+      ]),
+    );
+    expect(notifications.dispatch).toHaveBeenCalled();
+  });
+
+  it('replaces earlier pending reorder proposals from the same user so only the latest order is sent', async () => {
+    const { service, proposalsRepo, notifications } = build();
+    proposalsRepo.findPendingByProposer.mockResolvedValue([
+      makeProposal({
+        id: 'cr_old_reorder',
+        action: ChangeRequestAction.PlacesReordered,
+        payload: { placeIds: ['stop-1'] },
+      }),
+    ]);
+    proposalsRepo.create.mockImplementation((entry: Record<string, unknown>) =>
+      Promise.resolve(makeProposal(entry)),
+    );
+
+    const created = await service.create(sampleTrip(), 'day-1', EDITOR, {
+      action: ChangeRequestAction.PlacesReordered,
+      payload: { placeIds: ['stop-1'] },
+      baseVersion: 2,
+    });
+
+    expect(created.supersededCount).toBe(1);
+    expect(proposalsRepo.deleteByIds).toHaveBeenCalledWith('trip-1', 'day-1', [
+      'cr_old_reorder',
+    ]);
+    expect(notifications.retract).toHaveBeenCalled();
   });
 
   it('blocks direct ItineraryService edits by non-owners when requireApproval is enabled', async () => {

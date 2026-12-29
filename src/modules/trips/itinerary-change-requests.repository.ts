@@ -54,6 +54,40 @@ export class ItineraryChangeRequestsRepository {
     return this.model.findOne({ tripId, dayId, id }).exec();
   }
 
+  findPendingByProposer(
+    tripId: string,
+    dayId: string,
+    proposerId: string,
+  ): Promise<ItineraryChangeRequestDocument[]> {
+    return this.model
+      .find({
+        tripId,
+        dayId,
+        proposerId,
+        status: ChangeRequestStatus.Pending,
+      })
+      .exec();
+  }
+
+  async deleteByIds(
+    tripId: string,
+    dayId: string,
+    ids: string[],
+  ): Promise<number> {
+    if (ids.length === 0) {
+      return 0;
+    }
+    const result = await this.model
+      .deleteMany({
+        tripId,
+        dayId,
+        id: { $in: ids },
+        status: ChangeRequestStatus.Pending,
+      })
+      .exec();
+    return result.deletedCount ?? 0;
+  }
+
   async setVote(
     tripId: string,
     dayId: string,

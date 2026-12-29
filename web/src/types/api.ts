@@ -441,6 +441,7 @@ export type DayChangeProposal = {
   reviewNote: string | null;
   reviewedAt: string | null;
   createdAt: string;
+  supersededCount?: number;
 };
 
 export type ApproveProposalResponse = {

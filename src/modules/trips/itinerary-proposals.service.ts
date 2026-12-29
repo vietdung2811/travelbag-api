@@ -65,6 +65,42 @@ export class ItineraryProposalsService {
     const proposerName = await this.resolveUserName(userId);
     const id = `cr_${randomUUID().replace(/-/g, '').slice(0, 16)}`;
 
+    const existingPending = this.proposals.findPendingByProposer
+      ? await this.proposals.findPendingByProposer(trip.id, day.dayId, userId)
+      : [];
+    const superseded = existingPending.filter((item) =>
+      this.isSupersededBy(item, input.action, input.payload),
+    );
+
+    const recipients = Array.from(
+      new Set<string>([
+        trip.ownerId,
+        ...(trip.members ?? []).map((member) => member.userId),
+      ]),
+    );
+
+    if (superseded.length > 0) {
+      await this.proposals.deleteByIds?.(
+        trip.id,
+        day.dayId,
+        superseded.map((item) => item.id),
+      );
+
+      if (this.notifications) {
+        await this.notifications.retract(
+          superseded.flatMap((oldProposal) =>
+            recipients.map((recipientId) => ({
+              recipientId,
+              actorId: userId,
+              kind: NotificationKind.ChangeRequestCreated,
+              tripId: trip.id,
+              dedupeKey: `proposal-created:${oldProposal.id}`,
+            })),
+          ),
+        );
+      }
+    }
+
     const created = await this.proposals.create({
       id,
       tripId: trip.id,
@@ -86,10 +122,6 @@ export class ItineraryProposalsService {
     });
 
     if (this.notifications) {
-      const recipients = new Set<string>([
-        trip.ownerId,
-        ...(trip.members ?? []).map((member) => member.userId),
-      ]);
       for (const recipientId of recipients) {
         await this.notifications.dispatch({
           recipientId,
@@ -102,7 +134,10 @@ export class ItineraryProposalsService {
       }
     }
 
-    return this.toResponse(trip, created, userId);
+    return {
+      ...this.toResponse(trip, created, userId),
+      supersededCount: superseded.length,
+    };
   }
 
   async vote(
@@ -315,6 +350,65 @@ export class ItineraryProposalsService {
         })),
       );
     }
+  }
+
+  private isSupersededBy(
+    existing: ItineraryChangeRequestDocument,
+    nextAction: ChangeRequestAction,
+    nextPayload: Record<string, unknown>,
+  ): boolean {
+    if (nextAction === ChangeRequestAction.PlacesReordered) {
+      return existing.action === ChangeRequestAction.PlacesReordered;
+    }
+
+    if (
+      nextAction === ChangeRequestAction.PlaceUpdated ||
+      nextAction === ChangeRequestAction.PlaceRemoved
+    ) {
+      if (
+        existing.action !== ChangeRequestAction.PlaceUpdated &&
+        existing.action !== ChangeRequestAction.PlaceRemoved
+      ) {
+        return false;
+      }
+      const existingPlaceId =
+        typeof existing.payload?.placeId === 'string'
+          ? existing.payload.placeId.trim()
+          : '';
+      const nextPlaceId =
+        typeof nextPayload.placeId === 'string'
+          ? nextPayload.placeId.trim()
+          : '';
+      return Boolean(existingPlaceId) && existingPlaceId === nextPlaceId;
+    }
+
+    if (nextAction === ChangeRequestAction.PlaceAdded) {
+      if (existing.action !== ChangeRequestAction.PlaceAdded) {
+        return false;
+      }
+      const existingProviderId =
+        typeof existing.payload?.providerPlaceId === 'string'
+          ? existing.payload.providerPlaceId.trim()
+          : '';
+      const nextProviderId =
+        typeof nextPayload.providerPlaceId === 'string'
+          ? nextPayload.providerPlaceId.trim()
+          : '';
+      if (existingProviderId && nextProviderId) {
+        return existingProviderId === nextProviderId;
+      }
+      const existingName =
+        typeof existing.payload?.name === 'string'
+          ? existing.payload.name.trim().toLowerCase()
+          : '';
+      const nextName =
+        typeof nextPayload.name === 'string'
+          ? nextPayload.name.trim().toLowerCase()
+          : '';
+      return Boolean(existingName) && existingName === nextName;
+    }
+
+    return false;
   }
 
   private async applyProposal(

@@ -619,7 +619,7 @@ export const TripDetailPage = () => {
         payload: params.payload,
         baseVersion: params.baseVersion,
       }),
-    onSuccess: (_created, variables) => {
+    onSuccess: (created, variables) => {
       setConflictMessage(null);
       setActionError(null);
       setProposalsOpen(true);
@@ -627,7 +627,9 @@ export const TripDetailPage = () => {
         queryKey: ['trips', 'day-proposals', tripId, variables.dayId],
       });
       toast.success(
-        'Đã gửi đề xuất chỉnh sửa để cả nhóm bình chọn và chủ chuyến đi duyệt.',
+        created.supersededCount && created.supersededCount > 0
+          ? 'Đã cập nhật đề xuất mới nhất thay cho bản cũ đang chờ duyệt.'
+          : 'Đã gửi đề xuất chỉnh sửa để cả nhóm bình chọn và chủ chuyến đi duyệt.',
       );
     },
     onError: handleMutationError,
