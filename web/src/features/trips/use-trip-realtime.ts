@@ -89,6 +89,12 @@ export const useTripRealtime = (tripId: string | undefined) => {
       });
     };
 
+    const handleBookingUpdated = () => {
+      void queryClient.invalidateQueries({
+        queryKey: ['trips', 'bookings', tripId],
+      });
+    };
+
     const handleMemoryUpdated = () => {
       void queryClient.invalidateQueries({
         queryKey: ['trips', 'memories', tripId],
@@ -110,6 +116,7 @@ export const useTripRealtime = (tripId: string | undefined) => {
     socket.on('itinerary:updated', handleItineraryUpdated);
     socket.on('checklist:updated', handleChecklistUpdated);
     socket.on('expense:updated', handleExpenseUpdated);
+    socket.on('booking:updated', handleBookingUpdated);
     socket.on('memory:updated', handleMemoryUpdated);
     socket.on('media:ready', handleMediaReady);
 
@@ -122,6 +129,7 @@ export const useTripRealtime = (tripId: string | undefined) => {
       socket.off('itinerary:updated', handleItineraryUpdated);
       socket.off('checklist:updated', handleChecklistUpdated);
       socket.off('expense:updated', handleExpenseUpdated);
+      socket.off('booking:updated', handleBookingUpdated);
       socket.off('memory:updated', handleMemoryUpdated);
       socket.off('media:ready', handleMediaReady);
       socket.disconnect();

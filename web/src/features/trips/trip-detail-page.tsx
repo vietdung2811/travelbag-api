@@ -35,6 +35,7 @@ import {
   RefreshCw,
   Route,
   ShieldCheck,
+  Ticket,
   Unlock,
   Users,
   Waypoints,
@@ -78,6 +79,7 @@ import type {
   UpdateTripPlaceInput,
 } from '../../types/api';
 import { useAuth } from '../auth/auth-store';
+import { fetchTripBookingsApi } from './bookings-api';
 import { DayTabWeatherChip, DayWeatherStrip } from './day-weather-badge';
 import { EditTripModal } from './edit-trip-modal';
 import type { MapStop } from './itinerary-map';
@@ -88,6 +90,9 @@ import { RouteOptimizeModal } from './route-optimize-modal';
 import { SortableStopCard } from './sortable-stop-card';
 import { fetchTripWeatherApi } from './weather-api';
 
+const BookingsTab = lazy(() =>
+  import('./bookings-tab').then((m) => ({ default: m.BookingsTab })),
+);
 const ChecklistTab = lazy(() =>
   import('./checklist-tab').then((m) => ({ default: m.ChecklistTab })),
 );
@@ -148,7 +153,7 @@ import {
 import { useTripRealtime } from './use-trip-realtime';
 
 type WorkspaceTab =
-  'itinerary' | 'photos' | 'checklist' | 'expenses' | 'members';
+  'itinerary' | 'bookings' | 'photos' | 'checklist' | 'expenses' | 'members';
 
 const DAYS_PER_PAGE = 5;
 const PLACES_PER_PAGE = 5;
@@ -159,6 +164,7 @@ const WORKSPACE_TABS: Array<{
   ready: boolean;
 }> = [
   { id: 'itinerary', label: 'Lịch trình & Bản đồ', ready: true },
+  { id: 'bookings', label: 'Vé & Đặt chỗ', ready: true },
   { id: 'photos', label: 'Ảnh', ready: true },
   { id: 'checklist', label: 'Checklist', ready: true },
   { id: 'expenses', label: 'Chia tiền', ready: true },
@@ -198,6 +204,9 @@ export const TripDetailPage = () => {
   const toast = useToast();
 
   const [activeTab, setActiveTab] = useState<WorkspaceTab>('itinerary');
+  const [highlightedBookingId, setHighlightedBookingId] = useState<
+    string | null
+  >(null);
   const [selectedDayId, setSelectedDayId] = useState<string>('');
   const [dayPage, setDayPage] = useState(1);
   const [placesPage, setPlacesPage] = useState(1);
@@ -331,6 +340,25 @@ export const TripDetailPage = () => {
   const pendingProposalCount = Array.isArray(pendingProposalsData)
     ? pendingProposalsData.length
     : 0;
+
+  const { data: rawTripBookings } = useQuery({
+    queryKey: ['trips', 'bookings', tripId],
+    queryFn: () =>
+      fetchWithOfflineFallback(user?.id, `trip-bookings:${tripId}`, () =>
+        fetchTripBookingsApi(tripId),
+      ),
+    enabled: Boolean(trip),
+    retry: false,
+  });
+  const activeDayBookings = useMemo(() => {
+    if (!activeDay?.date || !Array.isArray(rawTripBookings)) {
+      return [];
+    }
+    return rawTripBookings.filter(
+      (booking) =>
+        booking.status !== 'cancelled' && booking.startDate === activeDay.date,
+    );
+  }, [rawTripBookings, activeDay?.date]);
 
   const locationBias = useMemo(() => {
     const searchPool = [
@@ -1379,6 +1407,47 @@ export const TripDetailPage = () => {
                         <DayWeatherStrip summary={activeDayWeather} />
                       ) : null}
 
+                      {activeDayBookings.length > 0 ? (
+                        <div
+                          data-testid="day-bookings-strip"
+                          className="flex flex-wrap items-center gap-1.5 rounded-xl bg-subtle/60 px-3 py-2 text-xs"
+                        >
+                          <span className="inline-flex shrink-0 items-center gap-1 font-medium text-ink-secondary">
+                            <Ticket
+                              className="size-3.5 shrink-0 text-accent"
+                              strokeWidth={1.5}
+                              aria-hidden="true"
+                            />
+                            <span>Vé trong ngày:</span>
+                          </span>
+                          {activeDayBookings.map((booking) => (
+                            <button
+                              key={booking.id}
+                              type="button"
+                              onClick={() => {
+                                setHighlightedBookingId(booking.id);
+                                setActiveTab('bookings');
+                              }}
+                              className="inline-flex max-w-full items-center gap-1.5 rounded-lg bg-surface px-2.5 py-1 text-xs text-ink shadow-2xs transition-colors hover:text-accent"
+                            >
+                              <span className="max-w-[160px] truncate font-medium">
+                                {booking.title}
+                              </span>
+                              {booking.startTime ? (
+                                <span className="shrink-0 font-mono text-[11px] text-ink-muted tabular-nums">
+                                  {booking.startTime}
+                                </span>
+                              ) : null}
+                              {booking.confirmationCode ? (
+                                <span className="shrink-0 rounded bg-accent-soft px-1.5 py-0.5 font-mono text-[10px] font-semibold text-accent-hover tabular-nums">
+                                  {booking.confirmationCode}
+                                </span>
+                              ) : null}
+                            </button>
+                          ))}
+                        </div>
+                      ) : null}
+
                       {proposalsOpen ? (
                         <Suspense fallback={<InlinePanelFallback />}>
                           <DayProposalsPanel
@@ -1820,6 +1889,13 @@ export const TripDetailPage = () => {
                   </div>
                 </div>
               </>
+            ) : activeTab === 'bookings' ? (
+              <Suspense fallback={<TabPanelFallback />}>
+                <BookingsTab
+                  trip={trip}
+                  highlightedBookingId={highlightedBookingId}
+                />
+              </Suspense>
             ) : activeTab === 'photos' ? (
               <Suspense fallback={<TabPanelFallback />}>
                 <PhotosTab trip={trip} />

@@ -54,9 +54,8 @@ export class R2Service {
     return `photos/${this.ownerHash(ownerId)}/${mediaId}/processed/${leaseId}`;
   }
 
-  async presignPut(
-    ownerId: string,
-    mediaId: string,
+  async presignPutKey(
+    key: string,
     contentType: string,
     expiresInSeconds: number,
   ): Promise<string> {
@@ -66,7 +65,7 @@ export class R2Service {
         this.signer(),
         new PutObjectCommand({
           Bucket: this.config.bucket,
-          Key: this.uploadKey(ownerId, mediaId),
+          Key: key,
           ContentType: contentType,
         }),
         { expiresIn: expiresInSeconds },
@@ -74,6 +73,19 @@ export class R2Service {
     } catch (error) {
       throw this.storageError(error);
     }
+  }
+
+  async presignPut(
+    ownerId: string,
+    mediaId: string,
+    contentType: string,
+    expiresInSeconds: number,
+  ): Promise<string> {
+    return this.presignPutKey(
+      this.uploadKey(ownerId, mediaId),
+      contentType,
+      expiresInSeconds,
+    );
   }
 
   async presignGet(key: string, expiresInSeconds: number): Promise<string> {
@@ -88,12 +100,12 @@ export class R2Service {
     }
   }
 
-  async head(ownerId: string, mediaId: string): Promise<StoredObject | null> {
+  async headKey(key: string): Promise<StoredObject | null> {
     try {
       const response = await this.s3().send(
         new HeadObjectCommand({
           Bucket: this.config.bucket,
-          Key: this.uploadKey(ownerId, mediaId),
+          Key: key,
         }),
       );
       return {
@@ -107,6 +119,10 @@ export class R2Service {
       }
       throw this.storageError(error);
     }
+  }
+
+  async head(ownerId: string, mediaId: string): Promise<StoredObject | null> {
+    return this.headKey(this.uploadKey(ownerId, mediaId));
   }
 
   async download(
@@ -204,6 +220,13 @@ export class R2Service {
         `Could not store cached object ${key}: ${this.messageOf(error)}`,
       );
     }
+  }
+
+  async deleteObjectKey(key: string): Promise<void> {
+    if (!this.enabled) {
+      return;
+    }
+    await this.deleteKey(key);
   }
 
   async deleteMedia(

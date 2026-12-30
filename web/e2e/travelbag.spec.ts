@@ -627,6 +627,10 @@ const setupAuthenticatedMocks = async (page: Page) => {
       return fulfillJson(route, []);
     }
 
+    if (path === '/v1/trips/trip-1/bookings' && method === 'GET') {
+      return fulfillJson(route, []);
+    }
+
     return fulfillJson(route, { message: `Unhandled ${method} ${path}` }, 404);
   });
 

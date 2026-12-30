@@ -3,6 +3,7 @@ export type RealtimeEventName =
   | 'itinerary:updated'
   | 'checklist:updated'
   | 'expense:updated'
+  | 'booking:updated'
   | 'memory:updated'
   | 'media:ready'
   | 'presence:updated'

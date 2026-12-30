@@ -651,3 +651,86 @@ export type CreateSettlementInput = {
   amountMinor: number;
   note?: string | null;
 };
+
+export type BookingType =
+  'flight' | 'hotel' | 'train' | 'car' | 'ticket' | 'other';
+
+export type BookingStatus = 'confirmed' | 'pending' | 'cancelled';
+
+export type BookingAttachment = {
+  id: string;
+  fileName: string;
+  contentType: string;
+  sizeBytes: number;
+  uploadedBy: string;
+  uploadedAt: string;
+};
+
+export type TripBooking = {
+  id: string;
+  tripId: string;
+  type: BookingType;
+  status: BookingStatus;
+  title: string;
+  providerName: string | null;
+  confirmationCode: string | null;
+  startDate: string | null;
+  startTime: string | null;
+  endDate: string | null;
+  endTime: string | null;
+  location: string | null;
+  referenceUrl: string | null;
+  note: string | null;
+  attachments: BookingAttachment[];
+  version: number;
+  createdBy: string;
+  createdByName: string;
+  canEdit: boolean;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type CreateBookingInput = {
+  type: BookingType;
+  status?: BookingStatus;
+  title: string;
+  providerName?: string | null;
+  confirmationCode?: string | null;
+  startDate?: string | null;
+  startTime?: string | null;
+  endDate?: string | null;
+  endTime?: string | null;
+  location?: string | null;
+  referenceUrl?: string | null;
+  note?: string | null;
+};
+
+export type UpdateBookingInput = {
+  type?: BookingType;
+  status?: BookingStatus;
+  title?: string;
+  providerName?: string | null;
+  confirmationCode?: string | null;
+  startDate?: string | null;
+  startTime?: string | null;
+  endDate?: string | null;
+  endTime?: string | null;
+  location?: string | null;
+  referenceUrl?: string | null;
+  note?: string | null;
+  expectedVersion: number;
+};
+
+export type BookingAttachmentUploadResponse = {
+  attachmentId: string;
+  key: string;
+  uploadUrl: string;
+  expiresAt: string;
+};
+
+export type BookingAttachmentUrlResponse = {
+  url: string;
+  fileName: string;
+  contentType: string;
+  expiresAt: string;
+};
