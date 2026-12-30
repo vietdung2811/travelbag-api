@@ -2,6 +2,11 @@ import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { ProtectedRoute } from './features/auth/protected-route';
 
+const LandingPage = lazy(() =>
+  import('./features/landing/landing-page').then((m) => ({
+    default: m.LandingPage,
+  })),
+);
 const LoginPage = lazy(() =>
   import('./features/auth/login-page').then((m) => ({ default: m.LoginPage })),
 );
@@ -53,6 +58,7 @@ const RouteFallback = () => (
 export const App = () => (
   <Suspense fallback={<RouteFallback />}>
     <Routes>
+      <Route path="/" element={<LandingPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
@@ -66,8 +72,7 @@ export const App = () => (
         <Route path="/profile" element={<ProfilePage />} />
       </Route>
 
-      <Route path="/" element={<Navigate to="/trips" replace />} />
-      <Route path="*" element={<Navigate to="/trips" replace />} />
+      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   </Suspense>
 );

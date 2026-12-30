@@ -1,0 +1,13 @@
+User-agent: *
+Allow: /
+Allow: /login
+Allow: /register
+Disallow: /trips
+Disallow: /friends
+Disallow: /profile
+Disallow: /invite/
+Disallow: /reset-password
+Disallow: /forgot-password
+Disallow: /v1/
+
+Sitemap: https://travelbag-web.vercel.app/sitemap.xml

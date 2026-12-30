@@ -9,7 +9,12 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['icon.svg', 'pwa-192x192.png', 'pwa-512x512.png'],
+      includeAssets: [
+        'icon.svg',
+        'pwa-192x192.png',
+        'pwa-512x512.png',
+        'og-image.png',
+      ],
       manifest: {
         name: 'TravelBag — Lên kế hoạch du lịch theo nhóm',
         short_name: 'TravelBag',
@@ -43,7 +48,13 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
         navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/v1\//, /^\/health/, /^\/socket\.io/],
+        navigateFallbackDenylist: [
+          /^\/v1\//,
+          /^\/health/,
+          /^\/socket\.io/,
+          /^\/robots\.txt$/,
+          /^\/sitemap\.xml$/,
+        ],
         runtimeCaching: [
           {
             urlPattern: /^https:\/\/fonts\.(?:googleapis|gstatic)\.com\/.*/i,

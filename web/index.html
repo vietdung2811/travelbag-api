@@ -7,24 +7,108 @@
       content="width=device-width, initial-scale=1.0, viewport-fit=cover"
     />
     <meta name="theme-color" content="#c2410c" />
+    <title>TravelBag — Lên kế hoạch du lịch theo nhóm, bản đồ & chia tiền</title>
     <meta
       name="description"
-      content="TravelBag — Lên kế hoạch du lịch, tối ưu lộ trình, checklist, album ảnh và chia tiền theo nhóm."
+      content="TravelBag giúp nhóm bạn cùng lên lịch trình du lịch theo ngày, tối ưu tuyến đường trên bản đồ, xem thời tiết, lưu kho vé PDF/QR, checklist đồ đạc và chia tiền minh bạch."
     />
+    <meta
+      name="keywords"
+      content="TravelBag, lên kế hoạch du lịch nhóm, lịch trình du lịch, tối ưu lộ trình bản đồ, chia tiền du lịch, kho vé đặt phòng, checklist du lịch, len ke hoach du lich nhom"
+    />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="https://travelbag-web.vercel.app/" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="TravelBag" />
+    <meta property="og:locale" content="vi_VN" />
+    <meta property="og:url" content="https://travelbag-web.vercel.app/" />
+    <meta
+      property="og:title"
+      content="TravelBag — Lên kế hoạch du lịch theo nhóm tại một nơi"
+    />
+    <meta
+      property="og:description"
+      content="Cùng cả nhóm lên lịch trình theo ngày, tối ưu lộ trình bản đồ, theo dõi thời tiết, lưu vé đặt phòng, album ảnh và chia tiền rõ ràng."
+    />
+    <meta
+      property="og:image"
+      content="https://travelbag-web.vercel.app/og-image.png"
+    />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="TravelBag — Sổ tay lên lịch trình du lịch, bản đồ và chia tiền theo nhóm"
+    />
+
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      name="twitter:title"
+      content="TravelBag — Lên kế hoạch du lịch theo nhóm tại một nơi"
+    />
+    <meta
+      name="twitter:description"
+      content="Lịch trình bản đồ đồng bộ trực tiếp, tối ưu đường đi, thời tiết từng ngày, kho vé đặt chỗ và chia tiền ít lệnh chuyển."
+    />
+    <meta
+      name="twitter:image"
+      content="https://travelbag-web.vercel.app/og-image.png"
+    />
+
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="TravelBag" />
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <link rel="apple-touch-icon" href="/pwa-192x192.png" />
-    <title>TravelBag — Lên kế hoạch du lịch theo nhóm</title>
+
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Lora:wght@500;600&display=swap"
       rel="stylesheet"
     />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "TravelBag",
+        "url": "https://travelbag-web.vercel.app/",
+        "applicationCategory": "TravelApplication",
+        "operatingSystem": "Web, iOS, Android (PWA)",
+        "inLanguage": "vi-VN",
+        "description": "Ứng dụng lên kế hoạch du lịch theo nhóm: lịch trình theo ngày kèm bản đồ và tối ưu lộ trình, thời tiết đa khu vực, kho vé đặt phòng, checklist, album ảnh và chia tiền tự động.",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "VND"
+        },
+        "featureList": [
+          "Lên lịch trình du lịch theo ngày và đồng bộ trực tiếp",
+          "Tối ưu lộ trình bản đồ và ước tính thời gian di chuyển",
+          "Xem thời tiết từng ngày theo nhiều khu vực",
+          "Kho vé máy bay, đặt phòng khách sạn kèm tệp PDF và mã QR",
+          "Checklist hành lý phân công theo thành viên",
+          "Chia tiền nhóm, ngân sách chuyến đi và biểu đồ danh mục",
+          "Cài đặt PWA và xem lịch trình khi ngoại tuyến"
+        ]
+      }
+    </script>
   </head>
   <body class="bg-paper text-ink antialiased">
     <div id="root"></div>
+    <noscript>
+      <main style="max-width: 720px; margin: 48px auto; padding: 0 20px; font-family: sans-serif; color: #1a1917;">
+        <h1>TravelBag — Lên kế hoạch du lịch theo nhóm tại một nơi</h1>
+        <p>
+          Cùng nhóm bạn xây dựng lịch trình theo ngày, tối ưu tuyến đường trên bản đồ, theo dõi thời tiết từng khu vực, lưu vé máy bay và đặt phòng, quản lý checklist hành lý và chia tiền rõ ràng sau chuyến đi.
+        </p>
+        <p>
+          Vui lòng bật JavaScript để sử dụng TravelBag tại
+          <a href="/login">Đăng nhập</a> hoặc <a href="/register">Tạo tài khoản</a>.
+        </p>
+      </main>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
