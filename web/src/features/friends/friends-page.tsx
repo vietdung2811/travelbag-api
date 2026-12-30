@@ -454,7 +454,7 @@ export const FriendsPage = () => {
         ) : null}
 
         <div
-          className="flex flex-wrap gap-1.5 border-b border-black/8 pb-3"
+          className="tb-scrollbar-none flex items-center gap-1 overflow-x-auto border-b border-black/10"
           role="tablist"
           aria-label="Mục bạn bè và lời mời"
         >
@@ -463,20 +463,14 @@ export const FriendsPage = () => {
             role="tab"
             aria-selected={activeTab === 'friends'}
             onClick={() => handleSelectTab('friends')}
-            className={`inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
+            className={`relative inline-flex shrink-0 items-center gap-2 px-3 py-2.5 text-sm font-medium whitespace-nowrap transition-colors ${
               activeTab === 'friends'
-                ? 'bg-ink text-white'
-                : 'text-ink-secondary hover:bg-black/5 hover:text-ink'
+                ? 'text-ink after:absolute after:inset-x-1.5 after:bottom-0 after:h-[2px] after:rounded-full after:bg-accent'
+                : 'text-ink-muted hover:text-ink'
             }`}
           >
             <span>Bạn bè</span>
-            <span
-              className={`rounded-full px-1.5 py-0.5 font-mono text-[11px] tabular-nums ${
-                activeTab === 'friends'
-                  ? 'bg-white/20 text-white'
-                  : 'bg-subtle text-ink-secondary'
-              }`}
-            >
+            <span className="rounded-full bg-subtle px-1.5 py-0.5 font-mono text-[11px] text-ink-secondary tabular-nums">
               {friends.length}
             </span>
           </button>
@@ -486,10 +480,10 @@ export const FriendsPage = () => {
             role="tab"
             aria-selected={activeTab === 'requests'}
             onClick={() => handleSelectTab('requests')}
-            className={`inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
+            className={`relative inline-flex shrink-0 items-center gap-2 px-3 py-2.5 text-sm font-medium whitespace-nowrap transition-colors ${
               activeTab === 'requests'
-                ? 'bg-ink text-white'
-                : 'text-ink-secondary hover:bg-black/5 hover:text-ink'
+                ? 'text-ink after:absolute after:inset-x-1.5 after:bottom-0 after:h-[2px] after:rounded-full after:bg-accent'
+                : 'text-ink-muted hover:text-ink'
             }`}
           >
             <span>Lời mời kết bạn</span>
@@ -511,10 +505,10 @@ export const FriendsPage = () => {
             role="tab"
             aria-selected={activeTab === 'invitations'}
             onClick={() => handleSelectTab('invitations')}
-            className={`inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
+            className={`relative inline-flex shrink-0 items-center gap-2 px-3 py-2.5 text-sm font-medium whitespace-nowrap transition-colors ${
               activeTab === 'invitations'
-                ? 'bg-ink text-white'
-                : 'text-ink-secondary hover:bg-black/5 hover:text-ink'
+                ? 'text-ink after:absolute after:inset-x-1.5 after:bottom-0 after:h-[2px] after:rounded-full after:bg-accent'
+                : 'text-ink-muted hover:text-ink'
             }`}
           >
             <span>Lời mời chuyến đi</span>

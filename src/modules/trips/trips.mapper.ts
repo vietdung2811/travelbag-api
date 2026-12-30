@@ -36,6 +36,7 @@ export const toTripSummary = (
   trip: Trip,
   days: ItineraryDay[],
   role: TripRole,
+  coverPhotoUrl: string | null = null,
 ) => {
   const places = days.flatMap((day) => day.places ?? []);
   const names = places
@@ -55,6 +56,7 @@ export const toTripSummary = (
     previewHasGoogleAttribution: places.some(
       (place) => place.provider === PlaceProvider.Google,
     ),
+    coverPhotoUrl,
     startedAt: trip.startedAt ?? null,
     completedAt: trip.completedAt ?? null,
   };

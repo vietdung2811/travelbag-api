@@ -113,6 +113,12 @@ export class TripSummaryDto {
     description: 'True if any place comes from Google (attribution required)',
   })
   previewHasGoogleAttribution!: boolean;
+  @ApiProperty({
+    ...nullableString,
+    description:
+      'Presigned URL of the latest processed photo in this trip album, if any',
+  })
+  coverPhotoUrl!: string | null;
   @ApiProperty(nullableDate) startedAt!: Date | null;
   @ApiProperty(nullableDate) completedAt!: Date | null;
 }

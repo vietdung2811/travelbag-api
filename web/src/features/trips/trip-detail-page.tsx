@@ -27,7 +27,9 @@ import {
   Footprints,
   GitPullRequest,
   History,
+  List,
   Lock,
+  Map as MapIcon,
   Pencil,
   Play,
   RefreshCw,
@@ -204,6 +206,9 @@ export const TripDetailPage = () => {
   const [proposalsOpen, setProposalsOpen] = useState(false);
   const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null);
   const [mapScope, setMapScope] = useState<'day' | 'trip'>('day');
+  const [mobileItineraryView, setMobileItineraryView] = useState<
+    'list' | 'map'
+  >('list');
   const [editModalOpen, setEditModalOpen] = useState(false);
   const [optimizeModalOpen, setOptimizeModalOpen] = useState(false);
   const [transportMode, setTransportMode] = useState<TransportMode>(() =>
@@ -1097,661 +1102,724 @@ export const TripDetailPage = () => {
             ) : null}
 
             {activeTab === 'itinerary' && activeDay ? (
-              <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.06fr)_minmax(0,0.94fr)]">
-                <section className="min-w-0 space-y-5">
-                  <div className="space-y-2">
-                    <div className="tb-scrollbar-none flex items-stretch gap-2 overflow-x-auto py-0.5">
-                      {visibleDays.map((day) => {
-                        const active = day.id === activeDay.id;
-                        return (
-                          <button
-                            key={day.id}
-                            type="button"
-                            onClick={() => {
-                              setSelectedDayId(day.id);
-                              setSelectedPlaceId(null);
-                              setPlacesPage(1);
-                            }}
-                            className={`shrink-0 rounded-xl px-3.5 py-2 text-start transition-colors ${
-                              active
-                                ? 'tb-card border-accent/55 bg-surface text-ink'
-                                : 'border border-transparent bg-subtle/65 text-ink-secondary hover:bg-subtle hover:text-ink'
-                            }`}
-                          >
-                            <span className="flex items-center justify-between gap-2.5 text-xs font-medium">
-                              <span className="inline-flex items-center gap-1">
-                                <span
-                                  className={
-                                    active ? 'font-semibold text-accent' : ''
-                                  }
-                                >
-                                  Ngày {day.dayNumber}
+              <>
+                <div className="grid grid-cols-1 gap-6 pb-20 lg:grid-cols-[minmax(0,1.06fr)_minmax(0,0.94fr)] lg:pb-0">
+                  <section
+                    className={`min-w-0 space-y-5 ${
+                      mobileItineraryView === 'map' ? 'hidden lg:block' : ''
+                    }`}
+                  >
+                    <div className="space-y-2">
+                      <div className="tb-scrollbar-none flex items-stretch gap-2 overflow-x-auto py-0.5">
+                        {visibleDays.map((day) => {
+                          const active = day.id === activeDay.id;
+                          return (
+                            <button
+                              key={day.id}
+                              type="button"
+                              onClick={() => {
+                                setSelectedDayId(day.id);
+                                setSelectedPlaceId(null);
+                                setPlacesPage(1);
+                              }}
+                              className={`shrink-0 rounded-xl px-3.5 py-2 text-start transition-colors ${
+                                active
+                                  ? 'tb-card border-accent/55 bg-surface text-ink'
+                                  : 'border border-transparent bg-subtle/65 text-ink-secondary hover:bg-subtle hover:text-ink'
+                              }`}
+                            >
+                              <span className="flex items-center justify-between gap-2.5 text-xs font-medium">
+                                <span className="inline-flex items-center gap-1">
+                                  <span
+                                    className={
+                                      active ? 'font-semibold text-accent' : ''
+                                    }
+                                  >
+                                    Ngày {day.dayNumber}
+                                  </span>
+                                  {day.isFinalized ? (
+                                    <Lock
+                                      className="size-3 text-success"
+                                      strokeWidth={1.75}
+                                      aria-label="Đã chốt"
+                                    />
+                                  ) : null}
                                 </span>
-                                {day.isFinalized ? (
-                                  <Lock
-                                    className="size-3 text-success"
-                                    strokeWidth={1.75}
-                                    aria-label="Đã chốt"
+                                {tripWeather[day.id] ? (
+                                  <DayTabWeatherChip
+                                    summary={tripWeather[day.id]}
                                   />
                                 ) : null}
                               </span>
-                              {tripWeather[day.id] ? (
-                                <DayTabWeatherChip
-                                  summary={tripWeather[day.id]}
-                                />
-                              ) : null}
-                            </span>
-                            <span className="mt-0.5 block font-mono text-[11px] text-ink-muted tabular-nums">
-                              {formatDateVi(day.date)} · {day.places.length}{' '}
-                              điểm
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    {totalDayPages > 1 ? (
-                      <div
-                        data-testid="days-pagination"
-                        className="flex items-center justify-between text-xs text-ink-secondary"
-                      >
-                        <span className="font-mono tabular-nums">
-                          Ngày {(safeDayPage - 1) * DAYS_PER_PAGE + 1}–
-                          {Math.min(
-                            safeDayPage * DAYS_PER_PAGE,
-                            trip.days.length,
-                          )}{' '}
-                          / {trip.days.length}
-                        </span>
-                        <div className="flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            disabled={safeDayPage <= 1}
-                            onClick={() =>
-                              setDayPage((current) => Math.max(1, current - 1))
-                            }
-                            aria-label="Trang ngày trước"
-                            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-ink-secondary transition-colors hover:bg-black/5 hover:text-ink disabled:opacity-40"
-                          >
-                            <ChevronLeft
-                              className="size-3.5"
-                              strokeWidth={1.75}
-                              aria-hidden="true"
-                            />
-                            <span>Trước</span>
-                          </button>
-                          <span className="font-mono text-[11px] text-ink-muted tabular-nums">
-                            {safeDayPage}/{totalDayPages}
-                          </span>
-                          <button
-                            type="button"
-                            disabled={safeDayPage >= totalDayPages}
-                            onClick={() =>
-                              setDayPage((current) =>
-                                Math.min(totalDayPages, current + 1),
-                              )
-                            }
-                            aria-label="Trang ngày sau"
-                            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-ink-secondary transition-colors hover:bg-black/5 hover:text-ink disabled:opacity-40"
-                          >
-                            <span>Sau</span>
-                            <ChevronRight
-                              className="size-3.5"
-                              strokeWidth={1.75}
-                              aria-hidden="true"
-                            />
-                          </button>
-                        </div>
+                              <span className="mt-0.5 block font-mono text-[11px] text-ink-muted tabular-nums">
+                                {formatDateVi(day.date)} · {day.places.length}{' '}
+                                điểm
+                              </span>
+                            </button>
+                          );
+                        })}
                       </div>
-                    ) : null}
-                  </div>
 
-                  <div className="space-y-4">
-                    <div className="flex flex-wrap items-start justify-between gap-3 border-b border-black/8 pb-3.5">
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-                          <h2 className="font-display text-xl leading-[1.2] font-medium tracking-[-0.015em] text-balance text-ink">
-                            Ngày {activeDay.dayNumber}
-                          </h2>
-                          <span className="font-mono text-xs text-ink-muted tabular-nums">
-                            {formatDateVi(activeDay.date)} ·{' '}
-                            {activeDay.places.length} điểm
+                      {totalDayPages > 1 ? (
+                        <div
+                          data-testid="days-pagination"
+                          className="flex items-center justify-between text-xs text-ink-secondary"
+                        >
+                          <span className="font-mono tabular-nums">
+                            Ngày {(safeDayPage - 1) * DAYS_PER_PAGE + 1}–
+                            {Math.min(
+                              safeDayPage * DAYS_PER_PAGE,
+                              trip.days.length,
+                            )}{' '}
+                            / {trip.days.length}
                           </span>
-                          {isDayFinalized ? (
-                            <span
-                              data-testid="day-finalized-badge"
-                              className="inline-flex shrink-0 items-center gap-1 rounded-full bg-success-soft px-2 py-0.5 text-[11px] font-medium whitespace-nowrap text-success"
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              disabled={safeDayPage <= 1}
+                              onClick={() =>
+                                setDayPage((current) =>
+                                  Math.max(1, current - 1),
+                                )
+                              }
+                              aria-label="Trang ngày trước"
+                              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-ink-secondary transition-colors hover:bg-black/5 hover:text-ink disabled:opacity-40"
                             >
-                              <Lock
-                                className="size-3 shrink-0"
+                              <ChevronLeft
+                                className="size-3.5"
                                 strokeWidth={1.75}
                                 aria-hidden="true"
                               />
-                              <span>Đã chốt</span>
+                              <span>Trước</span>
+                            </button>
+                            <span className="font-mono text-[11px] text-ink-muted tabular-nums">
+                              {safeDayPage}/{totalDayPages}
                             </span>
-                          ) : null}
-                        </div>
-                        <p className="mt-1 max-w-[60ch] text-xs leading-normal text-pretty text-ink-muted">
-                          {!isOnline
-                            ? 'Chế độ ngoại tuyến — đang hiển thị lịch trình đã lưu trên máy'
-                            : canProposeItinerary
-                              ? 'Chế độ đề xuất: thay đổi của bạn sẽ gửi để cả nhóm bình chọn và chủ chuyến đi duyệt'
-                              : isDayFinalized
-                                ? activeDay.finalizedByName
-                                  ? `Đã chốt bởi ${activeDay.finalizedByName} · ${canUnfinalizeDay ? 'chủ chuyến đi có thể mở khoá để chỉnh sửa tiếp' : 'chỉ chủ chuyến đi mới mở khoá lại được'}`
-                                  : 'Lịch trình ngày này đã được chốt và tạm khoá chỉnh sửa'
-                                : canDirectEditItinerary
-                                  ? 'Tìm địa điểm mới hoặc kéo tay cầm để sắp xếp lại thứ tự trong ngày'
-                                  : 'Chế độ chỉ xem lịch trình'}
-                        </p>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-1">
-                        {canEditItinerary && needsTimeSort ? (
-                          <button
-                            type="button"
-                            disabled={anyMutating}
-                            onClick={() => {
-                              const placeIds = sortPlacesByTime(
-                                activeDay.places,
-                              ).map((item) => item.id);
-                              if (canProposeItinerary) {
-                                createProposalMutation.mutate({
-                                  dayId: activeDay.id,
-                                  action: 'places_reordered',
-                                  payload: { placeIds },
-                                  baseVersion: activeDay.version,
-                                });
-                                return;
+                            <button
+                              type="button"
+                              disabled={safeDayPage >= totalDayPages}
+                              onClick={() =>
+                                setDayPage((current) =>
+                                  Math.min(totalDayPages, current + 1),
+                                )
                               }
-                              reorderMutation.mutate({
-                                dayId: activeDay.id,
-                                placeIds,
-                                expectedVersion: activeDay.version,
-                              });
-                            }}
-                            className="inline-flex items-center gap-1 rounded-lg bg-accent-soft px-2.5 py-1.5 text-xs font-medium text-accent-hover transition-colors hover:bg-accent/15 disabled:opacity-60"
-                          >
-                            <ArrowUpDown
-                              className="size-3.5 shrink-0"
-                              strokeWidth={1.75}
-                              aria-hidden="true"
-                            />
-                            <span>Sắp xếp theo giờ</span>
-                          </button>
-                        ) : null}
-                        <button
-                          type="button"
-                          onClick={() => setProposalsOpen((prev) => !prev)}
-                          className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors ${
-                            proposalsOpen
-                              ? 'bg-accent text-white'
-                              : pendingProposalCount > 0
-                                ? 'bg-accent-soft text-accent-hover hover:bg-accent/15'
-                                : 'text-ink-secondary hover:bg-black/5 hover:text-ink'
-                          }`}
-                        >
-                          <GitPullRequest
-                            className="size-3.5 shrink-0"
-                            strokeWidth={1.75}
-                            aria-hidden="true"
-                          />
-                          <span>
-                            Đề xuất
-                            {pendingProposalCount > 0
-                              ? ` (${pendingProposalCount})`
-                              : ''}
-                          </span>
-                        </button>
-                        {canManageTripItinerary && !isDayFinalized ? (
-                          <button
-                            type="button"
-                            disabled={anyMutating}
-                            onClick={() =>
-                              finalizeDayMutation.mutate({
-                                dayId: activeDay.id,
-                                action: 'finalize',
-                                expectedVersion: activeDay.version,
-                              })
-                            }
-                            className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-success transition-colors hover:bg-success-soft disabled:opacity-60"
-                          >
-                            <Lock
-                              className="size-3.5 shrink-0"
-                              strokeWidth={1.75}
-                              aria-hidden="true"
-                            />
-                            <span>Chốt ngày</span>
-                          </button>
-                        ) : null}
-                        {isDayFinalized && canUnfinalizeDay ? (
-                          <button
-                            type="button"
-                            disabled={anyMutating}
-                            onClick={() =>
-                              finalizeDayMutation.mutate({
-                                dayId: activeDay.id,
-                                action: 'unfinalize',
-                                expectedVersion: activeDay.version,
-                              })
-                            }
-                            className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-accent-hover transition-colors hover:bg-accent-soft disabled:opacity-60"
-                          >
-                            <Unlock
-                              className="size-3.5 shrink-0"
-                              strokeWidth={1.75}
-                              aria-hidden="true"
-                            />
-                            <span>Mở khoá</span>
-                          </button>
-                        ) : null}
-                        <button
-                          type="button"
-                          onClick={() => setHistoryOpen((prev) => !prev)}
-                          className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors ${
-                            historyOpen
-                              ? 'bg-ink text-white'
-                              : 'text-ink-secondary hover:bg-black/5 hover:text-ink'
-                          }`}
-                        >
-                          <History
-                            className="size-3.5 shrink-0"
-                            strokeWidth={1.75}
-                            aria-hidden="true"
-                          />
-                          <span>Lịch sử</span>
-                        </button>
-                      </div>
+                              aria-label="Trang ngày sau"
+                              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-ink-secondary transition-colors hover:bg-black/5 hover:text-ink disabled:opacity-40"
+                            >
+                              <span>Sau</span>
+                              <ChevronRight
+                                className="size-3.5"
+                                strokeWidth={1.75}
+                                aria-hidden="true"
+                              />
+                            </button>
+                          </div>
+                        </div>
+                      ) : null}
                     </div>
 
-                    {activeDayWeather ? (
-                      <DayWeatherStrip summary={activeDayWeather} />
-                    ) : null}
-
-                    {proposalsOpen ? (
-                      <Suspense fallback={<InlinePanelFallback />}>
-                        <DayProposalsPanel
-                          tripId={trip.id}
-                          day={activeDay}
-                          onDayApproved={applyDayUpdate}
-                          onClose={() => setProposalsOpen(false)}
-                        />
-                      </Suspense>
-                    ) : null}
-
-                    {historyOpen ? (
-                      <Suspense fallback={<InlinePanelFallback />}>
-                        <DayHistoryPanel
-                          tripId={trip.id}
-                          day={activeDay}
-                          canRestore={canDirectEditItinerary}
-                          restoring={restoreRevisionMutation.isPending}
-                          onRestore={(targetVersion) =>
-                            restoreRevisionMutation.mutate({
-                              dayId: activeDay.id,
-                              targetVersion,
-                              expectedVersion: activeDay.version,
-                            })
-                          }
-                          onClose={() => setHistoryOpen(false)}
-                        />
-                      </Suspense>
-                    ) : null}
-
-                    <PlaceSearchBox
-                      dayVersion={activeDay.version}
-                      locationBias={locationBias}
-                      disabled={!canEditItinerary}
-                      isAdding={
-                        addPlaceMutation.isPending ||
-                        createProposalMutation.isPending
-                      }
-                      onAddPlace={async (input) => {
-                        if (canProposeItinerary) {
-                          const { expectedVersion, ...rest } = input;
-                          await createProposalMutation.mutateAsync({
-                            dayId: activeDay.id,
-                            action: 'place_added',
-                            payload: rest,
-                            baseVersion: expectedVersion,
-                          });
-                          return;
-                        }
-                        await addPlaceMutation.mutateAsync({
-                          dayId: activeDay.id,
-                          input,
-                        });
-                      }}
-                    />
-
-                    {dayRouteSummary.locatedCount >= 2 ? (
-                      <div
-                        data-testid="day-route-summary"
-                        className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl bg-subtle/75 px-3.5 py-2"
-                      >
-                        <div className="flex min-w-0 items-center gap-2 text-xs text-ink">
-                          <Route
-                            className="size-3.5 shrink-0 text-accent"
-                            strokeWidth={1.75}
-                            aria-hidden="true"
-                          />
-                          <span className="font-mono font-medium tabular-nums">
-                            {dayRouteSummary.source === 'estimate' ? '~' : ''}
-                            {formatDistanceKmVi(
-                              dayRouteSummary.totalDistanceKm,
-                            )}{' '}
-                            · {dayRouteSummary.source === 'estimate' ? '~' : ''}
-                            {formatDurationMinVi(
-                              dayRouteSummary.totalDurationMin,
-                            )}
-                          </span>
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-2">
-                          <div
-                            role="group"
-                            aria-label="Chọn phương tiện di chuyển"
-                            className="inline-flex rounded-lg bg-black/5 p-0.5 text-[11px]"
-                          >
-                            {TRANSPORT_MODES.map((modeOption) => {
-                              const active = transportMode === modeOption;
-                              return (
-                                <button
-                                  key={modeOption}
-                                  type="button"
-                                  aria-pressed={active}
-                                  onClick={() =>
-                                    handleChangeTransportMode(modeOption)
-                                  }
-                                  className={`inline-flex items-center gap-1 rounded-[6px] px-2 py-1 font-medium transition-colors ${
-                                    active
-                                      ? 'bg-surface text-ink shadow-2xs'
-                                      : 'text-ink-secondary hover:text-ink'
-                                  }`}
-                                >
-                                  {modeOption === 'motorbike' ? (
-                                    <Bike
-                                      className="size-3 shrink-0"
-                                      strokeWidth={1.5}
-                                      aria-hidden="true"
-                                    />
-                                  ) : modeOption === 'car' ? (
-                                    <Car
-                                      className="size-3 shrink-0"
-                                      strokeWidth={1.5}
-                                      aria-hidden="true"
-                                    />
-                                  ) : (
-                                    <Footprints
-                                      className="size-3 shrink-0"
-                                      strokeWidth={1.5}
-                                      aria-hidden="true"
-                                    />
-                                  )}
-                                  <span>
-                                    {TRANSPORT_MODE_META[modeOption].label}
-                                  </span>
-                                </button>
-                              );
-                            })}
+                    <div className="space-y-4">
+                      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-black/8 pb-3.5">
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+                            <h2 className="font-display text-xl leading-[1.2] font-medium tracking-[-0.015em] text-balance text-ink">
+                              Ngày {activeDay.dayNumber}
+                            </h2>
+                            <span className="font-mono text-xs text-ink-muted tabular-nums">
+                              {formatDateVi(activeDay.date)} ·{' '}
+                              {activeDay.places.length} điểm
+                            </span>
+                            {isDayFinalized ? (
+                              <span
+                                data-testid="day-finalized-badge"
+                                className="inline-flex shrink-0 items-center gap-1 rounded-full bg-success-soft px-2 py-0.5 text-[11px] font-medium whitespace-nowrap text-success"
+                              >
+                                <Lock
+                                  className="size-3 shrink-0"
+                                  strokeWidth={1.75}
+                                  aria-hidden="true"
+                                />
+                                <span>Đã chốt</span>
+                              </span>
+                            ) : null}
                           </div>
-
-                          {canEditItinerary &&
-                          dayRouteSummary.locatedCount >= 3 ? (
+                          <p className="mt-1 max-w-[60ch] text-xs leading-normal text-pretty text-ink-muted">
+                            {!isOnline
+                              ? 'Chế độ ngoại tuyến — đang hiển thị lịch trình đã lưu trên máy'
+                              : canProposeItinerary
+                                ? 'Chế độ đề xuất: thay đổi của bạn sẽ gửi để cả nhóm bình chọn và chủ chuyến đi duyệt'
+                                : isDayFinalized
+                                  ? activeDay.finalizedByName
+                                    ? `Đã chốt bởi ${activeDay.finalizedByName} · ${canUnfinalizeDay ? 'chủ chuyến đi có thể mở khoá để chỉnh sửa tiếp' : 'chỉ chủ chuyến đi mới mở khoá lại được'}`
+                                    : 'Lịch trình ngày này đã được chốt và tạm khoá chỉnh sửa'
+                                  : canDirectEditItinerary
+                                    ? 'Tìm địa điểm mới hoặc kéo tay cầm để sắp xếp lại thứ tự trong ngày'
+                                    : 'Chế độ chỉ xem lịch trình'}
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1">
+                          {canEditItinerary && needsTimeSort ? (
                             <button
                               type="button"
                               disabled={anyMutating}
-                              onClick={() => setOptimizeModalOpen(true)}
-                              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-accent py-1.5 ps-2.5 pe-3 text-xs font-medium text-white transition-colors hover:bg-accent-hover disabled:opacity-60"
+                              onClick={() => {
+                                const placeIds = sortPlacesByTime(
+                                  activeDay.places,
+                                ).map((item) => item.id);
+                                if (canProposeItinerary) {
+                                  createProposalMutation.mutate({
+                                    dayId: activeDay.id,
+                                    action: 'places_reordered',
+                                    payload: { placeIds },
+                                    baseVersion: activeDay.version,
+                                  });
+                                  return;
+                                }
+                                reorderMutation.mutate({
+                                  dayId: activeDay.id,
+                                  placeIds,
+                                  expectedVersion: activeDay.version,
+                                });
+                              }}
+                              className="inline-flex items-center gap-1 rounded-lg bg-accent-soft px-2.5 py-1.5 text-xs font-medium text-accent-hover transition-colors hover:bg-accent/15 disabled:opacity-60"
                             >
-                              <Waypoints
+                              <ArrowUpDown
                                 className="size-3.5 shrink-0"
                                 strokeWidth={1.75}
                                 aria-hidden="true"
                               />
-                              <span>Tối ưu lộ trình</span>
+                              <span>Sắp xếp theo giờ</span>
                             </button>
                           ) : null}
+                          <button
+                            type="button"
+                            onClick={() => setProposalsOpen((prev) => !prev)}
+                            className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                              proposalsOpen
+                                ? 'bg-accent text-white'
+                                : pendingProposalCount > 0
+                                  ? 'bg-accent-soft text-accent-hover hover:bg-accent/15'
+                                  : 'text-ink-secondary hover:bg-black/5 hover:text-ink'
+                            }`}
+                          >
+                            <GitPullRequest
+                              className="size-3.5 shrink-0"
+                              strokeWidth={1.75}
+                              aria-hidden="true"
+                            />
+                            <span>
+                              Đề xuất
+                              {pendingProposalCount > 0
+                                ? ` (${pendingProposalCount})`
+                                : ''}
+                            </span>
+                          </button>
+                          {canManageTripItinerary && !isDayFinalized ? (
+                            <button
+                              type="button"
+                              disabled={anyMutating}
+                              onClick={() =>
+                                finalizeDayMutation.mutate({
+                                  dayId: activeDay.id,
+                                  action: 'finalize',
+                                  expectedVersion: activeDay.version,
+                                })
+                              }
+                              className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-success transition-colors hover:bg-success-soft disabled:opacity-60"
+                            >
+                              <Lock
+                                className="size-3.5 shrink-0"
+                                strokeWidth={1.75}
+                                aria-hidden="true"
+                              />
+                              <span>Chốt ngày</span>
+                            </button>
+                          ) : null}
+                          {isDayFinalized && canUnfinalizeDay ? (
+                            <button
+                              type="button"
+                              disabled={anyMutating}
+                              onClick={() =>
+                                finalizeDayMutation.mutate({
+                                  dayId: activeDay.id,
+                                  action: 'unfinalize',
+                                  expectedVersion: activeDay.version,
+                                })
+                              }
+                              className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-accent-hover transition-colors hover:bg-accent-soft disabled:opacity-60"
+                            >
+                              <Unlock
+                                className="size-3.5 shrink-0"
+                                strokeWidth={1.75}
+                                aria-hidden="true"
+                              />
+                              <span>Mở khoá</span>
+                            </button>
+                          ) : null}
+                          <button
+                            type="button"
+                            onClick={() => setHistoryOpen((prev) => !prev)}
+                            className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                              historyOpen
+                                ? 'bg-ink text-white'
+                                : 'text-ink-secondary hover:bg-black/5 hover:text-ink'
+                            }`}
+                          >
+                            <History
+                              className="size-3.5 shrink-0"
+                              strokeWidth={1.75}
+                              aria-hidden="true"
+                            />
+                            <span>Lịch sử</span>
+                          </button>
                         </div>
                       </div>
-                    ) : null}
 
-                    {activeDay.places.length === 0 ? (
-                      <div className="rounded-2xl border border-dashed border-black/15 bg-surface/70 p-8 text-center">
-                        <p className="text-sm font-medium text-ink">
-                          Chưa có địa điểm nào trong Ngày {activeDay.dayNumber}
-                        </p>
-                        <p className="mt-1 text-xs text-ink-muted">
-                          {canEditItinerary
-                            ? 'Nhập tên địa điểm vào ô tìm kiếm phía trên hoặc bấm Thêm thủ công'
-                            : isDayFinalized
-                              ? 'Ngày này đã được chốt'
-                              : 'Chủ chuyến đi hoặc biên tập viên chưa thêm địa điểm cho ngày này'}
-                        </p>
-                      </div>
-                    ) : (
-                      <>
-                        <DndContext
-                          sensors={sensors}
-                          collisionDetection={closestCenter}
-                          onDragEnd={handleDragEnd}
+                      {activeDayWeather ? (
+                        <DayWeatherStrip summary={activeDayWeather} />
+                      ) : null}
+
+                      {proposalsOpen ? (
+                        <Suspense fallback={<InlinePanelFallback />}>
+                          <DayProposalsPanel
+                            tripId={trip.id}
+                            day={activeDay}
+                            onDayApproved={applyDayUpdate}
+                            onClose={() => setProposalsOpen(false)}
+                          />
+                        </Suspense>
+                      ) : null}
+
+                      {historyOpen ? (
+                        <Suspense fallback={<InlinePanelFallback />}>
+                          <DayHistoryPanel
+                            tripId={trip.id}
+                            day={activeDay}
+                            canRestore={canDirectEditItinerary}
+                            restoring={restoreRevisionMutation.isPending}
+                            onRestore={(targetVersion) =>
+                              restoreRevisionMutation.mutate({
+                                dayId: activeDay.id,
+                                targetVersion,
+                                expectedVersion: activeDay.version,
+                              })
+                            }
+                            onClose={() => setHistoryOpen(false)}
+                          />
+                        </Suspense>
+                      ) : null}
+
+                      <PlaceSearchBox
+                        dayVersion={activeDay.version}
+                        locationBias={locationBias}
+                        disabled={!canEditItinerary}
+                        isAdding={
+                          addPlaceMutation.isPending ||
+                          createProposalMutation.isPending
+                        }
+                        onAddPlace={async (input) => {
+                          if (canProposeItinerary) {
+                            const { expectedVersion, ...rest } = input;
+                            await createProposalMutation.mutateAsync({
+                              dayId: activeDay.id,
+                              action: 'place_added',
+                              payload: rest,
+                              baseVersion: expectedVersion,
+                            });
+                            return;
+                          }
+                          await addPlaceMutation.mutateAsync({
+                            dayId: activeDay.id,
+                            input,
+                          });
+                        }}
+                      />
+
+                      {dayRouteSummary.locatedCount >= 2 ? (
+                        <div
+                          data-testid="day-route-summary"
+                          className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl bg-subtle/75 px-3.5 py-2"
                         >
-                          <SortableContext
-                            items={visiblePlaces.map((item) => item.id)}
-                            strategy={verticalListSortingStrategy}
-                          >
-                            <ol className="space-y-1.5">
-                              {visiblePlaces.map((place, index) => {
-                                const nextPlace =
-                                  activeDay.places[placesOffset + index + 1];
-                                const leg =
-                                  dayRouteSummary.legsByFromId[place.id];
-                                const showLeg =
-                                  Boolean(leg) &&
-                                  hasCoordinates(place) &&
-                                  Boolean(nextPlace) &&
-                                  hasCoordinates(nextPlace) &&
-                                  index < visiblePlaces.length - 1;
+                          <div className="flex min-w-0 items-center gap-2 text-xs text-ink">
+                            <Route
+                              className="size-3.5 shrink-0 text-accent"
+                              strokeWidth={1.75}
+                              aria-hidden="true"
+                            />
+                            <span className="font-mono font-medium tabular-nums">
+                              {dayRouteSummary.source === 'estimate' ? '~' : ''}
+                              {formatDistanceKmVi(
+                                dayRouteSummary.totalDistanceKm,
+                              )}{' '}
+                              ·{' '}
+                              {dayRouteSummary.source === 'estimate' ? '~' : ''}
+                              {formatDurationMinVi(
+                                dayRouteSummary.totalDurationMin,
+                              )}
+                            </span>
+                          </div>
 
+                          <div className="flex flex-wrap items-center gap-2">
+                            <div
+                              role="group"
+                              aria-label="Chọn phương tiện di chuyển"
+                              className="inline-flex rounded-lg bg-black/5 p-0.5 text-[11px]"
+                            >
+                              {TRANSPORT_MODES.map((modeOption) => {
+                                const active = transportMode === modeOption;
                                 return (
-                                  <Fragment key={place.id}>
-                                    <SortableStopCard
-                                      place={place}
-                                      index={placesOffset + index}
-                                      dayVersion={activeDay.version}
-                                      canEdit={canEditItinerary}
-                                      selected={selectedPlaceId === place.id}
-                                      busy={anyMutating}
-                                      timeWarning={timeWarnings[place.id]}
-                                      zoneWeather={
-                                        stopWeatherByPlaceId[place.id] ?? null
-                                      }
-                                      onSelect={() =>
-                                        setSelectedPlaceId(place.id)
-                                      }
-                                      onUpdate={async (placeId, input) => {
-                                        if (canProposeItinerary) {
-                                          const {
-                                            expectedVersion,
-                                            ...updates
-                                          } = input;
-                                          await createProposalMutation.mutateAsync(
-                                            {
-                                              dayId: activeDay.id,
-                                              action: 'place_updated',
-                                              payload: { placeId, updates },
-                                              baseVersion: expectedVersion,
-                                            },
-                                          );
-                                          return;
-                                        }
-                                        await updatePlaceMutation.mutateAsync({
-                                          dayId: activeDay.id,
-                                          placeId,
-                                          input,
-                                        });
-                                      }}
-                                      onDelete={(placeId) => {
-                                        if (canProposeItinerary) {
-                                          createProposalMutation.mutate({
-                                            dayId: activeDay.id,
-                                            action: 'place_removed',
-                                            payload: { placeId },
-                                            baseVersion: activeDay.version,
-                                          });
-                                          return;
-                                        }
-                                        removePlaceMutation.mutate({
-                                          dayId: activeDay.id,
-                                          placeId,
-                                          expectedVersion: activeDay.version,
-                                        });
-                                      }}
-                                    />
-                                    {showLeg &&
-                                    leg &&
-                                    nextPlace &&
-                                    hasCoordinates(place) &&
-                                    hasCoordinates(nextPlace) ? (
-                                      <li className="list-none">
-                                        <RouteLegConnector
-                                          from={place}
-                                          to={nextPlace}
-                                          leg={leg}
-                                          mode={transportMode}
-                                        />
-                                      </li>
-                                    ) : null}
-                                  </Fragment>
+                                  <button
+                                    key={modeOption}
+                                    type="button"
+                                    aria-pressed={active}
+                                    onClick={() =>
+                                      handleChangeTransportMode(modeOption)
+                                    }
+                                    className={`inline-flex items-center gap-1 rounded-[6px] px-2 py-1 font-medium transition-colors ${
+                                      active
+                                        ? 'bg-surface text-ink shadow-2xs'
+                                        : 'text-ink-secondary hover:text-ink'
+                                    }`}
+                                  >
+                                    {modeOption === 'motorbike' ? (
+                                      <Bike
+                                        className="size-3 shrink-0"
+                                        strokeWidth={1.5}
+                                        aria-hidden="true"
+                                      />
+                                    ) : modeOption === 'car' ? (
+                                      <Car
+                                        className="size-3 shrink-0"
+                                        strokeWidth={1.5}
+                                        aria-hidden="true"
+                                      />
+                                    ) : (
+                                      <Footprints
+                                        className="size-3 shrink-0"
+                                        strokeWidth={1.5}
+                                        aria-hidden="true"
+                                      />
+                                    )}
+                                    <span>
+                                      {TRANSPORT_MODE_META[modeOption].label}
+                                    </span>
+                                  </button>
                                 );
                               })}
-                            </ol>
-                          </SortableContext>
-                        </DndContext>
+                            </div>
 
-                        {activeDay.places.length > PLACES_PER_PAGE ? (
-                          <div
-                            data-testid="places-pagination"
-                            className="flex flex-wrap items-center justify-between gap-2 border-t border-black/8 pt-3 text-xs text-ink-secondary"
-                          >
-                            <span className="font-mono tabular-nums">
-                              {showAllPlaces
-                                ? `Đang hiển thị tất cả ${activeDay.places.length} điểm`
-                                : `Hiển thị ${placesOffset + 1}–${Math.min(
-                                    placesOffset + PLACES_PER_PAGE,
-                                    activeDay.places.length,
-                                  )} / ${activeDay.places.length} điểm`}
-                            </span>
-                            <div className="flex items-center gap-1">
-                              {!showAllPlaces ? (
-                                <>
-                                  <button
-                                    type="button"
-                                    disabled={safePlacesPage <= 1}
-                                    onClick={() =>
-                                      setPlacesPage((current) =>
-                                        Math.max(1, current - 1),
-                                      )
-                                    }
-                                    aria-label="Trang điểm dừng trước"
-                                    className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-ink-secondary transition-colors hover:bg-black/5 hover:text-ink disabled:opacity-40"
-                                  >
-                                    <ChevronLeft
-                                      className="size-3.5"
-                                      strokeWidth={1.75}
-                                      aria-hidden="true"
-                                    />
-                                    <span>Trước</span>
-                                  </button>
-                                  <span className="font-mono text-[11px] text-ink-muted tabular-nums">
-                                    {safePlacesPage}/{totalPlacesPages}
-                                  </span>
-                                  <button
-                                    type="button"
-                                    disabled={
-                                      safePlacesPage >= totalPlacesPages
-                                    }
-                                    onClick={() =>
-                                      setPlacesPage((current) =>
-                                        Math.min(totalPlacesPages, current + 1),
-                                      )
-                                    }
-                                    aria-label="Trang điểm dừng sau"
-                                    className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-ink-secondary transition-colors hover:bg-black/5 hover:text-ink disabled:opacity-40"
-                                  >
-                                    <span>Sau</span>
-                                    <ChevronRight
-                                      className="size-3.5"
-                                      strokeWidth={1.75}
-                                      aria-hidden="true"
-                                    />
-                                  </button>
-                                </>
-                              ) : null}
+                            {canEditItinerary &&
+                            dayRouteSummary.locatedCount >= 3 ? (
                               <button
                                 type="button"
-                                onClick={() =>
-                                  setShowAllPlaces((prev) => !prev)
-                                }
-                                className="rounded-lg px-2.5 py-1 text-xs font-medium text-accent transition-colors hover:bg-accent-soft hover:text-accent-hover"
+                                disabled={anyMutating}
+                                onClick={() => setOptimizeModalOpen(true)}
+                                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-accent py-1.5 ps-2.5 pe-3 text-xs font-medium text-white transition-colors hover:bg-accent-hover disabled:opacity-60"
                               >
-                                {showAllPlaces
-                                  ? 'Thu gọn theo trang'
-                                  : 'Xem tất cả'}
+                                <Waypoints
+                                  className="size-3.5 shrink-0"
+                                  strokeWidth={1.75}
+                                  aria-hidden="true"
+                                />
+                                <span>Tối ưu lộ trình</span>
                               </button>
-                            </div>
+                            ) : null}
                           </div>
-                        ) : null}
-                      </>
-                    )}
-                  </div>
-                </section>
+                        </div>
+                      ) : null}
 
-                <aside className="min-w-0 lg:sticky lg:top-20 lg:self-start">
-                  <div className="relative h-[420px] lg:h-[calc(100dvh-7.5rem)] lg:min-h-[540px]">
-                    <div
-                      role="group"
-                      aria-label="Phạm vi bản đồ"
-                      className="tb-popover absolute end-3 top-3 z-10 inline-flex rounded-xl bg-surface/95 p-1 text-xs backdrop-blur-xs"
-                    >
-                      <button
-                        type="button"
-                        aria-pressed={mapScope === 'day'}
-                        onClick={() => setMapScope('day')}
-                        className={`rounded-lg px-2.5 py-1 font-medium transition-colors ${
-                          mapScope === 'day'
-                            ? 'bg-ink text-white'
-                            : 'text-ink-secondary hover:text-ink'
-                        }`}
-                      >
-                        Ngày {activeDay.dayNumber}
-                      </button>
-                      <button
-                        type="button"
-                        aria-pressed={mapScope === 'trip'}
-                        onClick={() => setMapScope('trip')}
-                        className={`rounded-lg px-2.5 py-1 font-medium transition-colors ${
-                          mapScope === 'trip'
-                            ? 'bg-ink text-white'
-                            : 'text-ink-secondary hover:text-ink'
-                        }`}
-                      >
-                        Cả chuyến
-                      </button>
+                      {activeDay.places.length === 0 ? (
+                        <div className="rounded-2xl border border-dashed border-black/15 bg-surface/70 p-8 text-center">
+                          <p className="text-sm font-medium text-ink">
+                            Chưa có địa điểm nào trong Ngày{' '}
+                            {activeDay.dayNumber}
+                          </p>
+                          <p className="mt-1 text-xs text-ink-muted">
+                            {canEditItinerary
+                              ? 'Nhập tên địa điểm vào ô tìm kiếm phía trên hoặc bấm Thêm thủ công'
+                              : isDayFinalized
+                                ? 'Ngày này đã được chốt'
+                                : 'Chủ chuyến đi hoặc biên tập viên chưa thêm địa điểm cho ngày này'}
+                          </p>
+                        </div>
+                      ) : (
+                        <>
+                          <DndContext
+                            sensors={sensors}
+                            collisionDetection={closestCenter}
+                            onDragEnd={handleDragEnd}
+                          >
+                            <SortableContext
+                              items={visiblePlaces.map((item) => item.id)}
+                              strategy={verticalListSortingStrategy}
+                            >
+                              <ol className="space-y-1.5">
+                                {visiblePlaces.map((place, index) => {
+                                  const nextPlace =
+                                    activeDay.places[placesOffset + index + 1];
+                                  const leg =
+                                    dayRouteSummary.legsByFromId[place.id];
+                                  const showLeg =
+                                    Boolean(leg) &&
+                                    hasCoordinates(place) &&
+                                    Boolean(nextPlace) &&
+                                    hasCoordinates(nextPlace) &&
+                                    index < visiblePlaces.length - 1;
+
+                                  return (
+                                    <Fragment key={place.id}>
+                                      <SortableStopCard
+                                        place={place}
+                                        index={placesOffset + index}
+                                        dayVersion={activeDay.version}
+                                        canEdit={canEditItinerary}
+                                        selected={selectedPlaceId === place.id}
+                                        busy={anyMutating}
+                                        timeWarning={timeWarnings[place.id]}
+                                        zoneWeather={
+                                          stopWeatherByPlaceId[place.id] ?? null
+                                        }
+                                        onSelect={() =>
+                                          setSelectedPlaceId(place.id)
+                                        }
+                                        onUpdate={async (placeId, input) => {
+                                          if (canProposeItinerary) {
+                                            const {
+                                              expectedVersion,
+                                              ...updates
+                                            } = input;
+                                            await createProposalMutation.mutateAsync(
+                                              {
+                                                dayId: activeDay.id,
+                                                action: 'place_updated',
+                                                payload: { placeId, updates },
+                                                baseVersion: expectedVersion,
+                                              },
+                                            );
+                                            return;
+                                          }
+                                          await updatePlaceMutation.mutateAsync(
+                                            {
+                                              dayId: activeDay.id,
+                                              placeId,
+                                              input,
+                                            },
+                                          );
+                                        }}
+                                        onDelete={(placeId) => {
+                                          if (canProposeItinerary) {
+                                            createProposalMutation.mutate({
+                                              dayId: activeDay.id,
+                                              action: 'place_removed',
+                                              payload: { placeId },
+                                              baseVersion: activeDay.version,
+                                            });
+                                            return;
+                                          }
+                                          removePlaceMutation.mutate({
+                                            dayId: activeDay.id,
+                                            placeId,
+                                            expectedVersion: activeDay.version,
+                                          });
+                                        }}
+                                      />
+                                      {showLeg &&
+                                      leg &&
+                                      nextPlace &&
+                                      hasCoordinates(place) &&
+                                      hasCoordinates(nextPlace) ? (
+                                        <li className="list-none">
+                                          <RouteLegConnector
+                                            from={place}
+                                            to={nextPlace}
+                                            leg={leg}
+                                            mode={transportMode}
+                                          />
+                                        </li>
+                                      ) : null}
+                                    </Fragment>
+                                  );
+                                })}
+                              </ol>
+                            </SortableContext>
+                          </DndContext>
+
+                          {activeDay.places.length > PLACES_PER_PAGE ? (
+                            <div
+                              data-testid="places-pagination"
+                              className="flex flex-wrap items-center justify-between gap-2 border-t border-black/8 pt-3 text-xs text-ink-secondary"
+                            >
+                              <span className="font-mono tabular-nums">
+                                {showAllPlaces
+                                  ? `Đang hiển thị tất cả ${activeDay.places.length} điểm`
+                                  : `Hiển thị ${placesOffset + 1}–${Math.min(
+                                      placesOffset + PLACES_PER_PAGE,
+                                      activeDay.places.length,
+                                    )} / ${activeDay.places.length} điểm`}
+                              </span>
+                              <div className="flex items-center gap-1">
+                                {!showAllPlaces ? (
+                                  <>
+                                    <button
+                                      type="button"
+                                      disabled={safePlacesPage <= 1}
+                                      onClick={() =>
+                                        setPlacesPage((current) =>
+                                          Math.max(1, current - 1),
+                                        )
+                                      }
+                                      aria-label="Trang điểm dừng trước"
+                                      className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-ink-secondary transition-colors hover:bg-black/5 hover:text-ink disabled:opacity-40"
+                                    >
+                                      <ChevronLeft
+                                        className="size-3.5"
+                                        strokeWidth={1.75}
+                                        aria-hidden="true"
+                                      />
+                                      <span>Trước</span>
+                                    </button>
+                                    <span className="font-mono text-[11px] text-ink-muted tabular-nums">
+                                      {safePlacesPage}/{totalPlacesPages}
+                                    </span>
+                                    <button
+                                      type="button"
+                                      disabled={
+                                        safePlacesPage >= totalPlacesPages
+                                      }
+                                      onClick={() =>
+                                        setPlacesPage((current) =>
+                                          Math.min(
+                                            totalPlacesPages,
+                                            current + 1,
+                                          ),
+                                        )
+                                      }
+                                      aria-label="Trang điểm dừng sau"
+                                      className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-ink-secondary transition-colors hover:bg-black/5 hover:text-ink disabled:opacity-40"
+                                    >
+                                      <span>Sau</span>
+                                      <ChevronRight
+                                        className="size-3.5"
+                                        strokeWidth={1.75}
+                                        aria-hidden="true"
+                                      />
+                                    </button>
+                                  </>
+                                ) : null}
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setShowAllPlaces((prev) => !prev)
+                                  }
+                                  className="rounded-lg px-2.5 py-1 text-xs font-medium text-accent transition-colors hover:bg-accent-soft hover:text-accent-hover"
+                                >
+                                  {showAllPlaces
+                                    ? 'Thu gọn theo trang'
+                                    : 'Xem tất cả'}
+                                </button>
+                              </div>
+                            </div>
+                          ) : null}
+                        </>
+                      )}
                     </div>
-                    <Suspense fallback={<MapPanelFallback />}>
-                      <ItineraryMap
-                        stops={mapStops}
-                        selectedPlaceId={selectedPlaceId}
-                        onSelectPlace={handleSelectPlaceFromMap}
-                        connectRoute={mapScope === 'day'}
-                        routeGeometry={
-                          mapScope === 'day' ? roadRoute?.geometry : null
-                        }
+                  </section>
+
+                  <aside
+                    className={`min-w-0 lg:sticky lg:top-20 lg:self-start ${
+                      mobileItineraryView === 'list' ? 'hidden lg:block' : ''
+                    }`}
+                  >
+                    <div className="relative h-[calc(100dvh-14rem)] min-h-[420px] lg:h-[calc(100dvh-7.5rem)] lg:min-h-[540px]">
+                      <div
+                        role="group"
+                        aria-label="Phạm vi bản đồ"
+                        className="tb-popover absolute end-3 top-3 z-10 inline-flex rounded-xl bg-surface/95 p-1 text-xs backdrop-blur-xs"
+                      >
+                        <button
+                          type="button"
+                          aria-pressed={mapScope === 'day'}
+                          onClick={() => setMapScope('day')}
+                          className={`rounded-lg px-2.5 py-1 font-medium transition-colors ${
+                            mapScope === 'day'
+                              ? 'bg-ink text-white'
+                              : 'text-ink-secondary hover:text-ink'
+                          }`}
+                        >
+                          Ngày {activeDay.dayNumber}
+                        </button>
+                        <button
+                          type="button"
+                          aria-pressed={mapScope === 'trip'}
+                          onClick={() => setMapScope('trip')}
+                          className={`rounded-lg px-2.5 py-1 font-medium transition-colors ${
+                            mapScope === 'trip'
+                              ? 'bg-ink text-white'
+                              : 'text-ink-secondary hover:text-ink'
+                          }`}
+                        >
+                          Cả chuyến
+                        </button>
+                      </div>
+                      <Suspense fallback={<MapPanelFallback />}>
+                        <ItineraryMap
+                          stops={mapStops}
+                          selectedPlaceId={selectedPlaceId}
+                          onSelectPlace={handleSelectPlaceFromMap}
+                          connectRoute={mapScope === 'day'}
+                          routeGeometry={
+                            mapScope === 'day' ? roadRoute?.geometry : null
+                          }
+                        />
+                      </Suspense>
+                    </div>
+                  </aside>
+                </div>
+
+                <div className="pointer-events-none fixed inset-x-0 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-30 flex justify-center px-4 lg:hidden">
+                  <div
+                    role="group"
+                    aria-label="Chuyển chế độ xem trên di động"
+                    data-testid="mobile-itinerary-view-toggle"
+                    className="tb-popover pointer-events-auto inline-flex items-center gap-1 rounded-full bg-surface/95 p-1 backdrop-blur-xs"
+                  >
+                    <button
+                      type="button"
+                      aria-pressed={mobileItineraryView === 'list'}
+                      onClick={() => setMobileItineraryView('list')}
+                      className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-medium transition-colors ${
+                        mobileItineraryView === 'list'
+                          ? 'bg-ink text-white'
+                          : 'text-ink-secondary hover:text-ink'
+                      }`}
+                    >
+                      <List
+                        className="size-3.5 shrink-0"
+                        strokeWidth={1.75}
+                        aria-hidden="true"
                       />
-                    </Suspense>
+                      <span>Lịch trình</span>
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={mobileItineraryView === 'map'}
+                      onClick={() => setMobileItineraryView('map')}
+                      className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-medium transition-colors ${
+                        mobileItineraryView === 'map'
+                          ? 'bg-ink text-white'
+                          : 'text-ink-secondary hover:text-ink'
+                      }`}
+                    >
+                      <MapIcon
+                        className="size-3.5 shrink-0"
+                        strokeWidth={1.75}
+                        aria-hidden="true"
+                      />
+                      <span>Bản đồ</span>
+                    </button>
                   </div>
-                </aside>
-              </div>
+                </div>
+              </>
             ) : activeTab === 'photos' ? (
               <Suspense fallback={<TabPanelFallback />}>
                 <PhotosTab trip={trip} />

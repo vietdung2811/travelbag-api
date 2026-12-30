@@ -88,7 +88,19 @@ export const ItineraryMap = ({
     mapRef.current = map;
     layerGroupRef.current = group;
 
+    let observer: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver((entries) => {
+        const rect = entries[0]?.contentRect;
+        if (rect && rect.width > 0 && rect.height > 0) {
+          map.invalidateSize();
+        }
+      });
+      observer.observe(element);
+    }
+
     return () => {
+      observer?.disconnect();
       map.remove();
       mapRef.current = null;
       layerGroupRef.current = null;

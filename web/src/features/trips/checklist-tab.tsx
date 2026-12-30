@@ -414,7 +414,7 @@ export const ChecklistTab = ({ trip }: { trip: TripDetail }) => {
         ) : null}
 
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-black/6 pt-4">
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="inline-flex flex-wrap items-center gap-0.5 rounded-lg bg-black/5 p-0.5">
             {(
               [
                 { id: 'all', label: `Tất cả (${summary.total})` },
@@ -431,11 +431,12 @@ export const ChecklistTab = ({ trip }: { trip: TripDetail }) => {
               <button
                 key={option.id}
                 type="button"
+                aria-pressed={viewFilter === option.id}
                 onClick={() => setViewFilter(option.id)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-medium tabular-nums transition-colors ${
+                className={`rounded-[6px] px-2.5 py-1 text-xs font-medium tabular-nums transition-colors ${
                   viewFilter === option.id
-                    ? 'bg-ink text-white'
-                    : 'bg-paper text-ink-secondary hover:bg-subtle hover:text-ink'
+                    ? 'bg-surface text-ink shadow-2xs'
+                    : 'text-ink-secondary hover:text-ink'
                 }`}
               >
                 {option.label}

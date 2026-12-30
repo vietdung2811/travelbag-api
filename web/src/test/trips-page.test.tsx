@@ -24,6 +24,7 @@ const SAMPLE_SUMMARIES: TripSummary[] = [
     stopCount: 5,
     previewPlaceNames: ['Hồ Xuân Hương', 'Đồi chè Cầu Đất'],
     previewHasGoogleAttribution: false,
+    coverPhotoUrl: 'https://cdn.example.com/dalat-cover.jpg',
     startedAt: null,
     completedAt: null,
   },
@@ -100,6 +101,13 @@ describe('TripsPage & CreateTripModal', () => {
 
     expect(await screen.findByText('Đà Lạt 3 ngày')).toBeInTheDocument();
     expect(screen.getByText('Phú Quốc cuối tuần')).toBeInTheDocument();
+    expect(screen.getByTestId('trip-cover-trip-draft')).toHaveAttribute(
+      'src',
+      'https://cdn.example.com/dalat-cover.jpg',
+    );
+    expect(
+      screen.queryByTestId('trip-cover-trip-active'),
+    ).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('tab', { name: 'Đang diễn ra' }));
     expect(screen.queryByText('Đà Lạt 3 ngày')).not.toBeInTheDocument();

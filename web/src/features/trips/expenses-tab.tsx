@@ -546,16 +546,17 @@ export const ExpensesTab = ({ trip }: { trip: TripDetail }) => {
 
           <div className="space-y-2.5 rounded-xl border border-black/8 bg-paper/65 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-1.5">
+              <div className="inline-flex flex-wrap items-center gap-0.5 rounded-lg bg-black/5 p-0.5">
                 {(['equal', 'shares', 'exact'] as const).map((mode) => (
                   <button
                     key={mode}
                     type="button"
+                    aria-pressed={splitType === mode}
                     onClick={() => setSplitType(mode)}
-                    className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+                    className={`rounded-[6px] px-2.5 py-1 text-xs font-medium transition-colors ${
                       splitType === mode
-                        ? 'bg-ink text-white'
-                        : 'bg-surface text-ink-secondary hover:text-ink'
+                        ? 'bg-surface text-ink shadow-2xs'
+                        : 'text-ink-secondary hover:text-ink'
                     }`}
                   >
                     {SPLIT_TYPE_LABELS[mode]}

@@ -3,6 +3,7 @@ import { ApiError } from '../../common/errors/api-error';
 import { PlaceProvider } from '../../shared/enums/place-provider.enum';
 import { TripRole } from '../../shared/enums/trip-role.enum';
 import { TripStatus } from '../../shared/enums/trip-status.enum';
+import { MediaService } from '../media/media.service';
 import { RealtimeEventsService } from '../realtime/realtime.events';
 import { CreateTripDto, TripDestinationDto } from './dto/create-trip.dto';
 import { TripLifecycleDto } from './dto/trip-lifecycle.dto';
@@ -43,6 +44,7 @@ export class TripsService {
     private readonly itinerary: ItineraryService,
     private readonly memories: TripMemoriesRepository,
     @Optional() private readonly realtime?: RealtimeEventsService,
+    @Optional() private readonly media?: MediaService,
   ) {}
 
   async list(userId: string) {
@@ -58,12 +60,36 @@ export class TripsService {
 
   async summaries(userId: string) {
     const documents = await this.trips.listForUser(userId);
-    const days = groupDays(
-      await this.itinerary.findByTripIds(documents.map((trip) => trip.id)),
-    );
+    const tripIds = documents.map((trip) => trip.id);
+    const [dayDocs, latestPhotos] = await Promise.all([
+      this.itinerary.findByTripIds(tripIds),
+      this.memories.findLatestPhotosByTripIds(tripIds),
+    ]);
+    const days = groupDays(dayDocs);
+
+    const coverUrls = new Map<string, string | null>();
+    if (this.media && latestPhotos.size > 0) {
+      const mediaService = this.media;
+      await Promise.all(
+        Array.from(latestPhotos.entries()).map(
+          async ([tripId, { authorId, photoId }]) => {
+            const asset = await mediaService.optional(authorId, photoId);
+            coverUrls.set(
+              tripId,
+              asset?.feedUrl ?? asset?.thumbnailUrl ?? null,
+            );
+          },
+        ),
+      );
+    }
 
     return documents.map((trip) =>
-      toTripSummary(trip, days.get(trip.id) ?? [], this.roleOf(trip, userId)),
+      toTripSummary(
+        trip,
+        days.get(trip.id) ?? [],
+        this.roleOf(trip, userId),
+        coverUrls.get(trip.id) ?? null,
+      ),
     );
   }
 

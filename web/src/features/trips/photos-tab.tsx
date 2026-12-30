@@ -1404,16 +1404,17 @@ export const PhotosTab = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="tb-card inline-flex rounded-xl p-1 text-xs">
+            <div className="inline-flex rounded-lg bg-black/5 p-0.5 text-xs">
               <button
                 type="button"
+                aria-pressed={viewMode === 'collections'}
                 onClick={() => {
                   setViewMode('collections');
                   setOpenGroupKey(null);
                 }}
-                className={`rounded-lg px-2.5 py-1 font-medium transition-colors ${
+                className={`rounded-[6px] px-2.5 py-1 font-medium transition-colors ${
                   viewMode === 'collections'
-                    ? 'bg-ink text-white'
+                    ? 'bg-surface text-ink shadow-2xs'
                     : 'text-ink-secondary hover:text-ink'
                 }`}
               >
@@ -1421,13 +1422,14 @@ export const PhotosTab = ({
               </button>
               <button
                 type="button"
+                aria-pressed={viewMode === 'grid'}
                 onClick={() => {
                   setViewMode('grid');
                   setOpenGroupKey(null);
                 }}
-                className={`rounded-lg px-2.5 py-1 font-medium transition-colors ${
+                className={`rounded-[6px] px-2.5 py-1 font-medium transition-colors ${
                   viewMode === 'grid'
-                    ? 'bg-ink text-white'
+                    ? 'bg-surface text-ink shadow-2xs'
                     : 'text-ink-secondary hover:text-ink'
                 }`}
               >

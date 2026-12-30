@@ -617,5 +617,14 @@ describe('TripDetailPage', () => {
     expect(
       screen.queryByRole('button', { name: 'Đóng chỉnh sửa điểm dừng' }),
     ).not.toBeInTheDocument();
+
+    const mobileToggle = screen.getByTestId('mobile-itinerary-view-toggle');
+    expect(mobileToggle).toBeInTheDocument();
+    const mapBtn = screen.getByRole('button', { name: 'Bản đồ' });
+    const listBtn = screen.getByRole('button', { name: 'Lịch trình' });
+    expect(listBtn).toHaveAttribute('aria-pressed', 'true');
+    await user.click(mapBtn);
+    expect(mapBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(listBtn).toHaveAttribute('aria-pressed', 'false');
   });
 });

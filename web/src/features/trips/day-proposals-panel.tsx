@@ -429,11 +429,11 @@ export const DayProposalsPanel = ({
                             reviewNote: noteValue,
                           })
                         }
-                        className="inline-flex items-center gap-1 rounded-lg bg-success py-1.5 ps-2.5 pe-3 text-xs font-medium text-white transition-colors hover:bg-green-800 disabled:opacity-60"
+                        className="inline-flex items-center gap-1 rounded-lg bg-success py-1.5 ps-2.5 pe-3 text-xs font-medium text-white transition-colors hover:bg-success/90 disabled:opacity-60"
                       >
                         <Check
                           className="size-3.5 shrink-0"
-                          strokeWidth={2}
+                          strokeWidth={1.75}
                           aria-hidden="true"
                         />
                         <span>Duyệt</span>
@@ -447,11 +447,11 @@ export const DayProposalsPanel = ({
                             reviewNote: noteValue,
                           })
                         }
-                        className="inline-flex items-center gap-1 rounded-lg border border-danger/30 bg-danger-soft py-1.5 ps-2.5 pe-3 text-xs font-medium text-danger transition-colors hover:bg-red-100 disabled:opacity-60"
+                        className="inline-flex items-center gap-1 rounded-lg border border-danger/30 bg-danger-soft py-1.5 ps-2.5 pe-3 text-xs font-medium text-danger transition-colors hover:bg-danger/15 disabled:opacity-60"
                       >
                         <X
                           className="size-3.5 shrink-0"
-                          strokeWidth={2}
+                          strokeWidth={1.75}
                           aria-hidden="true"
                         />
                         <span>Từ chối</span>

@@ -36,6 +36,47 @@ export class TripMemoriesRepository {
     return this.model.find({ tripId }).sort({ createdAt: -1 }).exec();
   }
 
+  async findLatestPhotosByTripIds(
+    tripIds: string[],
+  ): Promise<Map<string, { authorId: string; photoId: string }>> {
+    if (tripIds.length === 0) {
+      return new Map();
+    }
+
+    const rows = await this.model
+      .aggregate<{ _id: string; authorId: string; photoId: string }>([
+        {
+          $match: {
+            tripId: { $in: tripIds },
+            photoId: { $ne: null },
+          },
+        },
+        { $sort: { createdAt: -1 } },
+        {
+          $group: {
+            _id: '$tripId',
+            authorId: { $first: '$authorId' },
+            photoId: { $first: '$photoId' },
+          },
+        },
+      ])
+      .exec();
+
+    const latestByTrip = new Map<
+      string,
+      { authorId: string; photoId: string }
+    >();
+    for (const row of rows) {
+      if (row._id && row.authorId && row.photoId) {
+        latestByTrip.set(row._id, {
+          authorId: row.authorId,
+          photoId: row.photoId,
+        });
+      }
+    }
+    return latestByTrip;
+  }
+
   async findOne(
     tripId: string,
     id: string,

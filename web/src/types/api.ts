@@ -43,6 +43,7 @@ export type TripSummary = {
   stopCount: number;
   previewPlaceNames: string[];
   previewHasGoogleAttribution: boolean;
+  coverPhotoUrl?: string | null;
   startedAt: string | null;
   completedAt: string | null;
 };
