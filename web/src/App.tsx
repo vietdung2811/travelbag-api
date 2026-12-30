@@ -7,6 +7,16 @@ const LandingPage = lazy(() =>
     default: m.LandingPage,
   })),
 );
+const PrivacyPage = lazy(() =>
+  import('./features/legal/privacy-page').then((m) => ({
+    default: m.PrivacyPage,
+  })),
+);
+const TermsPage = lazy(() =>
+  import('./features/legal/terms-page').then((m) => ({
+    default: m.TermsPage,
+  })),
+);
 const LoginPage = lazy(() =>
   import('./features/auth/login-page').then((m) => ({ default: m.LoginPage })),
 );
@@ -59,6 +69,8 @@ export const App = () => (
   <Suspense fallback={<RouteFallback />}>
     <Routes>
       <Route path="/" element={<LandingPage />} />
+      <Route path="/privacy" element={<PrivacyPage />} />
+      <Route path="/terms" element={<TermsPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />

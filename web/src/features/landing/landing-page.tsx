@@ -11,8 +11,10 @@ import {
   Ticket,
   WifiOff,
 } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { useEffect } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/auth-store';
+import { PublicFooter } from './public-footer';
 
 const PREVIEW_STOPS = [
   {
@@ -124,6 +126,15 @@ const FAQS = [
 
 export const LandingPage = () => {
   const { user } = useAuth();
+  const { hash } = useLocation();
+
+  useEffect(() => {
+    if (!hash) return;
+    const target = document.getElementById(hash.slice(1));
+    if (target) {
+      target.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [hash]);
 
   return (
     <div className="min-h-dvh bg-paper text-ink">
@@ -467,19 +478,7 @@ export const LandingPage = () => {
         </section>
       </main>
 
-      <footer className="border-t border-black/8 py-8">
-        <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-3 px-4 text-xs text-ink-muted sm:flex-row sm:items-center sm:px-6">
-          <p>TravelBag · Ứng dụng lên kế hoạch du lịch theo nhóm</p>
-          <div className="flex items-center gap-4">
-            <Link to="/login" className="transition-colors hover:text-ink">
-              Đăng nhập
-            </Link>
-            <Link to="/register" className="transition-colors hover:text-ink">
-              Tạo tài khoản
-            </Link>
-          </div>
-        </div>
-      </footer>
+      <PublicFooter />
     </div>
   );
 };
