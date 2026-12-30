@@ -12,6 +12,7 @@ import {
   Umbrella,
 } from 'lucide-react';
 import { Fragment } from 'react';
+import { formatDateVi } from '../../lib/trip-utils';
 import type {
   DayWeatherSummary,
   WeatherIconKey,
@@ -140,6 +141,17 @@ const formatZoneRain = (zone: ZoneWeatherReading): string | null => {
   return null;
 };
 
+const formatWeatherSourceLabel = (summary: DayWeatherSummary): string => {
+  if (summary.source === 'forecast') {
+    return 'Dự báo Open-Meteo';
+  }
+  const refDate = summary.zones[0]?.referenceDate ?? summary.date;
+  if (refDate === summary.date) {
+    return `Thời tiết ghi nhận ngày ${formatDateVi(refDate)}`;
+  }
+  return `Tham khảo cùng kỳ ${formatDateVi(refDate)} (quá hạn dự báo 16 ngày)`;
+};
+
 export const DayWeatherStrip = ({
   summary,
 }: {
@@ -201,9 +213,7 @@ export const DayWeatherStrip = ({
         </div>
 
         <span className="shrink-0 text-[11px] text-ink-muted">
-          {summary.source === 'historical'
-            ? 'Tham khảo cùng kỳ năm trước'
-            : 'Dự báo Open-Meteo'}
+          {formatWeatherSourceLabel(summary)}
         </span>
       </div>
 
