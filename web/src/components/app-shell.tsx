@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Compass, LogOut, Users } from 'lucide-react';
+import { Compass, Download, LogOut, Users, WifiOff } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../features/auth/auth-store';
@@ -15,11 +15,13 @@ import {
   fetchMyProfileApi,
 } from '../features/profile/profile-api';
 import { UserAvatar } from '../features/profile/user-avatar';
+import { usePwaStatus } from '../lib/use-pwa-status';
 
 export const AppShell = ({ children }: { children: ReactNode }) => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const { isOnline, canInstall, promptInstall } = usePwaStatus();
 
   const { data: profile } = useQuery({
     queryKey: [...PROFILE_QUERY_KEY, user?.id ?? 'anonymous'],
@@ -125,6 +127,21 @@ export const AppShell = ({ children }: { children: ReactNode }) => {
           </div>
 
           <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
+            {canInstall ? (
+              <button
+                type="button"
+                onClick={() => void promptInstall()}
+                aria-label="Cài ứng dụng TravelBag"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-accent/30 bg-accent-soft px-2.5 py-1.5 text-xs font-medium text-accent-hover transition-colors hover:bg-accent hover:text-white"
+              >
+                <Download
+                  className="size-3.5 shrink-0"
+                  strokeWidth={1.85}
+                  aria-hidden="true"
+                />
+                <span className="hidden sm:inline">Cài app</span>
+              </button>
+            ) : null}
             <NotificationBell />
             {user ? (
               <Link
@@ -164,6 +181,26 @@ export const AppShell = ({ children }: { children: ReactNode }) => {
           </div>
         </div>
       </header>
+
+      {!isOnline ? (
+        <div
+          role="status"
+          data-testid="offline-banner"
+          className="border-b border-accent/20 bg-accent-soft/90 text-accent-hover"
+        >
+          <div className="mx-auto flex max-w-6xl items-center gap-2 px-4 py-2 text-xs leading-normal sm:px-6">
+            <WifiOff
+              className="size-3.5 shrink-0"
+              strokeWidth={1.85}
+              aria-hidden="true"
+            />
+            <span>
+              Bạn đang ngoại tuyến (Offline) — Đang hiển thị dữ liệu đã lưu gần
+              nhất. Thao tác chỉnh sửa sẽ tự mở lại khi có mạng.
+            </span>
+          </div>
+        </div>
+      ) : null}
 
       <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">{children}</main>
     </div>

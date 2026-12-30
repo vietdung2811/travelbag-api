@@ -3,6 +3,7 @@ import {
   decodePolyline6,
   fetchDayRoadRoute,
 } from '../features/trips/route-api';
+import { clearTtlCache } from '../lib/ttl-cache';
 import {
   buildGoogleMapsDirectionsUrl,
   computeDayRouteSummary,
@@ -210,6 +211,7 @@ describe('itinerary-route math and optimization', () => {
 
   describe('Valhalla domestic routing & Polyline6', () => {
     afterEach(() => {
+      clearTtlCache();
       vi.restoreAllMocks();
     });
 
@@ -257,6 +259,17 @@ describe('itinerary-route math and optimization', () => {
       expect(decodeURIComponent(calledUrl)).toContain(
         '"country_crossing_penalty":86400',
       );
+
+      // Second call for the same coordinates hits persistent 24h TTL cache (0 extra fetch)
+      const second = await fetchDayRoadRoute(
+        [
+          { latitude: 21.0369, longitude: 105.8347 },
+          { latitude: 10.7769, longitude: 106.7009 },
+        ],
+        'car',
+      );
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(second?.provider).toBe('valhalla');
     });
   });
 });

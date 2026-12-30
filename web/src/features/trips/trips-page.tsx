@@ -12,12 +12,14 @@ import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AppShell } from '../../components/app-shell';
 import { useToast } from '../../components/toast-store';
+import { fetchWithOfflineFallback } from '../../lib/offline-cache';
 import {
   formatDateRangeVi,
   tripRoleLabel,
   tripStatusLabel,
 } from '../../lib/trip-utils';
 import type { CreateTripInput, TripStatus } from '../../types/api';
+import { useAuth } from '../auth/auth-store';
 import {
   TRIP_INVITATIONS_QUERY_KEY,
   acceptTripInvitationApi,
@@ -37,6 +39,7 @@ const FILTERS: Array<{ value: StatusFilter; label: string }> = [
 ];
 
 export const TripsPage = () => {
+  const { user } = useAuth();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const toast = useToast();
@@ -50,7 +53,8 @@ export const TripsPage = () => {
     refetch,
   } = useQuery({
     queryKey: ['trips', 'summaries'],
-    queryFn: fetchTripSummaries,
+    queryFn: () =>
+      fetchWithOfflineFallback(user?.id, 'trips-summaries', fetchTripSummaries),
   });
 
   const { data: rawPendingInvitations } = useQuery({

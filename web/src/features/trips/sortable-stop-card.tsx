@@ -12,11 +12,13 @@ import {
 import { useState, type FormEvent } from 'react';
 import { ApiClientError } from '../../lib/api-client';
 import { validatePlaceTimeRange } from '../../lib/itinerary-time';
+import type { ZoneWeatherReading } from '../../lib/weather-utils';
 import type {
   PlaceActivity,
   TripPlace,
   UpdateTripPlaceInput,
 } from '../../types/api';
+import { StopWeatherChip } from './day-weather-badge';
 import { PLACE_ACTIVITY_OPTIONS, placeActivityLabel } from './places-api';
 
 export const SortableStopCard = ({
@@ -27,6 +29,7 @@ export const SortableStopCard = ({
   selected,
   busy,
   timeWarning,
+  zoneWeather,
   onSelect,
   onUpdate,
   onDelete,
@@ -38,6 +41,7 @@ export const SortableStopCard = ({
   selected: boolean;
   busy: boolean;
   timeWarning?: string;
+  zoneWeather?: ZoneWeatherReading | null;
   onSelect: () => void;
   onUpdate: (placeId: string, input: UpdateTripPlaceInput) => Promise<void>;
   onDelete: (placeId: string) => void;
@@ -167,6 +171,7 @@ export const SortableStopCard = ({
                   (chưa có toạ độ)
                 </span>
               ) : null}
+              {zoneWeather ? <StopWeatherChip reading={zoneWeather} /> : null}
             </div>
 
             {place.address ? (

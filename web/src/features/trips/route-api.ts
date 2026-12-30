@@ -4,6 +4,11 @@ import {
   type OsrmLegRaw,
   type TransportMode,
 } from '../../lib/itinerary-route';
+import {
+  ROAD_ROUTE_TTL_MS,
+  readTtlCache,
+  writeTtlCache,
+} from '../../lib/ttl-cache';
 
 export type RoadRouteResult = {
   geometry: Array<[number, number]>;
@@ -265,10 +270,28 @@ export const fetchDayRoadRoute = async (
     return null;
   }
 
+  const profileKey = mode === 'walking' ? 'pedestrian' : 'auto';
+  const coordsKey = coords
+    .map(
+      (point) => `${point.latitude.toFixed(4)},${point.longitude.toFixed(4)}`,
+    )
+    .join(';');
+  const cacheKey = `route:${profileKey}:${coordsKey}`;
+
+  const cached = readTtlCache<RoadRouteResult>(cacheKey);
+  if (cached) {
+    return cached;
+  }
+
   const valhalla = await fetchValhallaRoute(coords, mode);
   if (valhalla) {
+    writeTtlCache(cacheKey, valhalla, ROAD_ROUTE_TTL_MS);
     return valhalla;
   }
 
-  return fetchOsrmFallbackRoute(coords, mode);
+  const osrm = await fetchOsrmFallbackRoute(coords, mode);
+  if (osrm) {
+    writeTtlCache(cacheKey, osrm, ROAD_ROUTE_TTL_MS);
+  }
+  return osrm;
 };

@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
 import { ApiClientError } from '../../lib/api-client';
+import { fetchWithOfflineFallback } from '../../lib/offline-cache';
 import type {
   ChecklistCategory,
   ChecklistItem,
@@ -132,7 +133,10 @@ export const ChecklistTab = ({ trip }: { trip: TripDetail }) => {
     refetch,
   } = useQuery({
     queryKey: checklistKey,
-    queryFn: () => fetchTripChecklistApi(trip.id),
+    queryFn: () =>
+      fetchWithOfflineFallback(user?.id, `trip-checklist:${trip.id}`, () =>
+        fetchTripChecklistApi(trip.id),
+      ),
   });
 
   const { data: membersData } = useQuery({

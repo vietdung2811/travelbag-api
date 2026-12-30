@@ -249,14 +249,8 @@ const setupAuthenticatedMocks = async (page: Page) => {
       body: Buffer.alloc(0),
     }),
   );
-  await page.route('https://valhalla1.openstreetmap.de/**', (route) =>
-    route.fulfill({ status: 503, body: '' }),
-  );
-  await page.route('https://router.project-osrm.org/**', (route) =>
-    route.fulfill({ status: 503, body: '' }),
-  );
 
-  await page.route('**/v1/**', async (route) => {
+  await page.route('http://127.0.0.1:4173/v1/**', async (route) => {
     const req = route.request();
     const url = new URL(req.url());
     const path = url.pathname;
@@ -635,6 +629,50 @@ const setupAuthenticatedMocks = async (page: Page) => {
 
     return fulfillJson(route, { message: `Unhandled ${method} ${path}` }, 404);
   });
+
+  await page.route('https://valhalla1.openstreetmap.de/**', (route) =>
+    route.fulfill({ status: 503, body: '' }),
+  );
+  await page.route('https://router.project-osrm.org/**', (route) =>
+    route.fulfill({ status: 503, body: '' }),
+  );
+  await page.route('https://api.open-meteo.com/**', (route) => {
+    const url = new URL(route.request().url());
+    const lats = (url.searchParams.get('latitude') ?? '').split(',');
+    const one = {
+      daily: {
+        time: ['2026-12-20', '2026-12-21'],
+        weather_code: [1, 63],
+        temperature_2m_min: [16, 15],
+        temperature_2m_max: [25, 22],
+        precipitation_probability_max: [15, 75],
+      },
+    };
+    return fulfillJson(
+      route,
+      lats.length > 1 ? lats.map(() => one) : one,
+    );
+  });
+  await page.route('https://archive-api.open-meteo.com/**', (route) => {
+    const url = new URL(route.request().url());
+    const lats = (url.searchParams.get('latitude') ?? '').split(',');
+    const start = url.searchParams.get('start_date') ?? '2026-12-20';
+    const end = url.searchParams.get('end_date') ?? start;
+    const dates = start === end ? [start] : [start, end];
+    const one = {
+      daily: {
+        time: dates,
+        weather_code: dates.map(() => 1),
+        temperature_2m_min: dates.map(() => 16),
+        temperature_2m_max: dates.map(() => 25),
+        precipitation_sum: dates.map(() => 0),
+      },
+    };
+    return fulfillJson(
+      route,
+      lats.length > 1 ? lats.map(() => one) : one,
+    );
+  });
 };
 
 test.describe('TravelBag Core Browser E2E', () => {
@@ -925,6 +963,18 @@ test.describe('TravelBag Core Browser E2E', () => {
     await expect(page.getByTestId('toast-item')).toContainText(
       'Đã tối ưu lộ trình Ngày 1.',
     );
+
+    // Weather strip renders cleanly for the located day
+    await expect(page.getByTestId('day-weather-strip')).toBeVisible();
+    await expect(page.getByTestId('day-weather-strip')).toContainText(
+      '16°–25°C',
+    );
+
+    // Offline mode banner appears and cached itinerary remains visible
+    await page.context().setOffline(true);
+    await expect(page.getByTestId('offline-banner')).toBeVisible();
+    await expect(page.getByText('Hồ Xuân Hương').first()).toBeVisible();
+    await page.context().setOffline(false);
 
     const hasHorizontalOverflow = await page.evaluate(
       () => document.documentElement.scrollWidth > window.innerWidth + 1,

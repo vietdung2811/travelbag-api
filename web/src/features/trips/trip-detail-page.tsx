@@ -56,12 +56,18 @@ import {
   isDayChronological,
   sortPlacesByTime,
 } from '../../lib/itinerary-time';
+import { fetchWithOfflineFallback } from '../../lib/offline-cache';
 import {
   formatDateRangeVi,
   formatDateVi,
   tripRoleLabel,
   tripStatusLabel,
 } from '../../lib/trip-utils';
+import { usePwaStatus } from '../../lib/use-pwa-status';
+import {
+  clusterDayWeatherZones,
+  type ZoneWeatherReading,
+} from '../../lib/weather-utils';
 import type {
   AddTripPlaceInput,
   ChangeRequestAction,
@@ -70,6 +76,8 @@ import type {
   UpdateTripInput,
   UpdateTripPlaceInput,
 } from '../../types/api';
+import { useAuth } from '../auth/auth-store';
+import { DayTabWeatherChip, DayWeatherStrip } from './day-weather-badge';
 import { EditTripModal } from './edit-trip-modal';
 import type { MapStop } from './itinerary-map';
 import { PlaceSearchBox } from './place-search-box';
@@ -77,6 +85,7 @@ import { fetchDayRoadRoute } from './route-api';
 import { RouteLegConnector } from './route-leg-connector';
 import { RouteOptimizeModal } from './route-optimize-modal';
 import { SortableStopCard } from './sortable-stop-card';
+import { fetchTripWeatherApi } from './weather-api';
 
 const ChecklistTab = lazy(() =>
   import('./checklist-tab').then((m) => ({ default: m.ChecklistTab })),
@@ -180,6 +189,8 @@ const readSavedTransportMode = (tripId: string): TransportMode => {
 };
 
 export const TripDetailPage = () => {
+  const { user } = useAuth();
+  const { isOnline } = usePwaStatus();
   const { tripId = '' } = useParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -211,7 +222,10 @@ export const TripDetailPage = () => {
     refetch,
   } = useQuery({
     queryKey,
-    queryFn: () => fetchTripDetail(tripId),
+    queryFn: () =>
+      fetchWithOfflineFallback(user?.id, `trip-detail:${tripId}`, () =>
+        fetchTripDetail(tripId),
+      ),
     enabled: tripId.length > 0,
   });
 
@@ -272,6 +286,7 @@ export const TripDetailPage = () => {
   );
 
   const canManageTripItinerary =
+    isOnline &&
     Boolean(trip) &&
     (trip?.role === 'owner' || trip?.role === 'editor') &&
     trip?.status !== 'completed';
@@ -279,18 +294,23 @@ export const TripDetailPage = () => {
   const requireApproval = Boolean(trip?.requireApproval);
   const isDayFinalized = Boolean(activeDay?.isFinalized);
   const canDirectEditItinerary =
+    isOnline &&
     Boolean(trip) &&
     trip?.status !== 'completed' &&
     !isDayFinalized &&
     (trip?.role === 'owner' || (trip?.role === 'editor' && !requireApproval));
   const canProposeItinerary =
+    isOnline &&
     Boolean(trip) &&
     trip?.status !== 'completed' &&
     !canDirectEditItinerary &&
     (trip?.role === 'editor' || (trip?.role === 'member' && requireApproval));
   const canEditItinerary = canDirectEditItinerary || canProposeItinerary;
   const canUnfinalizeDay =
-    Boolean(trip) && trip?.role === 'owner' && trip?.status !== 'completed';
+    isOnline &&
+    Boolean(trip) &&
+    trip?.role === 'owner' &&
+    trip?.status !== 'completed';
 
   const { data: pendingProposalsData } = useQuery({
     queryKey: [
@@ -378,6 +398,58 @@ export const TripDetailPage = () => {
       ),
     [activeDay?.places, transportMode, roadRoute?.legs],
   );
+
+  const weatherSignature = useMemo(() => {
+    const days = trip?.days ?? [];
+    const fallbackPlace = days
+      .flatMap((day) => day.places)
+      .find(hasCoordinates);
+    const fallback = fallbackPlace
+      ? { latitude: fallbackPlace.latitude, longitude: fallbackPlace.longitude }
+      : undefined;
+
+    return days
+      .map((day) => {
+        const zones = clusterDayWeatherZones(day.places, fallback);
+        const zoneKeys = zones
+          .map(
+            (zone) =>
+              `${zone.latitude.toFixed(1)},${zone.longitude.toFixed(1)}`,
+          )
+          .sort()
+          .join(';');
+        return `${day.id}:${day.date}:${zoneKeys}`;
+      })
+      .join('|');
+  }, [trip?.days]);
+
+  const { data: tripWeather = {} } = useQuery({
+    queryKey: ['trips', 'weather', tripId, weatherSignature],
+    queryFn: () =>
+      fetchWithOfflineFallback(user?.id, `trip-weather:${tripId}`, () =>
+        fetchTripWeatherApi(trip?.days ?? []),
+      ),
+    enabled: Boolean(trip && activeTab === 'itinerary'),
+    staleTime: 30 * 60_000,
+    retry: false,
+  });
+
+  const activeDayWeather = activeDay
+    ? (tripWeather[activeDay.id] ?? null)
+    : null;
+
+  const stopWeatherByPlaceId = useMemo(() => {
+    const map: Record<string, ZoneWeatherReading> = {};
+    if (!activeDayWeather || !activeDayWeather.isMultiZone) {
+      return map;
+    }
+    for (const zone of activeDayWeather.zones) {
+      for (const placeId of zone.placeIds) {
+        map[placeId] = zone;
+      }
+    }
+    return map;
+  }, [activeDayWeather]);
 
   const mapStops: MapStop[] = useMemo(() => {
     if (!trip) {
@@ -1004,13 +1076,20 @@ export const TripDetailPage = () => {
                                 : 'tb-card tb-card-interactive text-ink-secondary hover:border-black/15 hover:text-ink'
                             }`}
                           >
-                            <span className="flex items-center gap-1 text-xs font-semibold">
-                              <span>Ngày {day.dayNumber}</span>
-                              {day.isFinalized ? (
-                                <Lock
-                                  className="size-3 text-success"
-                                  strokeWidth={2}
-                                  aria-label="Đã chốt"
+                            <span className="flex items-center justify-between gap-2 text-xs font-semibold">
+                              <span className="inline-flex items-center gap-1">
+                                <span>Ngày {day.dayNumber}</span>
+                                {day.isFinalized ? (
+                                  <Lock
+                                    className="size-3 text-success"
+                                    strokeWidth={2}
+                                    aria-label="Đã chốt"
+                                  />
+                                ) : null}
+                              </span>
+                              {tripWeather[day.id] ? (
+                                <DayTabWeatherChip
+                                  summary={tripWeather[day.id]}
                                 />
                               ) : null}
                             </span>
@@ -1102,15 +1181,17 @@ export const TripDetailPage = () => {
                           ) : null}
                         </div>
                         <p className="mt-1 max-w-[62ch] text-xs leading-normal text-pretty text-ink-muted">
-                          {canProposeItinerary
-                            ? 'Chế độ đề xuất: thay đổi của bạn sẽ gửi để cả nhóm bình chọn (👍/👎) và chủ chuyến đi duyệt.'
-                            : isDayFinalized
-                              ? activeDay.finalizedByName
-                                ? `Đã chốt bởi ${activeDay.finalizedByName}. ${canUnfinalizeDay ? 'Chủ chuyến đi có thể mở khoá để chỉnh sửa tiếp.' : 'Chỉ chủ chuyến đi mới mở khoá lại được.'}`
-                                : 'Lịch trình ngày này đã được chốt và tạm khoá chỉnh sửa.'
-                              : canDirectEditItinerary
-                                ? 'Tìm địa điểm hoặc kéo thả tay cầm để sắp xếp lại thứ tự trong ngày'
-                                : 'Chế độ chỉ xem lịch trình'}
+                          {!isOnline
+                            ? 'Chế độ ngoại tuyến (chỉ xem lịch trình đã lưu trên máy).'
+                            : canProposeItinerary
+                              ? 'Chế độ đề xuất: thay đổi của bạn sẽ gửi để cả nhóm bình chọn (👍/👎) và chủ chuyến đi duyệt.'
+                              : isDayFinalized
+                                ? activeDay.finalizedByName
+                                  ? `Đã chốt bởi ${activeDay.finalizedByName}. ${canUnfinalizeDay ? 'Chủ chuyến đi có thể mở khoá để chỉnh sửa tiếp.' : 'Chỉ chủ chuyến đi mới mở khoá lại được.'}`
+                                  : 'Lịch trình ngày này đã được chốt và tạm khoá chỉnh sửa.'
+                                : canDirectEditItinerary
+                                  ? 'Tìm địa điểm hoặc kéo thả tay cầm để sắp xếp lại thứ tự trong ngày'
+                                  : 'Chế độ chỉ xem lịch trình'}
                         </p>
                       </div>
                       <div className="flex flex-wrap items-center gap-1.5">
@@ -1233,6 +1314,10 @@ export const TripDetailPage = () => {
                         </span>
                       </div>
                     </div>
+
+                    {activeDayWeather ? (
+                      <DayWeatherStrip summary={activeDayWeather} />
+                    ) : null}
 
                     {proposalsOpen ? (
                       <Suspense fallback={<InlinePanelFallback />}>
@@ -1431,6 +1516,9 @@ export const TripDetailPage = () => {
                                       selected={selectedPlaceId === place.id}
                                       busy={anyMutating}
                                       timeWarning={timeWarnings[place.id]}
+                                      zoneWeather={
+                                        stopWeatherByPlaceId[place.id] ?? null
+                                      }
                                       onSelect={() =>
                                         setSelectedPlaceId(place.id)
                                       }

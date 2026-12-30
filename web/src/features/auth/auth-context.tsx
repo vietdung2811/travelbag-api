@@ -8,10 +8,16 @@ import {
   type ReactNode,
 } from 'react';
 import {
+  getAccessToken,
   refreshSession,
   setAccessToken,
   setSessionExpiredHandler,
 } from '../../lib/api-client';
+import {
+  clearAllOfflineData,
+  readOfflineUser,
+  saveOfflineUser,
+} from '../../lib/offline-cache';
 import type { AuthResponse, AuthUser } from '../../types/api';
 import { loginApi, logoutApi, registerApi } from './auth-api';
 import { AuthContext } from './auth-store';
@@ -31,8 +37,13 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const applySession = useCallback(
     (result: AuthResponse) => {
+      const previousOffline = readOfflineUser();
+      if (previousOffline && previousOffline.id !== result.user.id) {
+        clearAllOfflineData();
+      }
       resetQueryCache();
       setAccessToken(result.accessToken);
+      saveOfflineUser(result.user);
       setUser(result.user);
     },
     [resetQueryCache],
@@ -41,6 +52,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     let active = true;
     setSessionExpiredHandler(() => {
+      clearAllOfflineData();
       resetQueryCache();
       setAccessToken(null);
       setUser(null);
@@ -51,13 +63,43 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         return;
       }
       if (result) {
+        saveOfflineUser(result.user);
         setUser(result.user);
+      } else if (
+        typeof navigator !== 'undefined' &&
+        navigator.onLine === false
+      ) {
+        const offlineUser = readOfflineUser();
+        if (offlineUser) {
+          setUser(offlineUser);
+        }
       }
       setIsLoading(false);
     });
 
+    const handleBackOnline = () => {
+      if (!active || getAccessToken()) {
+        return;
+      }
+      if (!readOfflineUser()) {
+        return;
+      }
+      void refreshSession().then((result) => {
+        if (!active) {
+          return;
+        }
+        if (result) {
+          saveOfflineUser(result.user);
+          setUser(result.user);
+        }
+      });
+    };
+
+    window.addEventListener('online', handleBackOnline);
+
     return () => {
       active = false;
+      window.removeEventListener('online', handleBackOnline);
       setSessionExpiredHandler(null);
     };
   }, [resetQueryCache]);
@@ -82,6 +124,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     try {
       await logoutApi();
     } finally {
+      clearAllOfflineData();
       resetQueryCache();
       setAccessToken(null);
       setUser(null);
