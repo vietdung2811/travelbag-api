@@ -1,4 +1,5 @@
 import { ApiError } from '../../common/errors/api-error';
+import { ExpenseCategory } from '../../shared/enums/expense-category.enum';
 import { ExpenseSplitType } from '../../shared/enums/expense-split-type.enum';
 import { TripRole } from '../../shared/enums/trip-role.enum';
 import { TripStatus } from '../../shared/enums/trip-status.enum';
@@ -231,6 +232,15 @@ describe('ExpensesService', () => {
     const summary = await service.summary(makeTrip());
 
     expect(summary.totalSpentMinor).toBe(300_000);
+    expect(summary.budgetMinor).toBeNull();
+    expect(summary.categoryBreakdown).toEqual([
+      {
+        category: ExpenseCategory.Other,
+        amountMinor: 300_000,
+        count: 1,
+        percentage: 100,
+      },
+    ]);
     expect(summary.algorithm).toBe('dp-bitmask');
     expect(summary.transfers).toEqual([
       {
@@ -239,6 +249,53 @@ describe('ExpensesService', () => {
         toUserId: 'owner-1',
         toUserName: 'User owner-1',
         amountMinor: 100_000,
+      },
+    ]);
+  });
+
+  it('computes sorted category breakdown and returns trip budgetMinor in summary', async () => {
+    const { service, repository } = createHarness();
+    repository.listExpenses.mockResolvedValue([
+      makeExpense({
+        id: 'exp_food_1',
+        amountMinor: 250_000,
+        category: ExpenseCategory.Food,
+        splits: [{ userId: 'owner-1', amountMinor: 250_000, share: null }],
+      }),
+      makeExpense({
+        id: 'exp_lodging_1',
+        amountMinor: 600_000,
+        category: ExpenseCategory.Lodging,
+        splits: [{ userId: 'owner-1', amountMinor: 600_000, share: null }],
+      }),
+      makeExpense({
+        id: 'exp_food_2',
+        amountMinor: 150_000,
+        category: ExpenseCategory.Food,
+        splits: [{ userId: 'owner-1', amountMinor: 150_000, share: null }],
+      }),
+    ]);
+    repository.listSettlements.mockResolvedValue([]);
+
+    const summary = await service.summary({
+      ...makeTrip(),
+      budgetMinor: 1_500_000,
+    });
+
+    expect(summary.budgetMinor).toBe(1_500_000);
+    expect(summary.totalSpentMinor).toBe(1_000_000);
+    expect(summary.categoryBreakdown).toEqual([
+      {
+        category: ExpenseCategory.Lodging,
+        amountMinor: 600_000,
+        count: 1,
+        percentage: 60,
+      },
+      {
+        category: ExpenseCategory.Food,
+        amountMinor: 400_000,
+        count: 2,
+        percentage: 40,
       },
     ]);
   });

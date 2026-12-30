@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
+import { ExpenseCategory } from '../../shared/enums/expense-category.enum';
 import { ExpenseSplitType } from '../../shared/enums/expense-split-type.enum';
 import {
   TripExpense,
@@ -18,6 +19,7 @@ export type NewTripExpense = {
   title: string;
   amountMinor: number;
   currency: string;
+  category: ExpenseCategory;
   paidBy: string;
   splitType: ExpenseSplitType;
   splits: TripExpenseSplit[];

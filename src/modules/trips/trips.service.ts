@@ -124,6 +124,7 @@ export class TripsService {
       ),
       note: input.note?.trim() || null,
       requireApproval: Boolean(input.requireApproval),
+      budgetMinor: input.budgetMinor ?? null,
       status: TripStatus.Draft,
       version: 1,
     });
@@ -173,6 +174,8 @@ export class TripsService {
       update.note = input.note.trim() || null;
     if (input.requireApproval !== undefined)
       update.requireApproval = Boolean(input.requireApproval);
+    if (input.budgetMinor !== undefined)
+      update.budgetMinor = input.budgetMinor ?? null;
     if (input.destinations !== undefined)
       update.destinations = input.destinations.map((destination) =>
         this.toDestination(destination),

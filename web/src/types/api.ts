@@ -44,6 +44,7 @@ export type TripSummary = {
   previewPlaceNames: string[];
   previewHasGoogleAttribution: boolean;
   coverPhotoUrl?: string | null;
+  budgetMinor?: number | null;
   startedAt: string | null;
   completedAt: string | null;
 };
@@ -126,6 +127,7 @@ export type TripDetail = {
   memberCount: number;
   note: string | null;
   requireApproval?: boolean;
+  budgetMinor?: number | null;
   startedAt: string | null;
   completedAt: string | null;
 };
@@ -143,6 +145,7 @@ export type CreateTripInput = {
   }>;
   note?: string;
   requireApproval?: boolean;
+  budgetMinor?: number | null;
 };
 
 export type UpdateTripInput = {
@@ -151,6 +154,7 @@ export type UpdateTripInput = {
   numberOfDays?: number;
   note?: string;
   requireApproval?: boolean;
+  budgetMinor?: number | null;
   days?: Array<{
     id: string;
     dayNumber: number;
@@ -524,6 +528,16 @@ export type UpdateChecklistItemInput = {
 
 export type ExpenseSplitType = 'equal' | 'exact' | 'shares';
 
+export type ExpenseCategory =
+  'food' | 'transport' | 'lodging' | 'tickets' | 'shopping' | 'other';
+
+export type ExpenseCategoryBreakdown = {
+  category: ExpenseCategory;
+  amountMinor: number;
+  count: number;
+  percentage: number;
+};
+
 export type ExpenseSplit = {
   userId: string;
   userName: string;
@@ -537,6 +551,7 @@ export type TripExpense = {
   title: string;
   amountMinor: number;
   currency: string;
+  category?: ExpenseCategory;
   paidBy: string;
   paidByName: string;
   splitType: ExpenseSplitType;
@@ -592,9 +607,11 @@ export type SuggestedTransfer = {
 export type ExpenseSummaryResponse = {
   currency: string;
   totalSpentMinor: number;
+  budgetMinor?: number | null;
   expenseCount: number;
   settlementCount: number;
   algorithm: 'dp-bitmask' | 'greedy';
+  categoryBreakdown?: ExpenseCategoryBreakdown[];
   balances: MemberBalance[];
   transfers: SuggestedTransfer[];
 };
@@ -608,6 +625,7 @@ export type ExpenseSplitInput = {
 export type CreateExpenseInput = {
   title: string;
   amountMinor: number;
+  category?: ExpenseCategory;
   paidBy: string;
   splitType: ExpenseSplitType;
   splits: ExpenseSplitInput[];
@@ -618,6 +636,7 @@ export type CreateExpenseInput = {
 export type UpdateExpenseInput = {
   title?: string;
   amountMinor?: number;
+  category?: ExpenseCategory;
   paidBy?: string;
   splitType?: ExpenseSplitType;
   splits?: ExpenseSplitInput[];

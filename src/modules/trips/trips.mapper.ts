@@ -28,6 +28,7 @@ export const toTripResponse = (
   destination: (trip.destinations ?? [])[0] ?? null,
   note: trip.note ?? null,
   requireApproval: Boolean(trip.requireApproval),
+  budgetMinor: trip.budgetMinor ?? null,
   startedAt: trip.startedAt ?? null,
   completedAt: trip.completedAt ?? null,
 });
@@ -57,6 +58,7 @@ export const toTripSummary = (
       (place) => place.provider === PlaceProvider.Google,
     ),
     coverPhotoUrl,
+    budgetMinor: trip.budgetMinor ?? null,
     startedAt: trip.startedAt ?? null,
     completedAt: trip.completedAt ?? null,
   };

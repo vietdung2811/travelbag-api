@@ -87,6 +87,9 @@ export class Trip {
   @Prop({ type: Boolean, default: false })
   requireApproval?: boolean;
 
+  @Prop({ type: Number, default: null })
+  budgetMinor?: number | null;
+
   @Prop({
     type: String,
     enum: Object.values(TripStatus),

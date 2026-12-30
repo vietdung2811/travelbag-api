@@ -15,6 +15,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
+import { ExpenseCategory } from '../../../shared/enums/expense-category.enum';
 import { ExpenseSplitType } from '../../../shared/enums/expense-split-type.enum';
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -67,6 +68,14 @@ export class CreateExpenseDto {
   @Matches(/^[A-Z]{3}$/)
   currency?: string;
 
+  @ApiPropertyOptional({
+    enum: ExpenseCategory,
+    default: ExpenseCategory.Other,
+  })
+  @IsOptional()
+  @IsEnum(ExpenseCategory)
+  category?: ExpenseCategory;
+
   @ApiProperty({ example: '665f1c2b9a1e4b0000001001' })
   @IsString()
   @IsNotEmpty()
@@ -108,6 +117,11 @@ export class UpdateExpenseDto {
   @Min(1)
   @Max(MAX_AMOUNT_MINOR)
   amountMinor?: number;
+
+  @ApiPropertyOptional({ enum: ExpenseCategory })
+  @IsOptional()
+  @IsEnum(ExpenseCategory)
+  category?: ExpenseCategory;
 
   @ApiPropertyOptional({ example: '665f1c2b9a1e4b0000001001' })
   @IsOptional()
@@ -211,6 +225,9 @@ export class ExpenseResponseDto {
 
   @ApiProperty()
   currency!: string;
+
+  @ApiProperty({ enum: ExpenseCategory })
+  category!: ExpenseCategory;
 
   @ApiProperty()
   paidBy!: string;
@@ -335,12 +352,31 @@ export class SuggestedTransferDto {
   amountMinor!: number;
 }
 
+export class CategoryBreakdownDto {
+  @ApiProperty({ enum: ExpenseCategory })
+  category!: ExpenseCategory;
+
+  @ApiProperty()
+  amountMinor!: number;
+
+  @ApiProperty()
+  count!: number;
+
+  @ApiProperty({
+    description: 'Share of total spending in percent (0–100, 1 decimal)',
+  })
+  percentage!: number;
+}
+
 export class ExpenseSummaryResponseDto {
   @ApiProperty()
   currency!: string;
 
   @ApiProperty()
   totalSpentMinor!: number;
+
+  @ApiPropertyOptional({ nullable: true })
+  budgetMinor!: number | null;
 
   @ApiProperty()
   expenseCount!: number;
@@ -350,6 +386,9 @@ export class ExpenseSummaryResponseDto {
 
   @ApiProperty({ enum: ['dp-bitmask', 'greedy'] })
   algorithm!: 'dp-bitmask' | 'greedy';
+
+  @ApiProperty({ type: [CategoryBreakdownDto] })
+  categoryBreakdown!: CategoryBreakdownDto[];
 
   @ApiProperty({ type: [MemberBalanceDto] })
   balances!: MemberBalanceDto[];

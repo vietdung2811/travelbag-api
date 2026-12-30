@@ -14,6 +14,7 @@ export type NewTrip = {
   destinations: Trip['destinations'];
   note: string | null;
   requireApproval?: boolean;
+  budgetMinor?: number | null;
   status: Trip['status'];
   version: number;
 };

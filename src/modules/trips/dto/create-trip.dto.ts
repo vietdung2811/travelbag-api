@@ -13,6 +13,7 @@ import {
   Max,
   MaxLength,
   Min,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 import { PlaceProvider } from '../../../shared/enums/place-provider.enum';
@@ -85,6 +86,18 @@ export class CreateTripDto {
   @IsOptional()
   @IsBoolean()
   requireApproval?: boolean;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    example: 5000000,
+    description: 'Optional trip budget in minor units (VND)',
+  })
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @IsInt()
+  @Min(1)
+  @Max(1_000_000_000_000)
+  budgetMinor?: number | null;
 
   @ApiPropertyOptional({ enum: TripStatus, enumName: 'TripStatus' })
   @IsOptional()

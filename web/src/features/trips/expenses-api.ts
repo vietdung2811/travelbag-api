@@ -2,12 +2,31 @@ import { apiRequest } from '../../lib/api-client';
 import type {
   CreateExpenseInput,
   CreateSettlementInput,
+  ExpenseCategory,
   ExpenseSummaryResponse,
   TripExpense,
   TripExpensesResponse,
   TripSettlement,
   UpdateExpenseInput,
 } from '../../types/api';
+
+export const EXPENSE_CATEGORY_ORDER: ExpenseCategory[] = [
+  'food',
+  'transport',
+  'lodging',
+  'tickets',
+  'shopping',
+  'other',
+];
+
+export const EXPENSE_CATEGORY_LABELS: Record<ExpenseCategory, string> = {
+  food: 'Ăn uống',
+  transport: 'Di chuyển',
+  lodging: 'Lưu trú',
+  tickets: 'Vé & Hoạt động',
+  shopping: 'Mua sắm',
+  other: 'Khác',
+};
 
 export const fetchTripExpensesApi = (tripId: string) =>
   apiRequest<TripExpensesResponse>(

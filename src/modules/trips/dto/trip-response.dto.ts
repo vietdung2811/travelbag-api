@@ -88,6 +88,7 @@ export class TripResponseDto {
   @ApiProperty({ type: [TripDestinationResponseDto] })
   destinations!: TripDestinationResponseDto[];
   @ApiProperty(nullableString) note!: string | null;
+  @ApiProperty(nullableNumber) budgetMinor!: number | null;
   @ApiProperty(nullableDate) startedAt!: Date | null;
   @ApiProperty(nullableDate) completedAt!: Date | null;
 }

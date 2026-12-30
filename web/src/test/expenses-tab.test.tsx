@@ -297,4 +297,160 @@ describe('ExpensesTab', () => {
       'chưa khớp tổng chi',
     );
   });
+
+  it('allows setting trip budget, shows over-budget alert, and filters ledger by clicking category breakdown', async () => {
+    setAccessToken('token');
+    const user = userEvent.setup();
+    let patchBody: Record<string, unknown> | null = null;
+    let currentBudget: number | null = 500_000;
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      const method = init?.method ?? 'GET';
+
+      if (url.endsWith('/v1/trips/trip-1') && method === 'PATCH') {
+        patchBody = JSON.parse(String(init?.body ?? '{}')) as Record<
+          string,
+          unknown
+        >;
+        currentBudget = (patchBody.budgetMinor as number | null) ?? null;
+        return Promise.resolve(
+          jsonResponse({
+            ...makeTrip('owner'),
+            budgetMinor: currentBudget,
+            version: 2,
+          }),
+        );
+      }
+      if (url.endsWith('/v1/trips/trip-1/members')) {
+        return Promise.resolve(
+          jsonResponse({
+            members: [
+              { userId: 'u1', name: 'Dũng', role: 'owner', isYou: true },
+            ],
+            invitationExpiresAt: null,
+          }),
+        );
+      }
+      if (url.endsWith('/v1/trips/trip-1/expenses') && method === 'GET') {
+        return Promise.resolve(
+          jsonResponse({
+            expenses: [
+              {
+                id: 'exp_1',
+                tripId: 'trip-1',
+                title: 'Homestay đồi thông',
+                amountMinor: 500_000,
+                currency: 'VND',
+                category: 'lodging',
+                paidBy: 'u1',
+                paidByName: 'Dũng',
+                splitType: 'equal',
+                splits: [
+                  {
+                    userId: 'u1',
+                    userName: 'Dũng',
+                    amountMinor: 500_000,
+                    share: null,
+                  },
+                ],
+                expenseDate: '2026-12-18',
+                note: null,
+                version: 1,
+                createdBy: 'u1',
+                canEdit: true,
+                createdAt: '2026-12-18T10:00:00.000Z',
+                updatedAt: '2026-12-18T10:00:00.000Z',
+              },
+              {
+                id: 'exp_2',
+                tripId: 'trip-1',
+                title: 'Bánh căn sáng',
+                amountMinor: 100_000,
+                currency: 'VND',
+                category: 'food',
+                paidBy: 'u1',
+                paidByName: 'Dũng',
+                splitType: 'equal',
+                splits: [
+                  {
+                    userId: 'u1',
+                    userName: 'Dũng',
+                    amountMinor: 100_000,
+                    share: null,
+                  },
+                ],
+                expenseDate: '2026-12-18',
+                note: null,
+                version: 1,
+                createdBy: 'u1',
+                canEdit: true,
+                createdAt: '2026-12-18T08:00:00.000Z',
+                updatedAt: '2026-12-18T08:00:00.000Z',
+              },
+            ],
+            settlements: [],
+          }),
+        );
+      }
+      if (url.endsWith('/v1/trips/trip-1/expenses/summary')) {
+        return Promise.resolve(
+          jsonResponse({
+            currency: 'VND',
+            totalSpentMinor: 600_000,
+            budgetMinor: currentBudget,
+            expenseCount: 2,
+            settlementCount: 0,
+            algorithm: 'dp-bitmask',
+            categoryBreakdown: [
+              {
+                category: 'lodging',
+                amountMinor: 500_000,
+                count: 1,
+                percentage: 83.3,
+              },
+              {
+                category: 'food',
+                amountMinor: 100_000,
+                count: 1,
+                percentage: 16.7,
+              },
+            ],
+            balances: [],
+            transfers: [],
+          }),
+        );
+      }
+      return Promise.resolve(jsonResponse({}));
+    });
+
+    renderExpenses('owner', 'u1');
+
+    // Over-budget warning renders (600k / 500k = 120%)
+    expect(await screen.findByTestId('budget-usage-percent')).toHaveTextContent(
+      '120%',
+    );
+    expect(screen.getByTestId('budget-status-alert')).toHaveTextContent(
+      'Vượt ngân sách',
+    );
+
+    // Click 'Ăn uống' row in breakdown chart -> filters ledger to only food expense
+    await user.click(screen.getByRole('button', { name: /Ăn uống/ }));
+    expect(screen.getByText('Bánh căn sáng')).toBeInTheDocument();
+    expect(screen.queryByText('Homestay đồi thông')).not.toBeInTheDocument();
+
+    // Update budget to 1,000,000 VND
+    await user.click(screen.getByRole('button', { name: 'Đổi ngân sách' }));
+    const budgetInput = screen.getByLabelText('Ngân sách chuyến đi (VND)');
+    await user.clear(budgetInput);
+    await user.type(budgetInput, '1000000');
+    await user.click(screen.getByRole('button', { name: 'Lưu ngân sách' }));
+
+    await waitFor(() => {
+      expect(patchBody).toMatchObject({
+        budgetMinor: 1_000_000,
+        expectedVersion: 1,
+      });
+    });
+  });
 });

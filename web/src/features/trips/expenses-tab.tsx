@@ -17,6 +17,7 @@ import { formatDateVi, formatVnd, todayIsoDate } from '../../lib/trip-utils';
 import type {
   CreateExpenseInput,
   CreateSettlementInput,
+  ExpenseCategory,
   ExpenseSplitInput,
   ExpenseSplitType,
   TripDetail,
@@ -25,6 +26,12 @@ import type {
 } from '../../types/api';
 import { useAuth } from '../auth/auth-store';
 import {
+  ExpenseBudgetOverview,
+  ExpenseCategoryIcon,
+} from './expense-budget-overview';
+import {
+  EXPENSE_CATEGORY_LABELS,
+  EXPENSE_CATEGORY_ORDER,
   createExpenseApi,
   createSettlementApi,
   deleteExpenseApi,
@@ -34,6 +41,7 @@ import {
   updateExpenseApi,
 } from './expenses-api';
 import { fetchTripMembersApi } from './sharing-api';
+import { updateTripApi } from './trips-api';
 
 const SPLIT_TYPE_LABELS: Record<ExpenseSplitType, string> = {
   equal: 'Chia đều',
@@ -72,6 +80,7 @@ export const ExpensesTab = ({ trip }: { trip: TripDetail }) => {
 
   const [title, setTitle] = useState('');
   const [amountInput, setAmountInput] = useState('');
+  const [category, setCategory] = useState<ExpenseCategory>('food');
   const [expenseDate, setExpenseDate] = useState(() => todayIsoDate());
   const [paidByInput, setPaidByInput] = useState('');
   const [note, setNote] = useState('');
@@ -79,10 +88,14 @@ export const ExpensesTab = ({ trip }: { trip: TripDetail }) => {
   const [excludedIds, setExcludedIds] = useState<string[]>([]);
   const [exactInputs, setExactInputs] = useState<Record<string, string>>({});
   const [shareInputs, setShareInputs] = useState<Record<string, string>>({});
+  const [categoryFilter, setCategoryFilter] = useState<ExpenseCategory | 'all'>(
+    'all',
+  );
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState('');
   const [editAmountInput, setEditAmountInput] = useState('');
+  const [editCategory, setEditCategory] = useState<ExpenseCategory>('other');
   const [editNote, setEditNote] = useState('');
   const [editVersion, setEditVersion] = useState(1);
 
@@ -221,6 +234,22 @@ export const ExpensesTab = ({ trip }: { trip: TripDetail }) => {
     onError: handleMutationError,
   });
 
+  const updateBudgetMutation = useMutation({
+    mutationFn: (nextBudgetMinor: number | null) =>
+      updateTripApi(trip.id, {
+        budgetMinor: nextBudgetMinor,
+        expectedVersion: trip.version,
+      }),
+    onSuccess: (updatedTrip) => {
+      setErrorMessage(null);
+      setConflictMessage(null);
+      queryClient.setQueryData(['trips', 'detail', trip.id], updatedTrip);
+      void queryClient.invalidateQueries({ queryKey: summaryKey });
+      void queryClient.invalidateQueries({ queryKey: ['trips', 'summaries'] });
+    },
+    onError: handleMutationError,
+  });
+
   const toggleParticipant = (userId: string) => {
     setExcludedIds((current) =>
       current.includes(userId)
@@ -275,6 +304,7 @@ export const ExpensesTab = ({ trip }: { trip: TripDetail }) => {
     createExpenseMutation.mutate({
       title: title.trim(),
       amountMinor: parsedAmount,
+      category,
       paidBy: effectivePaidBy,
       splitType,
       splits,
@@ -287,6 +317,7 @@ export const ExpensesTab = ({ trip }: { trip: TripDetail }) => {
     setEditingId(expense.id);
     setEditTitle(expense.title);
     setEditAmountInput(String(expense.amountMinor));
+    setEditCategory(expense.category ?? 'other');
     setEditNote(expense.note ?? '');
     setEditVersion(expense.version);
     setErrorMessage(null);
@@ -307,6 +338,7 @@ export const ExpensesTab = ({ trip }: { trip: TripDetail }) => {
 
     const input: UpdateExpenseInput = {
       title: editTitle.trim(),
+      category: editCategory,
       note: editNote.trim() || null,
       expectedVersion: editVersion,
     };
@@ -321,10 +353,26 @@ export const ExpensesTab = ({ trip }: { trip: TripDetail }) => {
   const myBalance = summary?.balances.find(
     (entry) => entry.userId === user?.id,
   );
-  const expenses = ledger?.expenses ?? [];
+  const expenses = useMemo(() => ledger?.expenses ?? [], [ledger?.expenses]);
+  const filteredExpenses = useMemo(
+    () =>
+      categoryFilter === 'all'
+        ? expenses
+        : expenses.filter(
+            (item) => (item.category ?? 'other') === categoryFilter,
+          ),
+    [expenses, categoryFilter],
+  );
   const settlements = ledger?.settlements ?? [];
   const transfers = summary?.transfers ?? [];
   const balances = summary?.balances ?? [];
+  const effectiveBudgetMinor =
+    summary?.budgetMinor !== undefined
+      ? summary.budgetMinor
+      : (trip.budgetMinor ?? null);
+  const canEditBudget =
+    (trip.role === 'owner' || trip.role === 'editor') &&
+    trip.status !== 'completed';
 
   return (
     <div className="space-y-6">
@@ -394,6 +442,21 @@ export const ExpensesTab = ({ trip }: { trip: TripDetail }) => {
           </p>
         </section>
       </div>
+
+      <ExpenseBudgetOverview
+        totalSpentMinor={summary?.totalSpentMinor ?? 0}
+        budgetMinor={effectiveBudgetMinor}
+        memberCount={trip.memberCount}
+        canEditBudget={canEditBudget}
+        savingBudget={updateBudgetMutation.isPending}
+        expenses={expenses}
+        serverBreakdown={summary?.categoryBreakdown}
+        selectedCategory={categoryFilter}
+        onSelectCategory={setCategoryFilter}
+        onSaveBudget={async (nextBudget) => {
+          await updateBudgetMutation.mutateAsync(nextBudget);
+        }}
+      />
 
       {conflictMessage ? (
         <div
@@ -500,7 +563,31 @@ export const ExpensesTab = ({ trip }: { trip: TripDetail }) => {
             />
           </div>
 
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+            <div className="space-y-1">
+              <label
+                htmlFor="expense-category"
+                className="block text-xs font-medium text-ink-secondary"
+              >
+                Danh mục
+              </label>
+              <select
+                id="expense-category"
+                aria-label="Danh mục chi tiêu"
+                value={category}
+                onChange={(event) =>
+                  setCategory(event.target.value as ExpenseCategory)
+                }
+                className="w-full rounded-lg border border-black/15 bg-surface px-3 py-2 text-base text-ink focus:border-accent focus:outline-none sm:text-sm"
+              >
+                {EXPENSE_CATEGORY_ORDER.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {EXPENSE_CATEGORY_LABELS[cat]}
+                  </option>
+                ))}
+              </select>
+            </div>
+
             <div className="space-y-1">
               <label
                 htmlFor="expense-payer"
@@ -793,13 +880,35 @@ export const ExpensesTab = ({ trip }: { trip: TripDetail }) => {
 
         <div className="min-w-0 space-y-5">
           <section className="tb-card rounded-2xl p-5">
-            <div className="flex items-center justify-between border-b border-black/6 pb-3">
-              <h2 className="text-base leading-[1.3] font-semibold text-ink">
-                Lịch sử khoản chi
-              </h2>
-              <span className="font-mono text-xs text-ink-muted tabular-nums">
-                {expenses.length} mục
-              </span>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/6 pb-3">
+              <div className="flex items-center gap-2">
+                <h2 className="text-base leading-[1.3] font-semibold text-ink">
+                  Lịch sử khoản chi
+                </h2>
+                <span className="font-mono text-xs text-ink-muted tabular-nums">
+                  {filteredExpenses.length}
+                  {categoryFilter !== 'all' ? `/${expenses.length}` : ''} mục
+                </span>
+              </div>
+              {expenses.length > 0 ? (
+                <select
+                  aria-label="Lọc khoản chi theo danh mục"
+                  value={categoryFilter}
+                  onChange={(event) =>
+                    setCategoryFilter(
+                      event.target.value as ExpenseCategory | 'all',
+                    )
+                  }
+                  className="rounded-lg border border-black/15 bg-surface px-2.5 py-1 text-base text-ink focus:border-accent focus:outline-none sm:text-xs"
+                >
+                  <option value="all">Tất cả danh mục</option>
+                  {EXPENSE_CATEGORY_ORDER.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {EXPENSE_CATEGORY_LABELS[cat]}
+                    </option>
+                  ))}
+                </select>
+              ) : null}
             </div>
 
             {ledgerLoading ? (
@@ -815,20 +924,24 @@ export const ExpensesTab = ({ trip }: { trip: TripDetail }) => {
                   Thử lại
                 </button>
               </div>
-            ) : expenses.length === 0 ? (
+            ) : filteredExpenses.length === 0 ? (
               <div className="mt-4 rounded-xl border border-dashed border-black/12 bg-paper/60 p-8 text-center">
                 <p className="text-sm font-medium text-ink">
-                  Chưa có khoản chi nào
+                  {categoryFilter !== 'all'
+                    ? `Không có khoản chi nào thuộc mục ${EXPENSE_CATEGORY_LABELS[categoryFilter]}`
+                    : 'Chưa có khoản chi nào'}
                 </p>
                 <p className="mx-auto mt-1 max-w-[44ch] text-xs leading-normal text-pretty text-ink-muted">
-                  Nhập khoản chi đầu tiên ở phía trên để hệ thống tự động cân
-                  đối cho cả nhóm.
+                  {categoryFilter !== 'all'
+                    ? 'Chọn danh mục khác hoặc bỏ bộ lọc để xem toàn bộ lịch sử khoản chi'
+                    : 'Nhập khoản chi đầu tiên ở phía trên để hệ thống tự động cân đối cho cả nhóm'}
                 </p>
               </div>
             ) : (
               <ul className="mt-4 divide-y divide-black/6">
-                {expenses.map((expense) => {
+                {filteredExpenses.map((expense) => {
                   const isEditing = editingId === expense.id;
+                  const expenseCategory = expense.category ?? 'other';
                   if (isEditing) {
                     return (
                       <li
@@ -839,7 +952,7 @@ export const ExpensesTab = ({ trip }: { trip: TripDetail }) => {
                           onSubmit={(event) => handleEditSubmit(event, expense)}
                           className="space-y-2.5"
                         >
-                          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                             <input
                               type="text"
                               required
@@ -864,6 +977,22 @@ export const ExpensesTab = ({ trip }: { trip: TripDetail }) => {
                               aria-label="Sửa số tiền"
                               className="rounded-lg border border-black/15 px-2.5 py-1.5 font-mono text-base tabular-nums focus:border-accent focus:outline-none disabled:bg-paper sm:text-sm"
                             />
+                            <select
+                              aria-label="Sửa danh mục khoản chi"
+                              value={editCategory}
+                              onChange={(event) =>
+                                setEditCategory(
+                                  event.target.value as ExpenseCategory,
+                                )
+                              }
+                              className="rounded-lg border border-black/15 bg-surface px-2.5 py-1.5 text-base text-ink focus:border-accent focus:outline-none sm:text-xs"
+                            >
+                              {EXPENSE_CATEGORY_ORDER.map((cat) => (
+                                <option key={cat} value={cat}>
+                                  {EXPENSE_CATEGORY_LABELS[cat]}
+                                </option>
+                              ))}
+                            </select>
                           </div>
                           <input
                             type="text"
@@ -908,11 +1037,18 @@ export const ExpensesTab = ({ trip }: { trip: TripDetail }) => {
                       className="flex items-start justify-between gap-3 py-3.5 first:pt-0 last:pb-0"
                     >
                       <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
                           <span className="text-sm font-medium break-words text-ink">
                             {expense.title}
                           </span>
-                          <span className="shrink-0 rounded bg-subtle px-1.5 py-0.5 text-[11px] whitespace-nowrap text-ink-secondary">
+                          <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-subtle px-1.5 py-0.5 text-[11px] font-medium whitespace-nowrap text-ink-secondary">
+                            <ExpenseCategoryIcon
+                              category={expenseCategory}
+                              className="size-3 shrink-0 text-ink-muted"
+                            />
+                            {EXPENSE_CATEGORY_LABELS[expenseCategory]}
+                          </span>
+                          <span className="shrink-0 rounded-md bg-paper px-1.5 py-0.5 text-[11px] whitespace-nowrap text-ink-muted">
                             {SPLIT_TYPE_LABELS[expense.splitType]}
                           </span>
                         </div>

@@ -1,6 +1,7 @@
 import { Injectable, Optional } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { ApiError } from '../../common/errors/api-error';
+import { ExpenseCategory } from '../../shared/enums/expense-category.enum';
 import { TripRole } from '../../shared/enums/trip-role.enum';
 import { NotificationKind } from '../notifications/notification.schema';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -86,12 +87,42 @@ export class ExpensesService {
       0,
     );
 
+    const categoryTotals = new Map<
+      ExpenseCategory,
+      { amountMinor: number; count: number }
+    >();
+    for (const entry of expenses) {
+      const cat = entry.category ?? ExpenseCategory.Other;
+      const bucket = categoryTotals.get(cat) ?? { amountMinor: 0, count: 0 };
+      bucket.amountMinor += entry.amountMinor;
+      bucket.count += 1;
+      categoryTotals.set(cat, bucket);
+    }
+
+    const categoryBreakdown = Array.from(categoryTotals.entries())
+      .map(([category, stats]) => ({
+        category,
+        amountMinor: stats.amountMinor,
+        count: stats.count,
+        percentage:
+          totalSpentMinor > 0
+            ? Math.round((stats.amountMinor / totalSpentMinor) * 1000) / 10
+            : 0,
+      }))
+      .sort(
+        (left, right) =>
+          right.amountMinor - left.amountMinor ||
+          left.category.localeCompare(right.category),
+      );
+
     return {
       currency: DEFAULT_CURRENCY,
       totalSpentMinor,
+      budgetMinor: trip.budgetMinor ?? null,
       expenseCount: expenses.length,
       settlementCount: settlements.length,
       algorithm: cashFlow.algorithm,
+      categoryBreakdown,
       balances: balances.map((entry) => ({
         ...entry,
         userName: names.get(entry.userId) ?? 'Thành viên',
@@ -171,6 +202,7 @@ export class ExpensesService {
         title,
         amountMinor: input.amountMinor,
         currency: input.currency ?? DEFAULT_CURRENCY,
+        category: input.category ?? ExpenseCategory.Other,
         paidBy,
         splitType: input.splitType,
         splits: computedSplits,
@@ -246,6 +278,7 @@ export class ExpensesService {
     const hasChanges =
       input.title !== undefined ||
       input.amountMinor !== undefined ||
+      input.category !== undefined ||
       input.paidBy !== undefined ||
       input.splitType !== undefined ||
       input.splits !== undefined ||
@@ -289,6 +322,10 @@ export class ExpensesService {
 
     if (input.expenseDate !== undefined) {
       patch.expenseDate = input.expenseDate;
+    }
+
+    if (input.category !== undefined) {
+      patch.category = input.category;
     }
 
     if (input.note !== undefined) {
@@ -590,6 +627,7 @@ export class ExpensesService {
       title: expense.title,
       amountMinor: expense.amountMinor,
       currency: expense.currency,
+      category: expense.category ?? ExpenseCategory.Other,
       paidBy: expense.paidBy,
       paidByName: names.get(expense.paidBy) ?? 'Thành viên',
       splitType: expense.splitType,

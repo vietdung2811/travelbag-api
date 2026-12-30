@@ -1,5 +1,6 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { HydratedDocument } from 'mongoose';
+import { ExpenseCategory } from '../../shared/enums/expense-category.enum';
 import { ExpenseSplitType } from '../../shared/enums/expense-split-type.enum';
 
 export type TripExpenseDocument = HydratedDocument<TripExpense>;
@@ -34,6 +35,14 @@ export class TripExpense {
 
   @Prop({ type: String, default: 'VND', required: true })
   currency!: string;
+
+  @Prop({
+    type: String,
+    enum: Object.values(ExpenseCategory),
+    default: ExpenseCategory.Other,
+    required: true,
+  })
+  category?: ExpenseCategory;
 
   @Prop({ required: true })
   paidBy!: string;
