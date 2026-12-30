@@ -449,12 +449,12 @@ export const ProfilePage = () => {
     <AppShell>
       <div className="space-y-6">
         <div className="min-w-0">
-          <h1 className="text-2xl leading-[1.2] font-semibold tracking-[-0.015em] text-balance text-ink">
+          <h1 className="font-display text-[1.75rem] leading-[1.15] font-medium tracking-[-0.02em] text-balance text-ink sm:text-[2rem]">
             Hồ sơ cá nhân
           </h1>
           <p className="mt-1.5 max-w-[65ch] text-sm leading-normal text-pretty text-ink-secondary">
             Quản lý tên hiển thị, ảnh đại diện và thông tin cơ bản của bạn trên
-            TravelBag.
+            TravelBag
           </p>
         </div>
 

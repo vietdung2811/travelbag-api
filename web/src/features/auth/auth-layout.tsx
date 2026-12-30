@@ -42,7 +42,7 @@ export const AuthLayout = ({
 
       <div className="max-w-lg space-y-8">
         <div className="space-y-3">
-          <h1 className="text-3xl leading-[1.2] font-semibold tracking-[-0.02em] text-balance text-ink">
+          <h1 className="font-display text-[2rem] leading-[1.15] font-medium tracking-[-0.02em] text-balance text-ink">
             Lên lịch trình, xem bản đồ và chia tiền cho cả nhóm tại một nơi
           </h1>
           <p className="max-w-[54ch] text-sm leading-relaxed text-pretty text-ink-secondary">
@@ -140,7 +140,7 @@ export const AuthLayout = ({
 
         <div className="tb-card rounded-2xl p-6 sm:p-8">
           <div className="space-y-1.5">
-            <h2 className="text-xl leading-[1.25] font-semibold tracking-[-0.015em] text-balance text-ink">
+            <h2 className="font-display text-2xl leading-[1.2] font-medium tracking-[-0.015em] text-balance text-ink">
               {title}
             </h2>
             <p className="text-sm leading-normal text-pretty text-ink-secondary">

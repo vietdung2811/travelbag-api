@@ -3,7 +3,7 @@ import {
   ArrowRight,
   CheckCircle2,
   Route,
-  Sparkles,
+  Waypoints,
   X,
 } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
@@ -217,9 +217,7 @@ export const RouteOptimizeModal = ({
                   aria-hidden="true"
                 />
                 <div className="space-y-0.5">
-                  <p className="font-semibold">
-                    Lộ trình hiện tại đã tối ưu rồi!
-                  </p>
+                  <p className="font-semibold">Lộ trình hiện tại đã tối ưu</p>
                   <p className="font-mono text-[11px] text-ink-secondary tabular-nums">
                     Tổng quãng đường ước tính:{' '}
                     {formatDistanceKmVi(result.currentDistanceKm)} · ~
@@ -231,9 +229,9 @@ export const RouteOptimizeModal = ({
               <div className="space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-success">
-                    <Sparkles
+                    <Waypoints
                       className="size-3.5 shrink-0"
-                      strokeWidth={1.85}
+                      strokeWidth={1.75}
                       aria-hidden="true"
                     />
                     <span>

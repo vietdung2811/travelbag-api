@@ -93,7 +93,7 @@ export const AppShell = ({ children }: { children: ReactNode }) => {
                 aria-current={isTripsActive ? 'page' : undefined}
                 className={`rounded-lg px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors sm:text-sm ${
                   isTripsActive
-                    ? 'bg-black/6 text-ink'
+                    ? 'bg-subtle text-ink'
                     : 'text-ink-secondary hover:bg-black/5 hover:text-ink'
                 }`}
               >
@@ -104,13 +104,13 @@ export const AppShell = ({ children }: { children: ReactNode }) => {
                 aria-current={isFriendsActive ? 'page' : undefined}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors sm:text-sm ${
                   isFriendsActive
-                    ? 'bg-black/6 text-ink'
+                    ? 'bg-subtle text-ink'
                     : 'text-ink-secondary hover:bg-black/5 hover:text-ink'
                 }`}
               >
                 <Users
                   className="hidden size-3.5 shrink-0 sm:inline"
-                  strokeWidth={1.75}
+                  strokeWidth={1.5}
                   aria-hidden="true"
                 />
                 <span>Bạn bè</span>
@@ -168,10 +168,10 @@ export const AppShell = ({ children }: { children: ReactNode }) => {
               type="button"
               onClick={handleLogout}
               aria-label="Đăng xuất"
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-black/10 bg-surface p-1.5 text-xs font-medium text-ink transition-colors hover:bg-subtle sm:py-1.5 sm:ps-2.5 sm:pe-3"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg p-1.5 text-xs font-medium text-ink-secondary transition-colors hover:bg-black/5 hover:text-ink sm:py-1.5 sm:ps-2.5 sm:pe-3"
             >
               <LogOut
-                className="size-3.5 shrink-0 text-ink-secondary"
+                className="size-3.5 shrink-0"
                 strokeWidth={1.75}
                 absoluteStrokeWidth
                 aria-hidden="true"

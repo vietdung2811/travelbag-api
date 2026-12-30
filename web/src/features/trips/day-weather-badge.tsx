@@ -29,16 +29,18 @@ export const WeatherGlyph = ({
     case 'sun':
       return (
         <Sun
-          className={`${className} text-amber-600`}
-          strokeWidth={1.85}
+          className={`${className} text-sun`}
+          strokeWidth={1.75}
+          absoluteStrokeWidth
           aria-hidden="true"
         />
       );
     case 'cloud-sun':
       return (
         <CloudSun
-          className={`${className} text-amber-600`}
-          strokeWidth={1.85}
+          className={`${className} text-sun`}
+          strokeWidth={1.75}
+          absoluteStrokeWidth
           aria-hidden="true"
         />
       );
@@ -46,23 +48,26 @@ export const WeatherGlyph = ({
       return (
         <CloudFog
           className={`${className} text-ink-muted`}
-          strokeWidth={1.85}
+          strokeWidth={1.75}
+          absoluteStrokeWidth
           aria-hidden="true"
         />
       );
     case 'cloud-drizzle':
       return (
         <CloudDrizzle
-          className={`${className} text-sky-600`}
-          strokeWidth={1.85}
+          className={`${className} text-rain`}
+          strokeWidth={1.75}
+          absoluteStrokeWidth
           aria-hidden="true"
         />
       );
     case 'cloud-rain':
       return (
         <CloudRain
-          className={`${className} text-sky-600`}
-          strokeWidth={1.85}
+          className={`${className} text-rain`}
+          strokeWidth={1.75}
+          absoluteStrokeWidth
           aria-hidden="true"
         />
       );
@@ -70,15 +75,17 @@ export const WeatherGlyph = ({
       return (
         <CloudLightning
           className={`${className} text-accent`}
-          strokeWidth={1.85}
+          strokeWidth={1.75}
+          absoluteStrokeWidth
           aria-hidden="true"
         />
       );
     case 'snowflake':
       return (
         <Snowflake
-          className={`${className} text-sky-600`}
-          strokeWidth={1.85}
+          className={`${className} text-rain`}
+          strokeWidth={1.75}
+          absoluteStrokeWidth
           aria-hidden="true"
         />
       );
@@ -86,7 +93,8 @@ export const WeatherGlyph = ({
       return (
         <Cloud
           className={`${className} text-ink-secondary`}
-          strokeWidth={1.85}
+          strokeWidth={1.75}
+          absoluteStrokeWidth
           aria-hidden="true"
         />
       );
@@ -145,7 +153,7 @@ export const DayWeatherStrip = ({
   return (
     <div
       data-testid="day-weather-strip"
-      className="mt-3 space-y-1.5 rounded-xl border border-black/8 bg-paper/75 px-3.5 py-2.5 text-xs"
+      className="space-y-2 rounded-xl bg-subtle/75 px-3.5 py-2.5 text-xs"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
@@ -156,11 +164,11 @@ export const DayWeatherStrip = ({
                 {index > 0 ? (
                   <ArrowRight
                     className="size-3 shrink-0 text-ink-muted"
-                    strokeWidth={1.75}
+                    strokeWidth={1.5}
                     aria-hidden="true"
                   />
                 ) : null}
-                <span className="inline-flex items-center gap-1.5 rounded-lg border border-black/6 bg-surface px-2 py-1 text-ink">
+                <span className="inline-flex items-center gap-1.5 rounded-lg bg-surface px-2.5 py-1 text-ink shadow-2xs">
                   <WeatherGlyph
                     icon={zone.condition.icon}
                     className="size-3.5 shrink-0"
@@ -177,10 +185,10 @@ export const DayWeatherStrip = ({
                     {zone.condition.label}
                   </span>
                   {rainText ? (
-                    <span className="inline-flex items-center gap-0.5 font-mono text-[11px] text-sky-700 tabular-nums">
+                    <span className="inline-flex items-center gap-0.5 font-mono text-[11px] text-rain tabular-nums">
                       <Droplets
                         className="size-3 shrink-0"
-                        strokeWidth={1.85}
+                        strokeWidth={1.5}
                         aria-hidden="true"
                       />
                       {rainText}
@@ -202,17 +210,17 @@ export const DayWeatherStrip = ({
       {summary.hasRainAdvisory ? (
         <p
           data-testid="weather-rain-advisory"
-          className="flex items-start gap-1.5 text-[11px] leading-snug text-sky-800"
+          className="flex items-start gap-1.5 rounded-lg bg-rain-soft px-2.5 py-1.5 text-[11px] leading-snug text-rain"
         >
           <Umbrella
-            className="mt-0.5 size-3.5 shrink-0 text-sky-600"
-            strokeWidth={1.85}
+            className="mt-0.5 size-3.5 shrink-0"
+            strokeWidth={1.75}
             aria-hidden="true"
           />
           <span>
             {summary.isMultiZone && rainyZoneLabels.length > 0
-              ? `Khả năng mưa cao tại ${rainyZoneLabels.join(', ')} — cân nhắc điểm trong nhà hoặc mang áo mưa.`
-              : 'Khả năng mưa cao trong ngày — cân nhắc điểm trong nhà hoặc mang áo mưa.'}
+              ? `Khả năng mưa cao tại ${rainyZoneLabels.join(', ')} — cân nhắc điểm trong nhà hoặc mang áo mưa`
+              : 'Khả năng mưa cao trong ngày — cân nhắc điểm trong nhà hoặc mang áo mưa'}
           </span>
         </p>
       ) : null}

@@ -38,6 +38,21 @@ const FILTERS: Array<{ value: StatusFilter; label: string }> = [
   { value: 'completed', label: 'Đã hoàn thành' },
 ];
 
+const parseDateStamp = (
+  isoDate: string,
+): { day: string; monthLabel: string } | null => {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(isoDate);
+  if (!match) {
+    return null;
+  }
+  const month = Number.parseInt(match[2], 10);
+  const day = match[3];
+  if (!Number.isFinite(month) || month < 1 || month > 12) {
+    return null;
+  }
+  return { day, monthLabel: `Thg ${month}` };
+};
+
 export const TripsPage = () => {
   const { user } = useAuth();
   const queryClient = useQueryClient();
@@ -110,7 +125,7 @@ export const TripsPage = () => {
       <div className="space-y-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="min-w-0">
-            <h1 className="text-2xl leading-[1.2] font-semibold tracking-[-0.015em] text-balance text-ink">
+            <h1 className="font-display text-[1.75rem] leading-[1.15] font-medium tracking-[-0.02em] text-balance text-ink sm:text-[2rem]">
               Chuyến đi của bạn
             </h1>
             <p className="mt-1.5 max-w-[65ch] text-sm leading-normal text-pretty text-ink-secondary">
@@ -126,7 +141,7 @@ export const TripsPage = () => {
           >
             <Plus
               className="size-4 shrink-0"
-              strokeWidth={2}
+              strokeWidth={1.75}
               absoluteStrokeWidth
               aria-hidden="true"
             />
@@ -212,8 +227,11 @@ export const TripsPage = () => {
           </section>
         ) : null}
 
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-black/8 pb-3">
-          <div className="flex flex-wrap gap-1.5" role="tablist">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-black/10">
+          <div
+            className="tb-scrollbar-none flex items-center gap-1 overflow-x-auto"
+            role="tablist"
+          >
             {FILTERS.map((item) => {
               const active = filter === item.value;
               return (
@@ -223,10 +241,10 @@ export const TripsPage = () => {
                   role="tab"
                   aria-selected={active}
                   onClick={() => setFilter(item.value)}
-                  className={`rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
+                  className={`relative shrink-0 px-3 py-2.5 text-sm font-medium whitespace-nowrap transition-colors ${
                     active
-                      ? 'bg-ink text-white'
-                      : 'text-ink-secondary hover:bg-black/5 hover:text-ink'
+                      ? 'text-ink after:absolute after:inset-x-1.5 after:bottom-0 after:h-[2px] after:rounded-full after:bg-accent'
+                      : 'text-ink-muted hover:text-ink'
                   }`}
                 >
                   {item.label}
@@ -234,7 +252,7 @@ export const TripsPage = () => {
               );
             })}
           </div>
-          <p className="font-mono text-xs text-ink-muted tabular-nums">
+          <p className="pb-2 font-mono text-xs text-ink-muted tabular-nums sm:pb-0">
             {filteredTrips.length} chuyến đi
           </p>
         </div>
@@ -292,82 +310,127 @@ export const TripsPage = () => {
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {filteredTrips.map((trip) => (
-              <Link
-                key={trip.id}
-                to={`/trips/${trip.id}`}
-                className="tb-card tb-card-interactive group flex min-w-0 flex-col justify-between rounded-2xl p-5 hover:border-accent/35 focus:outline-none focus:ring-2 focus:ring-accent/25"
-              >
-                <div className="min-w-0">
-                  <div className="flex items-start justify-between gap-2.5">
-                    <h2 className="line-clamp-2 text-base leading-[1.3] font-semibold text-ink transition-colors group-hover:text-accent">
-                      {trip.name}
-                    </h2>
-                    <span className="shrink-0 rounded-md bg-subtle px-2 py-0.5 text-xs font-medium whitespace-nowrap text-ink-secondary">
-                      {tripStatusLabel(trip.status)}
-                    </span>
-                  </div>
+            {filteredTrips.map((trip) => {
+              const stamp = parseDateStamp(trip.startDate);
+              const previewPlaces = trip.previewPlaceNames.slice(0, 3);
+              return (
+                <Link
+                  key={trip.id}
+                  to={`/trips/${trip.id}`}
+                  className="tb-card tb-card-interactive group flex min-w-0 flex-col justify-between rounded-2xl p-5 hover:border-accent/35 focus:outline-none focus:ring-2 focus:ring-accent/25"
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex min-w-0 items-start gap-3">
+                        {stamp ? (
+                          <div
+                            aria-hidden="true"
+                            className="flex w-11 shrink-0 flex-col items-center justify-center rounded-xl bg-subtle/80 py-1.5 text-center"
+                          >
+                            <span className="font-mono text-base leading-none font-semibold text-ink tabular-nums">
+                              {stamp.day}
+                            </span>
+                            <span className="mt-1 text-[10px] leading-none font-medium text-ink-muted">
+                              {stamp.monthLabel}
+                            </span>
+                          </div>
+                        ) : null}
 
-                  <p className="mt-2 flex items-center gap-1.5 font-mono text-xs text-ink-muted tabular-nums">
-                    <Calendar
-                      className="size-3.5 shrink-0"
-                      strokeWidth={1.6}
-                      aria-hidden="true"
-                    />
-                    <span className="truncate">
-                      {formatDateRangeVi(trip.startDate, trip.numberOfDays)} ·{' '}
-                      {trip.numberOfDays} ngày
-                    </span>
-                  </p>
+                        <div className="min-w-0">
+                          <h2 className="line-clamp-2 text-base leading-[1.3] font-semibold text-ink transition-colors group-hover:text-accent">
+                            {trip.name}
+                          </h2>
+                          <p className="mt-1 flex items-center gap-1.5 font-mono text-xs text-ink-muted tabular-nums">
+                            <Calendar
+                              className="size-3 shrink-0"
+                              strokeWidth={1.5}
+                              aria-hidden="true"
+                            />
+                            <span className="truncate">
+                              {formatDateRangeVi(
+                                trip.startDate,
+                                trip.numberOfDays,
+                              )}{' '}
+                              · {trip.numberOfDays} ngày
+                            </span>
+                          </p>
+                        </div>
+                      </div>
 
-                  {trip.previewPlaceNames.length > 0 ? (
-                    <ol className="mt-4 space-y-1.5 border-t border-black/6 pt-3">
-                      {trip.previewPlaceNames
-                        .slice(0, 3)
-                        .map((place, index) => (
+                      <span
+                        className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium whitespace-nowrap ${
+                          trip.status === 'active'
+                            ? 'bg-success-soft text-success'
+                            : 'bg-subtle text-ink-secondary'
+                        }`}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className={`size-1.5 shrink-0 rounded-full ${
+                            trip.status === 'active'
+                              ? 'bg-success'
+                              : trip.status === 'completed'
+                                ? 'bg-ink-muted'
+                                : 'bg-accent'
+                          }`}
+                        />
+                        {tripStatusLabel(trip.status)}
+                      </span>
+                    </div>
+
+                    {previewPlaces.length > 0 ? (
+                      <ol className="mt-4 space-y-2 border-t border-black/6 pt-3.5">
+                        {previewPlaces.map((place, index) => (
                           <li
                             key={`${trip.id}-preview-${index}`}
-                            className="flex min-w-0 items-center gap-2 text-xs text-ink-secondary"
+                            className="relative flex min-w-0 items-center gap-2.5 text-xs text-ink-secondary"
                           >
-                            <span className="flex size-4 shrink-0 items-center justify-center rounded-full bg-accent-soft font-mono text-[10px] font-medium text-accent tabular-nums">
+                            {index < previewPlaces.length - 1 ? (
+                              <span
+                                aria-hidden="true"
+                                className="absolute start-[7px] top-4 h-3.5 w-px border-s border-dashed border-accent/40"
+                              />
+                            ) : null}
+                            <span className="relative z-10 flex size-4 shrink-0 items-center justify-center rounded-full bg-accent-soft font-mono text-[10px] font-medium text-accent ring-1 ring-accent/20 tabular-nums">
                               {index + 1}
                             </span>
                             <span className="truncate">{place}</span>
                           </li>
                         ))}
-                    </ol>
-                  ) : (
-                    <p className="mt-4 border-t border-black/6 pt-3 text-xs text-ink-muted">
-                      Chưa có địa điểm trong lịch trình
-                    </p>
-                  )}
-                </div>
+                      </ol>
+                    ) : (
+                      <p className="mt-4 border-t border-black/6 pt-3.5 text-xs text-ink-muted">
+                        Chưa có địa điểm trong lịch trình
+                      </p>
+                    )}
+                  </div>
 
-                <div className="mt-4 flex items-center justify-between gap-2 border-t border-black/6 pt-3 text-xs text-ink-secondary">
-                  <div className="flex items-center gap-3">
-                    <span className="inline-flex items-center gap-1 tabular-nums">
-                      <Users
-                        className="size-3.5 shrink-0 text-ink-muted"
-                        strokeWidth={1.6}
-                        aria-hidden="true"
-                      />
-                      {trip.memberCount}
-                    </span>
-                    <span className="inline-flex items-center gap-1 tabular-nums">
-                      <MapPin
-                        className="size-3.5 shrink-0 text-ink-muted"
-                        strokeWidth={1.6}
-                        aria-hidden="true"
-                      />
-                      {trip.stopCount} điểm
+                  <div className="mt-4 flex items-center justify-between gap-2 border-t border-black/6 pt-3 text-xs text-ink-secondary">
+                    <div className="flex items-center gap-3.5">
+                      <span className="inline-flex items-center gap-1 tabular-nums">
+                        <Users
+                          className="size-3.5 shrink-0 text-ink-muted"
+                          strokeWidth={1.5}
+                          aria-hidden="true"
+                        />
+                        {trip.memberCount}
+                      </span>
+                      <span className="inline-flex items-center gap-1 tabular-nums">
+                        <MapPin
+                          className="size-3.5 shrink-0 text-ink-muted"
+                          strokeWidth={1.5}
+                          aria-hidden="true"
+                        />
+                        {trip.stopCount} điểm
+                      </span>
+                    </div>
+                    <span className="shrink-0 whitespace-nowrap text-ink-muted">
+                      {tripRoleLabel(trip.role)}
                     </span>
                   </div>
-                  <span className="shrink-0 whitespace-nowrap text-ink-muted">
-                    {tripRoleLabel(trip.role)}
-                  </span>
-                </div>
-              </Link>
-            ))}
+                </Link>
+              );
+            })}
           </div>
         )}
       </div>

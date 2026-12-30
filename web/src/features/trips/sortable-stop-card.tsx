@@ -116,11 +116,11 @@ export const SortableStopCard = ({
       ref={setNodeRef}
       style={style}
       data-stop-id={place.id}
-      className={`rounded-xl p-3.5 transition-colors ${
+      className={`rounded-2xl p-4 transition-colors ${
         isDragging
           ? 'z-30 border border-accent bg-surface shadow-md'
           : selected
-            ? 'border border-accent bg-accent-soft/45'
+            ? 'tb-card border-accent/70 bg-accent-soft/35'
             : 'tb-card tb-card-interactive hover:border-black/12'
       }`}
     >
@@ -131,11 +131,11 @@ export const SortableStopCard = ({
             aria-label={`Kéo thả đổi vị trí ${place.name ?? 'địa điểm'}`}
             {...attributes}
             {...listeners}
-            className="mt-0.5 shrink-0 cursor-grab touch-none rounded p-1 text-ink-muted hover:bg-black/5 hover:text-ink active:cursor-grabbing"
+            className="mt-0.5 shrink-0 cursor-grab touch-none rounded-md p-1 text-ink-muted hover:bg-black/5 hover:text-ink active:cursor-grabbing"
           >
             <GripVertical
               className="size-4 shrink-0"
-              strokeWidth={1.6}
+              strokeWidth={1.5}
               aria-hidden="true"
             />
           </button>
@@ -150,19 +150,19 @@ export const SortableStopCard = ({
             className={`flex size-6 shrink-0 items-center justify-center rounded-full font-mono text-xs font-medium tabular-nums ${
               selected
                 ? 'bg-ink text-white'
-                : 'bg-accent-soft text-accent ring-1 ring-accent/20'
+                : 'bg-accent-soft text-accent ring-1 ring-accent/25'
             }`}
           >
             {index + 1}
           </span>
 
-          <div className="min-w-0 flex-1 space-y-1">
+          <div className="min-w-0 flex-1 space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
-              <p className="truncate text-sm font-medium text-ink">
+              <p className="truncate text-sm font-semibold text-ink">
                 {place.name ?? 'Địa điểm chưa đặt tên'}
               </p>
               {activityText ? (
-                <span className="shrink-0 rounded bg-subtle px-1.5 py-0.5 text-[11px] font-medium whitespace-nowrap text-ink-secondary">
+                <span className="shrink-0 rounded-md bg-subtle px-1.5 py-0.5 text-[11px] font-medium whitespace-nowrap text-ink-secondary">
                   {activityText}
                 </span>
               ) : null}
@@ -178,7 +178,7 @@ export const SortableStopCard = ({
               <p className="flex items-center gap-1 text-xs text-ink-muted">
                 <MapPin
                   className="size-3 shrink-0"
-                  strokeWidth={1.6}
+                  strokeWidth={1.5}
                   aria-hidden="true"
                 />
                 <span className="truncate">{place.address}</span>
@@ -192,7 +192,7 @@ export const SortableStopCard = ({
               >
                 <Clock
                   className="size-3 shrink-0 text-accent"
-                  strokeWidth={1.75}
+                  strokeWidth={1.5}
                   aria-hidden="true"
                 />
                 <span>
@@ -205,7 +205,7 @@ export const SortableStopCard = ({
             {timeWarning ? (
               <p
                 data-testid="time-warning"
-                className="inline-flex items-center gap-1 rounded-md border border-accent/25 bg-accent-soft px-2 py-0.5 text-[11px] font-medium text-accent-hover"
+                className="inline-flex items-center gap-1 rounded-md bg-warning-soft px-2 py-0.5 text-[11px] font-medium text-warning"
               >
                 <AlertTriangle
                   className="size-3 shrink-0"
@@ -235,7 +235,7 @@ export const SortableStopCard = ({
             >
               <Pencil
                 className="size-3.5 shrink-0"
-                strokeWidth={1.6}
+                strokeWidth={1.5}
                 aria-hidden="true"
               />
             </button>
@@ -248,7 +248,7 @@ export const SortableStopCard = ({
             >
               <Trash2
                 className="size-3.5 shrink-0"
-                strokeWidth={1.6}
+                strokeWidth={1.5}
                 aria-hidden="true"
               />
             </button>

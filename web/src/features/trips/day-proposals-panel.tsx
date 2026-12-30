@@ -178,7 +178,7 @@ export const DayProposalsPanel = ({
   return (
     <div
       data-testid="day-proposals-panel"
-      className="mt-4 rounded-xl border border-accent/20 bg-accent-soft/45 p-4"
+      className="tb-card rounded-2xl border-accent/25 bg-accent-soft/35 p-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/8 pb-2.5">
         <div className="flex min-w-0 items-center gap-2">
@@ -193,13 +193,13 @@ export const DayProposalsPanel = ({
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
-          <div className="inline-flex rounded-lg border border-black/10 bg-surface p-0.5 text-xs">
+          <div className="inline-flex rounded-lg bg-black/5 p-0.5 text-xs">
             <button
               type="button"
               onClick={() => setFilter('pending')}
               className={`rounded-[6px] px-2 py-0.5 font-medium transition-colors ${
                 filter === 'pending'
-                  ? 'bg-ink text-white'
+                  ? 'bg-surface text-ink shadow-2xs'
                   : 'text-ink-secondary hover:text-ink'
               }`}
             >
@@ -210,7 +210,7 @@ export const DayProposalsPanel = ({
               onClick={() => setFilter('all')}
               className={`rounded-[6px] px-2 py-0.5 font-medium transition-colors ${
                 filter === 'all'
-                  ? 'bg-ink text-white'
+                  ? 'bg-surface text-ink shadow-2xs'
                   : 'text-ink-secondary hover:text-ink'
               }`}
             >

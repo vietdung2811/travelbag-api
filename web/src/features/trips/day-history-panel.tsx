@@ -67,10 +67,7 @@ export const DayHistoryPanel = ({
   const totalPages = data?.totalPages ?? 1;
 
   return (
-    <div
-      data-testid="day-history-panel"
-      className="mt-4 rounded-xl border border-black/8 bg-paper/75 p-4"
-    >
+    <div data-testid="day-history-panel" className="tb-card rounded-2xl p-4">
       <div className="flex items-center justify-between gap-2 border-b border-black/8 pb-2.5">
         <div className="flex min-w-0 items-center gap-2">
           <History
@@ -81,8 +78,8 @@ export const DayHistoryPanel = ({
           <h3 className="truncate text-sm font-semibold text-ink">
             Lịch sử thay đổi Ngày {day.dayNumber}
           </h3>
-          <span className="shrink-0 font-mono text-xs text-ink-muted tabular-nums">
-            ({total})
+          <span className="shrink-0 font-mono text-[11px] text-ink-muted tabular-nums">
+            v{day.version} · {total} bản ghi
           </span>
         </div>
         <button

@@ -248,12 +248,12 @@ export const FriendsPage = () => {
     <AppShell>
       <div className="space-y-6">
         <div className="min-w-0">
-          <h1 className="text-2xl leading-[1.2] font-semibold tracking-[-0.015em] text-balance text-ink">
+          <h1 className="font-display text-[1.75rem] leading-[1.15] font-medium tracking-[-0.02em] text-balance text-ink sm:text-[2rem]">
             Bạn bè & lời mời
           </h1>
           <p className="mt-1.5 max-w-[65ch] text-sm leading-normal text-pretty text-ink-secondary">
             Kết nối bạn bè để mời nhanh vào các chuyến đi và quản lý lời mời
-            đang chờ xác nhận.
+            đang chờ xác nhận
           </p>
         </div>
 

@@ -20,7 +20,7 @@ const TransportIcon = ({ mode }: { mode: TransportMode }) => {
     return (
       <Car
         className="size-3.5 shrink-0 text-ink-muted"
-        strokeWidth={1.75}
+        strokeWidth={1.5}
         aria-hidden="true"
       />
     );
@@ -29,7 +29,7 @@ const TransportIcon = ({ mode }: { mode: TransportMode }) => {
     return (
       <Footprints
         className="size-3.5 shrink-0 text-ink-muted"
-        strokeWidth={1.75}
+        strokeWidth={1.5}
         aria-hidden="true"
       />
     );
@@ -37,7 +37,7 @@ const TransportIcon = ({ mode }: { mode: TransportMode }) => {
   return (
     <Bike
       className="size-3.5 shrink-0 text-ink-muted"
-      strokeWidth={1.75}
+      strokeWidth={1.5}
       aria-hidden="true"
     />
   );
@@ -60,7 +60,7 @@ export const RouteLegConnector = ({
   return (
     <div
       data-testid={`route-leg-${from.id}`}
-      className="ms-5 border-s-2 border-dashed border-black/12 ps-4 py-1"
+      className="ms-6 border-s-2 border-dashed border-accent/35 py-1.5 ps-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-secondary">
         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
@@ -74,7 +74,7 @@ export const RouteLegConnector = ({
             <span className="inline-flex items-center gap-1 rounded-full bg-subtle px-2 py-0.5 text-[10px] font-medium text-ink-secondary">
               <Plane
                 className="size-2.5 shrink-0"
-                strokeWidth={1.85}
+                strokeWidth={1.5}
                 aria-hidden="true"
               />
               <span>Chặng xa · Cân nhắc máy bay</span>
@@ -91,7 +91,7 @@ export const RouteLegConnector = ({
         >
           <Navigation
             className="size-3 shrink-0"
-            strokeWidth={1.8}
+            strokeWidth={1.75}
             aria-hidden="true"
           />
           <span>Chỉ đường</span>
@@ -101,11 +101,11 @@ export const RouteLegConnector = ({
       {leg.transitWarning ? (
         <p
           data-testid="transit-warning"
-          className="mt-1 flex items-start gap-1.5 rounded-lg border border-accent/25 bg-accent-soft/80 px-2.5 py-1.5 text-[11px] leading-snug text-accent-hover"
+          className="mt-1.5 flex items-start gap-1.5 rounded-lg bg-warning-soft px-2.5 py-1.5 text-[11px] leading-snug text-warning"
         >
           <AlertTriangle
             className="mt-0.5 size-3.5 shrink-0"
-            strokeWidth={1.8}
+            strokeWidth={1.75}
             aria-hidden="true"
           />
           <span>{leg.transitWarning}</span>
