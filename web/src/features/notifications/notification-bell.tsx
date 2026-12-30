@@ -189,7 +189,7 @@ export const NotificationBell = () => {
           role="dialog"
           aria-label="Hộp thông báo"
           data-testid="notification-dropdown"
-          className="tb-popover absolute end-0 z-40 mt-2 w-80 overflow-hidden rounded-2xl sm:w-96"
+          className="tb-popover fixed inset-x-3 top-16 z-40 overflow-hidden rounded-2xl sm:absolute sm:inset-x-auto sm:top-auto sm:end-0 sm:mt-2 sm:w-96"
         >
           <div className="flex items-center justify-between gap-2 border-b border-black/8 px-4 py-3">
             <div className="flex min-w-0 items-center gap-2">
@@ -218,7 +218,7 @@ export const NotificationBell = () => {
             ) : null}
           </div>
 
-          <div className="max-h-96 overflow-y-auto overscroll-contain">
+          <div className="max-h-[min(24rem,calc(100dvh-6rem))] overflow-y-auto overscroll-contain">
             {isLoading ? (
               <div className="flex items-center justify-center gap-2 py-8 text-xs text-ink-muted">
                 <Loader2
