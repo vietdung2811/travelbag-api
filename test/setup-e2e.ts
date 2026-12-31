@@ -31,3 +31,4 @@ process.env.E2E_DATABASE = databaseConfigured ? '1' : '0';
 process.env.MONGODB_URI ??= 'mongodb://127.0.0.1:27017';
 process.env.JWT_SIGNING_KEY ??=
   'e2e-placeholder-signing-key-at-least-32-characters';
+process.env.BOOKING_ENCRYPTION_KEY ??= 'ci-e2e-booking-encryption-test-key';

@@ -91,6 +91,18 @@ frontend:unit:
         coverage_format: cobertura
         path: web/coverage/cobertura-coverage.xml
 
+frontend:e2e:
+  extends: .frontend_job
+  stage: test
+  script:
+    - npx playwright install --with-deps chromium
+    - npm run test:e2e
+  artifacts:
+    when: on_failure
+    expire_in: 7 days
+    paths:
+      - web/test-results/
+
 secret_detection:
   stage: test
 
@@ -104,6 +116,7 @@ backend:e2e:
     MONGODB_URI: mongodb://mongo:27017
     MONGODB_DB: travel_planner_ci
     JWT_SIGNING_KEY: ci-signing-key-with-at-least-thirty-two-characters
+    BOOKING_ENCRYPTION_KEY: ci-e2e-booking-encryption-test-key
   script:
     - node -e "const net=require('node:net');(async()=>{for(let i=0;i<30;i++){try{await new Promise((res,rej)=>{const s=net.connect(27017,'mongo',()=>{s.end();res();});s.on('error',rej);});return;}catch{await new Promise(r=>setTimeout(r,1000));}}process.exit(1);})()"
     - npm run test:e2e

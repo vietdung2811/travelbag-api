@@ -9,6 +9,7 @@ import cookieParser from 'cookie-parser';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { PasswordResetMailer } from '../src/modules/auth/password-reset-mailer.service';
+import { BookingsRepository } from '../src/modules/bookings/bookings.repository';
 
 type ErrorBody = { code: string };
 type HealthBody = { status: string; checks?: { mongodb: string } };
@@ -868,5 +869,270 @@ describeWithDatabase('HTTP (e2e)', () => {
     expect(items).toHaveLength(2);
     expect(items[0].id).toBe(firstId);
     expect(items[1].id).toBe(secondId);
+  });
+
+  it('encrypts booking confirmation codes in MongoDB, enforces private visibility, and checks optimistic locking', async () => {
+    const suffix = Date.now();
+    const ownerEmail = `bkg-owner-${suffix}@travelbag.app`;
+    const memberEmail = `bkg-member-${suffix}@travelbag.app`;
+
+    const ownerToken = bodyOf<LoginBody>(
+      await request(server)
+        .post('/v1/auth/register')
+        .send({ email: ownerEmail, password: 'password123' })
+        .expect(201),
+    ).accessToken;
+
+    const memberToken = bodyOf<LoginBody>(
+      await request(server)
+        .post('/v1/auth/register')
+        .send({ email: memberEmail, password: 'password123' })
+        .expect(201),
+    ).accessToken;
+
+    const tripId = `bkg-trip-${suffix}`;
+    await request(server)
+      .post('/v1/trips')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({
+        id: tripId,
+        name: 'Booking Vault E2E Trip',
+        startDate: '2026-12-20',
+        numberOfDays: 2,
+        days: [
+          { id: 'day-1', dayNumber: 1, date: '2026-12-20', places: [] },
+          { id: 'day-2', dayNumber: 2, date: '2026-12-21', places: [] },
+        ],
+      })
+      .expect(201);
+
+    await request(server)
+      .post(`/v1/trips/${tripId}/members`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ email: memberEmail, role: 'member' })
+      .expect(201);
+
+    // Owner creates a shared group flight booking
+    const groupBookingRes = await request(server)
+      .post(`/v1/trips/${tripId}/bookings`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({
+        type: 'flight',
+        visibility: 'group',
+        title: 'Vietnam Airlines VN214',
+        confirmationCode: 'VN214PNR',
+        startDate: '2026-12-20',
+        startTime: '08:30',
+      })
+      .expect(201);
+    const groupBooking = bodyOf<{
+      id: string;
+      confirmationCode: string;
+      visibility: string;
+      version: number;
+    }>(groupBookingRes);
+    expect(groupBooking.confirmationCode).toBe('VN214PNR');
+    expect(groupBooking.visibility).toBe('group');
+
+    // Member creates a private personal flight booking
+    const privateBookingRes = await request(server)
+      .post(`/v1/trips/${tripId}/bookings`)
+      .set('Authorization', `Bearer ${memberToken}`)
+      .send({
+        type: 'flight',
+        visibility: 'private',
+        title: 'Vé máy bay riêng của thành viên',
+        confirmationCode: 'PRIV9988',
+        startDate: '2026-12-20',
+        startTime: '10:00',
+      })
+      .expect(201);
+    const privateBooking = bodyOf<{
+      id: string;
+      confirmationCode: string;
+      visibility: string;
+    }>(privateBookingRes);
+    expect(privateBooking.confirmationCode).toBe('PRIV9988');
+    expect(privateBooking.visibility).toBe('private');
+
+    // Verify raw MongoDB documents store AES-256-GCM ciphertext instead of plaintext PNR
+    const bookingsRepo = app.get(BookingsRepository);
+    const rawGroup = await bookingsRepo.findOne(tripId, groupBooking.id);
+    const rawPrivate = await bookingsRepo.findOne(tripId, privateBooking.id);
+    expect(rawGroup?.confirmationCode).toMatch(/^enc:v1:/);
+    expect(rawGroup?.confirmationCode).not.toContain('VN214PNR');
+    expect(rawPrivate?.confirmationCode).toMatch(/^enc:v1:/);
+    expect(rawPrivate?.confirmationCode).not.toContain('PRIV9988');
+
+    // Owner list excludes member's private booking; member list sees both decrypted
+    const ownerList = bodyOf<
+      Array<{ id: string; confirmationCode: string | null }>
+    >(
+      await request(server)
+        .get(`/v1/trips/${tripId}/bookings`)
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .expect(200),
+    );
+    expect(ownerList.map((entry) => entry.id)).toEqual([groupBooking.id]);
+    expect(ownerList[0].confirmationCode).toBe('VN214PNR');
+
+    const memberList = bodyOf<
+      Array<{ id: string; confirmationCode: string | null }>
+    >(
+      await request(server)
+        .get(`/v1/trips/${tripId}/bookings`)
+        .set('Authorization', `Bearer ${memberToken}`)
+        .expect(200),
+    );
+    expect(memberList.map((entry) => entry.id)).toEqual([
+      groupBooking.id,
+      privateBooking.id,
+    ]);
+    expect(memberList[1].confirmationCode).toBe('PRIV9988');
+
+    // Not even trip owner can edit or delete member's private booking (404)
+    await request(server)
+      .patch(`/v1/trips/${tripId}/bookings/${privateBooking.id}`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ title: 'Sửa trái phép', expectedVersion: 1 })
+      .expect(404);
+    await request(server)
+      .delete(`/v1/trips/${tripId}/bookings/${privateBooking.id}`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .expect(404);
+
+    // Member cannot edit owner's group booking (403)
+    const forbiddenEdit = await request(server)
+      .patch(`/v1/trips/${tripId}/bookings/${groupBooking.id}`)
+      .set('Authorization', `Bearer ${memberToken}`)
+      .send({ title: 'Thành viên sửa vé chủ chuyến', expectedVersion: 1 })
+      .expect(403);
+    expect(bodyOf<ErrorBody>(forbiddenEdit).code).toBe(
+      'BOOKING_OWNER_REQUIRED',
+    );
+
+    // Optimistic locking conflict (409) and valid update (200)
+    const staleEdit = await request(server)
+      .patch(`/v1/trips/${tripId}/bookings/${groupBooking.id}`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ title: 'Bản cũ', expectedVersion: 99 })
+      .expect(409);
+    expect(bodyOf<ErrorBody>(staleEdit).code).toBe('BOOKING_VERSION_CONFLICT');
+
+    const updatedRes = await request(server)
+      .patch(`/v1/trips/${tripId}/bookings/${groupBooking.id}`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ confirmationCode: 'NEWPNR77', expectedVersion: 1 })
+      .expect(200);
+    expect(
+      bodyOf<{ confirmationCode: string; version: number }>(updatedRes),
+    ).toEqual(
+      expect.objectContaining({ confirmationCode: 'NEWPNR77', version: 2 }),
+    );
+  });
+
+  it('tracks trip budgetMinor and computes ranked categoryBreakdown in expense summary', async () => {
+    const suffix = Date.now();
+    const ownerEmail = `budget-owner-${suffix}@travelbag.app`;
+
+    const ownerLogin = bodyOf<LoginBody>(
+      await request(server)
+        .post('/v1/auth/register')
+        .send({ email: ownerEmail, password: 'password123' })
+        .expect(201),
+    );
+    const ownerToken = ownerLogin.accessToken;
+    const ownerId = ownerLogin.user.id;
+
+    const tripId = `budget-trip-${suffix}`;
+    await request(server)
+      .post('/v1/trips')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({
+        id: tripId,
+        name: 'Budget Breakdown E2E Trip',
+        startDate: '2026-12-20',
+        numberOfDays: 2,
+        budgetMinor: 1_000_000,
+        days: [
+          { id: 'day-1', dayNumber: 1, date: '2026-12-20', places: [] },
+          { id: 'day-2', dayNumber: 2, date: '2026-12-21', places: [] },
+        ],
+      })
+      .expect(201);
+
+    const expenses = [
+      { title: 'Khách sạn 2 đêm', amountMinor: 600_000, category: 'lodging' },
+      { title: 'Ăn tối lẩu gà', amountMinor: 300_000, category: 'food' },
+      { title: 'Thuê xe máy', amountMinor: 100_000, category: 'transport' },
+    ];
+    for (const item of expenses) {
+      await request(server)
+        .post(`/v1/trips/${tripId}/expenses`)
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({
+          title: item.title,
+          amountMinor: item.amountMinor,
+          category: item.category,
+          paidBy: ownerId,
+          splitType: 'equal',
+          splits: [{ userId: ownerId }],
+          expenseDate: '2026-12-20',
+        })
+        .expect(201);
+    }
+
+    const summaryRes = await request(server)
+      .get(`/v1/trips/${tripId}/expenses/summary`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .expect(200);
+    const summary = bodyOf<{
+      totalSpentMinor: number;
+      budgetMinor: number | null;
+      categoryBreakdown: Array<{
+        category: string;
+        amountMinor: number;
+        count: number;
+        percentage: number;
+      }>;
+    }>(summaryRes);
+
+    expect(summary.totalSpentMinor).toBe(1_000_000);
+    expect(summary.budgetMinor).toBe(1_000_000);
+    expect(summary.categoryBreakdown).toEqual([
+      expect.objectContaining({
+        category: 'lodging',
+        amountMinor: 600_000,
+        count: 1,
+        percentage: 60,
+      }),
+      expect.objectContaining({
+        category: 'food',
+        amountMinor: 300_000,
+        count: 1,
+        percentage: 30,
+      }),
+      expect.objectContaining({
+        category: 'transport',
+        amountMinor: 100_000,
+        count: 1,
+        percentage: 10,
+      }),
+    ]);
+
+    // Updating trip budgetMinor reflects immediately in summary
+    await request(server)
+      .patch(`/v1/trips/${tripId}`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ budgetMinor: 800_000, expectedVersion: 1 })
+      .expect(200);
+
+    const updatedSummary = bodyOf<{ budgetMinor: number | null }>(
+      await request(server)
+        .get(`/v1/trips/${tripId}/expenses/summary`)
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .expect(200),
+    );
+    expect(updatedSummary.budgetMinor).toBe(800_000);
   });
 });
