@@ -33,12 +33,19 @@ export class StoredObjectChangedError extends Error {
 export class R2Service {
   private readonly logger = new Logger(R2Service.name);
   private readonly config: MediaConfig;
+  private readonly allowedCorsOrigins: string[];
   private client: S3Client | null = null;
   private presignClient: S3Client | null = null;
   private bucketReady = false;
 
   constructor(config: ConfigService) {
     this.config = config.getOrThrow<MediaConfig>('media');
+    const rawOrigin = config.get<string | null>('corsOrigin') ?? '';
+    const parsed = rawOrigin
+      .split(',')
+      .map((item) => item.trim())
+      .filter((item) => item.length > 0);
+    this.allowedCorsOrigins = parsed.length > 0 ? parsed : ['*'];
   }
 
   get enabled(): boolean {
@@ -222,6 +229,38 @@ export class R2Service {
     }
   }
 
+  async putObjectKey(
+    key: string,
+    contentType: string,
+    bytes: Buffer,
+  ): Promise<void> {
+    await this.ensureBucket();
+    await this.put(key, contentType, bytes);
+  }
+
+  async getObjectKey(
+    key: string,
+  ): Promise<{ bytes: Buffer; contentType: string } | null> {
+    try {
+      const response = await this.s3().send(
+        new GetObjectCommand({ Bucket: this.config.bucket, Key: key }),
+      );
+      const bytes = await response.Body?.transformToByteArray();
+      if (!bytes || bytes.byteLength === 0) {
+        return null;
+      }
+      return {
+        bytes: Buffer.from(bytes),
+        contentType: response.ContentType ?? 'application/octet-stream',
+      };
+    } catch (error) {
+      if (this.statusOf(error) === 404) {
+        return null;
+      }
+      throw this.storageError(error);
+    }
+  }
+
   async deleteObjectKey(key: string): Promise<void> {
     if (!this.enabled) {
       return;
@@ -362,7 +401,7 @@ export class R2Service {
           CORSConfiguration: {
             CORSRules: [
               {
-                AllowedOrigins: ['*'],
+                AllowedOrigins: this.allowedCorsOrigins,
                 AllowedMethods: ['GET', 'PUT', 'HEAD'],
                 AllowedHeaders: ['*'],
                 ExposeHeaders: ['ETag'],

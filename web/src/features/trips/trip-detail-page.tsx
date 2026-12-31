@@ -79,7 +79,7 @@ import type {
   UpdateTripPlaceInput,
 } from '../../types/api';
 import { useAuth } from '../auth/auth-store';
-import { fetchTripBookingsApi } from './bookings-api';
+import { fetchTripBookingsApi, maskConfirmationCode } from './bookings-api';
 import { DayTabWeatherChip, DayWeatherStrip } from './day-weather-badge';
 import { EditTripModal } from './edit-trip-modal';
 import type { MapStop } from './itinerary-map';
@@ -1440,7 +1440,9 @@ export const TripDetailPage = () => {
                               ) : null}
                               {booking.confirmationCode ? (
                                 <span className="shrink-0 rounded bg-accent-soft px-1.5 py-0.5 font-mono text-[10px] font-semibold text-accent-hover tabular-nums">
-                                  {booking.confirmationCode}
+                                  {maskConfirmationCode(
+                                    booking.confirmationCode,
+                                  )}
                                 </span>
                               ) : null}
                             </button>

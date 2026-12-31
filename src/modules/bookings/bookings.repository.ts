@@ -3,6 +3,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { BookingStatus } from '../../shared/enums/booking-status.enum';
 import { BookingType } from '../../shared/enums/booking-type.enum';
+import { BookingVisibility } from '../../shared/enums/booking-visibility.enum';
 import {
   TripBooking,
   TripBookingAttachment,
@@ -14,6 +15,7 @@ export type NewTripBooking = {
   tripId: string;
   type: BookingType;
   status: BookingStatus;
+  visibility: BookingVisibility;
   title: string;
   providerName: string | null;
   confirmationCode: string | null;

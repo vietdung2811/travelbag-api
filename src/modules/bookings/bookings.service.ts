@@ -2,6 +2,7 @@ import { Injectable, Optional } from '@nestjs/common';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { ApiError } from '../../common/errors/api-error';
 import { BookingStatus } from '../../shared/enums/booking-status.enum';
+import { BookingVisibility } from '../../shared/enums/booking-visibility.enum';
 import { TripRole } from '../../shared/enums/trip-role.enum';
 import {
   SIGNED_URL_TTL_SECONDS,
@@ -13,6 +14,7 @@ import { Trip } from '../trips/trip.schema';
 import { TripsRepository } from '../trips/trips.repository';
 import { displayNameOf } from '../users/user-names';
 import { UsersRepository } from '../users/users.repository';
+import { BookingCryptoService } from './booking-crypto.service';
 import { BookingsRepository } from './bookings.repository';
 import {
   BookingAttachmentUploadResponseDto,
@@ -28,6 +30,8 @@ import {
 import { TripBooking } from './trip-booking.schema';
 
 const MAX_BOOKINGS_PER_TRIP = 100;
+const PDF_MAGIC = Buffer.from('%PDF-', 'ascii');
+const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
 const isDuplicateKeyError = (error: unknown): boolean =>
   typeof error === 'object' &&
@@ -36,7 +40,7 @@ const isDuplicateKeyError = (error: unknown): boolean =>
   (error as { code?: unknown }).code === 11000;
 
 const extensionForAttachment = (contentType: string): string => {
-  switch (contentType) {
+  switch (contentType.toLowerCase()) {
     case 'application/pdf':
       return 'pdf';
     case 'image/jpeg':
@@ -50,6 +54,30 @@ const extensionForAttachment = (contentType: string): string => {
   }
 };
 
+const hasValidMagicBytes = (contentType: string, bytes: Buffer): boolean => {
+  switch (contentType.toLowerCase()) {
+    case 'application/pdf':
+      return bytes.length >= 5 && bytes.subarray(0, 5).equals(PDF_MAGIC);
+    case 'image/jpeg':
+      return (
+        bytes.length >= 3 &&
+        bytes[0] === 0xff &&
+        bytes[1] === 0xd8 &&
+        bytes[2] === 0xff
+      );
+    case 'image/png':
+      return bytes.length >= 8 && bytes.subarray(0, 8).equals(PNG_MAGIC);
+    case 'image/webp':
+      return (
+        bytes.length >= 12 &&
+        bytes.subarray(0, 4).toString('ascii') === 'RIFF' &&
+        bytes.subarray(8, 12).toString('ascii') === 'WEBP'
+      );
+    default:
+      return false;
+  }
+};
+
 const normalizeOptional = (value: string | null | undefined): string | null => {
   if (value === undefined || value === null) {
     return null;
@@ -57,6 +85,9 @@ const normalizeOptional = (value: string | null | undefined): string | null => {
   const trimmed = value.trim();
   return trimmed.length > 0 ? trimmed : null;
 };
+
+const visibilityOf = (booking: TripBooking): BookingVisibility =>
+  booking.visibility ?? BookingVisibility.Group;
 
 @Injectable()
 export class BookingsService {
@@ -66,15 +97,21 @@ export class BookingsService {
     private readonly users: UsersRepository,
     @Optional() private readonly r2?: R2Service,
     @Optional() private readonly realtime?: RealtimeEventsService,
+    @Optional() private readonly crypto?: BookingCryptoService,
   ) {}
 
   async list(trip: Trip, userId: string): Promise<BookingResponseDto[]> {
-    const bookings = await this.repository.listByTrip(trip.id);
+    const allBookings = await this.repository.listByTrip(trip.id);
+    const visible = allBookings.filter(
+      (booking) =>
+        visibilityOf(booking) !== BookingVisibility.Private ||
+        booking.createdBy === userId,
+    );
     const role = this.trips.roleOf(trip, userId);
     const names = await this.resolveNames(
-      bookings.map((entry) => entry.createdBy),
+      visible.map((entry) => entry.createdBy),
     );
-    return bookings.map((booking) =>
+    return visible.map((booking) =>
       this.toResponse(booking, names, userId, role),
     );
   }
@@ -110,6 +147,9 @@ export class BookingsService {
 
     const id = input.id?.trim() || `bkg_${randomUUID().replace(/-/g, '')}`;
     const role = this.trips.roleOf(trip, userId);
+    const visibility = input.visibility ?? BookingVisibility.Group;
+    const rawCode = normalizeOptional(input.confirmationCode);
+    const storedCode = this.encryptCode(trip.id, id, rawCode);
 
     let created: TripBooking;
     try {
@@ -118,9 +158,10 @@ export class BookingsService {
         tripId: trip.id,
         type: input.type,
         status: input.status ?? BookingStatus.Confirmed,
+        visibility,
         title,
         providerName: normalizeOptional(input.providerName),
-        confirmationCode: normalizeOptional(input.confirmationCode),
+        confirmationCode: storedCode,
         startDate: normalizeOptional(input.startDate),
         startTime: normalizeOptional(input.startTime),
         endDate: normalizeOptional(input.endDate),
@@ -143,11 +184,13 @@ export class BookingsService {
       throw error;
     }
 
-    await this.realtime?.emitTripEvent(trip.id, 'booking:updated', {
-      tripId: trip.id,
-      bookingId: created.id,
-      actorId: userId,
-    });
+    if (visibility === BookingVisibility.Group) {
+      await this.realtime?.emitTripEvent(trip.id, 'booking:updated', {
+        tripId: trip.id,
+        bookingId: created.id,
+        actorId: userId,
+      });
+    }
 
     const names = await this.resolveNames([created.createdBy]);
     return this.toResponse(created, names, userId, role);
@@ -160,11 +203,13 @@ export class BookingsService {
     input: UpdateBookingDto,
   ): Promise<BookingResponseDto> {
     const existing = await this.findBookingOrThrow(trip.id, bookingId);
+    this.assertCanView(userId, existing);
     const role = this.assertCanEdit(trip, userId, existing);
 
     const hasChanges =
       input.type !== undefined ||
       input.status !== undefined ||
+      input.visibility !== undefined ||
       input.title !== undefined ||
       input.providerName !== undefined ||
       input.confirmationCode !== undefined ||
@@ -187,6 +232,19 @@ export class BookingsService {
     const patch: Record<string, unknown> = {};
     if (input.type !== undefined) patch.type = input.type;
     if (input.status !== undefined) patch.status = input.status;
+    if (input.visibility !== undefined) {
+      if (
+        input.visibility !== visibilityOf(existing) &&
+        existing.createdBy !== userId
+      ) {
+        throw new ApiError(
+          403,
+          'BOOKING_CREATOR_REQUIRED',
+          'Only the booking creator can change its privacy setting.',
+        );
+      }
+      patch.visibility = input.visibility;
+    }
     if (input.title !== undefined) {
       const title = input.title.trim();
       if (!title) {
@@ -202,7 +260,11 @@ export class BookingsService {
       patch.providerName = normalizeOptional(input.providerName);
     }
     if (input.confirmationCode !== undefined) {
-      patch.confirmationCode = normalizeOptional(input.confirmationCode);
+      patch.confirmationCode = this.encryptCode(
+        trip.id,
+        existing.id,
+        normalizeOptional(input.confirmationCode),
+      );
     }
     if (input.startDate !== undefined) {
       patch.startDate = normalizeOptional(input.startDate);
@@ -266,12 +328,17 @@ export class BookingsService {
       );
     }
 
-    await this.realtime?.emitTripEvent(trip.id, 'booking:updated', {
-      tripId: trip.id,
-      bookingId: updated.id,
-      actorId: userId,
-      version: updated.version,
-    });
+    if (
+      visibilityOf(existing) === BookingVisibility.Group ||
+      visibilityOf(updated) === BookingVisibility.Group
+    ) {
+      await this.realtime?.emitTripEvent(trip.id, 'booking:updated', {
+        tripId: trip.id,
+        bookingId: updated.id,
+        actorId: userId,
+        version: updated.version,
+      });
+    }
 
     const names = await this.resolveNames([updated.createdBy]);
     return this.toResponse(updated, names, userId, role);
@@ -279,6 +346,7 @@ export class BookingsService {
 
   async remove(trip: Trip, userId: string, bookingId: string): Promise<void> {
     const existing = await this.findBookingOrThrow(trip.id, bookingId);
+    this.assertCanView(userId, existing);
     this.assertCanEdit(trip, userId, existing);
 
     const deleted = await this.repository.deleteOne(trip.id, bookingId);
@@ -296,12 +364,171 @@ export class BookingsService {
       );
     }
 
-    await this.realtime?.emitTripEvent(trip.id, 'booking:updated', {
-      tripId: trip.id,
+    if (visibilityOf(existing) === BookingVisibility.Group) {
+      await this.realtime?.emitTripEvent(trip.id, 'booking:updated', {
+        tripId: trip.id,
+        bookingId,
+        actorId: userId,
+        deleted: true,
+      });
+    }
+  }
+
+  async uploadAttachmentFile(
+    trip: Trip,
+    userId: string,
+    bookingId: string,
+    input: { fileName: string; contentType: string; bytes: Buffer },
+  ): Promise<BookingResponseDto> {
+    const existing = await this.findBookingOrThrow(trip.id, bookingId);
+    this.assertCanView(userId, existing);
+    const role = this.assertCanEdit(trip, userId, existing);
+
+    if (!this.r2?.enabled) {
+      throw new ApiError(
+        503,
+        'STORAGE_NOT_CONFIGURED',
+        'Attachment storage is not configured yet.',
+      );
+    }
+
+    if ((existing.attachments?.length ?? 0) >= MAX_ATTACHMENTS_PER_BOOKING) {
+      throw new ApiError(
+        400,
+        'BOOKING_ATTACHMENTS_FULL',
+        `A booking can have at most ${MAX_ATTACHMENTS_PER_BOOKING} attachments.`,
+      );
+    }
+
+    const normalizedType = input.contentType.toLowerCase();
+    const ext = extensionForAttachment(normalizedType);
+    if (!ext) {
+      throw new ApiError(
+        400,
+        'UNSUPPORTED_ATTACHMENT_TYPE',
+        'Only PDF, JPEG, PNG, and WebP files are supported.',
+      );
+    }
+
+    if (
+      input.bytes.length <= 0 ||
+      input.bytes.length > MAX_BOOKING_FILE_BYTES
+    ) {
+      throw new ApiError(
+        400,
+        'INVALID_ATTACHMENT_SIZE',
+        `Attachment size must be between 1 byte and ${MAX_BOOKING_FILE_BYTES} bytes.`,
+      );
+    }
+
+    if (!hasValidMagicBytes(normalizedType, input.bytes)) {
+      throw new ApiError(
+        400,
+        'INVALID_ATTACHMENT_CONTENT',
+        'Uploaded file content does not match the declared file type.',
+      );
+    }
+
+    const attachmentId = `att_${randomBytes(12).toString('hex')}`;
+    const aad = this.attachmentAad(trip.id, bookingId, attachmentId);
+    const protectedPayload = this.crypto
+      ? this.crypto.encryptBuffer(input.bytes, aad)
+      : { bytes: input.bytes, encrypted: false };
+    const storedExt = protectedPayload.encrypted ? 'enc' : ext;
+    const key = this.attachmentKey(trip.id, bookingId, attachmentId, storedExt);
+    const storedContentType = protectedPayload.encrypted
+      ? 'application/octet-stream'
+      : normalizedType;
+
+    await this.r2.putObjectKey(key, storedContentType, protectedPayload.bytes);
+
+    const safeName =
+      input.fileName.trim().slice(0, 200) || `ticket-${attachmentId}.${ext}`;
+    const updated = await this.repository.addAttachment(
+      trip.id,
       bookingId,
-      actorId: userId,
-      deleted: true,
-    });
+      {
+        id: attachmentId,
+        key,
+        fileName: safeName,
+        contentType: normalizedType,
+        sizeBytes: input.bytes.length,
+        encrypted: protectedPayload.encrypted,
+        uploadedBy: userId,
+        uploadedAt: new Date(),
+      },
+      MAX_ATTACHMENTS_PER_BOOKING,
+    );
+
+    if (!updated) {
+      await this.r2.deleteObjectKey(key);
+      throw new ApiError(
+        400,
+        'BOOKING_ATTACHMENTS_FULL',
+        `A booking can have at most ${MAX_ATTACHMENTS_PER_BOOKING} attachments.`,
+      );
+    }
+
+    if (visibilityOf(updated) === BookingVisibility.Group) {
+      await this.realtime?.emitTripEvent(trip.id, 'booking:updated', {
+        tripId: trip.id,
+        bookingId: updated.id,
+        actorId: userId,
+        version: updated.version,
+      });
+    }
+
+    const names = await this.resolveNames([updated.createdBy]);
+    return this.toResponse(updated, names, userId, role);
+  }
+
+  async downloadAttachmentFile(
+    trip: Trip,
+    userId: string,
+    bookingId: string,
+    attachmentId: string,
+  ): Promise<{ bytes: Buffer; fileName: string; contentType: string }> {
+    const existing = await this.findBookingOrThrow(trip.id, bookingId);
+    this.assertCanView(userId, existing);
+
+    const attachment = (existing.attachments ?? []).find(
+      (item) => item.id === attachmentId,
+    );
+    if (!attachment) {
+      throw new ApiError(
+        404,
+        'BOOKING_ATTACHMENT_NOT_FOUND',
+        'The requested attachment was not found.',
+      );
+    }
+
+    if (!this.r2?.enabled) {
+      throw new ApiError(
+        503,
+        'STORAGE_NOT_CONFIGURED',
+        'Attachment storage is not configured yet.',
+      );
+    }
+
+    const stored = await this.r2.getObjectKey(attachment.key);
+    if (!stored) {
+      throw new ApiError(
+        404,
+        'BOOKING_ATTACHMENT_NOT_FOUND',
+        'The requested attachment file could not be found in storage.',
+      );
+    }
+
+    const aad = this.attachmentAad(trip.id, bookingId, attachmentId);
+    const bytes = this.crypto
+      ? this.crypto.decryptBuffer(stored.bytes, aad)
+      : stored.bytes;
+
+    return {
+      bytes,
+      fileName: attachment.fileName,
+      contentType: attachment.contentType,
+    };
   }
 
   async initiateAttachmentUpload(
@@ -311,6 +538,7 @@ export class BookingsService {
     input: InitiateBookingAttachmentDto,
   ): Promise<BookingAttachmentUploadResponseDto> {
     const existing = await this.findBookingOrThrow(trip.id, bookingId);
+    this.assertCanView(userId, existing);
     this.assertCanEdit(trip, userId, existing);
 
     if (!this.r2?.enabled) {
@@ -362,6 +590,7 @@ export class BookingsService {
     input: ConfirmBookingAttachmentDto,
   ): Promise<BookingResponseDto> {
     const existing = await this.findBookingOrThrow(trip.id, bookingId);
+    this.assertCanView(userId, existing);
     const role = this.assertCanEdit(trip, userId, existing);
 
     if (!this.r2?.enabled) {
@@ -418,6 +647,7 @@ export class BookingsService {
         fileName: input.fileName.trim(),
         contentType: input.contentType,
         sizeBytes: head.size,
+        encrypted: false,
         uploadedBy: userId,
         uploadedAt: new Date(),
       },
@@ -433,12 +663,14 @@ export class BookingsService {
       );
     }
 
-    await this.realtime?.emitTripEvent(trip.id, 'booking:updated', {
-      tripId: trip.id,
-      bookingId: updated.id,
-      actorId: userId,
-      version: updated.version,
-    });
+    if (visibilityOf(updated) === BookingVisibility.Group) {
+      await this.realtime?.emitTripEvent(trip.id, 'booking:updated', {
+        tripId: trip.id,
+        bookingId: updated.id,
+        actorId: userId,
+        version: updated.version,
+      });
+    }
 
     const names = await this.resolveNames([updated.createdBy]);
     return this.toResponse(updated, names, userId, role);
@@ -446,10 +678,13 @@ export class BookingsService {
 
   async getAttachmentUrl(
     trip: Trip,
+    userId: string,
     bookingId: string,
     attachmentId: string,
   ): Promise<BookingAttachmentUrlResponseDto> {
     const existing = await this.findBookingOrThrow(trip.id, bookingId);
+    this.assertCanView(userId, existing);
+
     const attachment = (existing.attachments ?? []).find(
       (item) => item.id === attachmentId,
     );
@@ -458,6 +693,14 @@ export class BookingsService {
         404,
         'BOOKING_ATTACHMENT_NOT_FOUND',
         'The requested attachment was not found.',
+      );
+    }
+
+    if (attachment.encrypted) {
+      throw new ApiError(
+        400,
+        'ENCRYPTED_ATTACHMENT_USE_CONTENT',
+        'Encrypted attachments must be fetched via the authenticated content endpoint.',
       );
     }
 
@@ -490,6 +733,7 @@ export class BookingsService {
     attachmentId: string,
   ): Promise<BookingResponseDto> {
     const existing = await this.findBookingOrThrow(trip.id, bookingId);
+    this.assertCanView(userId, existing);
     const role = this.assertCanEdit(trip, userId, existing);
 
     const attachment = (existing.attachments ?? []).find(
@@ -518,15 +762,55 @@ export class BookingsService {
 
     await this.r2?.deleteObjectKey(attachment.key);
 
-    await this.realtime?.emitTripEvent(trip.id, 'booking:updated', {
-      tripId: trip.id,
-      bookingId: updated.id,
-      actorId: userId,
-      version: updated.version,
-    });
+    if (visibilityOf(updated) === BookingVisibility.Group) {
+      await this.realtime?.emitTripEvent(trip.id, 'booking:updated', {
+        tripId: trip.id,
+        bookingId: updated.id,
+        actorId: userId,
+        version: updated.version,
+      });
+    }
 
     const names = await this.resolveNames([updated.createdBy]);
     return this.toResponse(updated, names, userId, role);
+  }
+
+  private codeAad(tripId: string, bookingId: string): string {
+    return `booking-code:${tripId}:${bookingId}`;
+  }
+
+  private attachmentAad(
+    tripId: string,
+    bookingId: string,
+    attachmentId: string,
+  ): string {
+    return `booking-file:${tripId}:${bookingId}:${attachmentId}`;
+  }
+
+  private encryptCode(
+    tripId: string,
+    bookingId: string,
+    value: string | null,
+  ): string | null {
+    if (!value) {
+      return null;
+    }
+    return this.crypto
+      ? this.crypto.encryptText(value, this.codeAad(tripId, bookingId))
+      : value;
+  }
+
+  private decryptCode(
+    tripId: string,
+    bookingId: string,
+    value: string | null,
+  ): string | null {
+    if (!value) {
+      return null;
+    }
+    return this.crypto
+      ? this.crypto.decryptText(value, this.codeAad(tripId, bookingId))
+      : value;
   }
 
   private attachmentKey(
@@ -553,12 +837,36 @@ export class BookingsService {
     return existing;
   }
 
+  private assertCanView(userId: string, booking: TripBooking): void {
+    if (
+      visibilityOf(booking) === BookingVisibility.Private &&
+      booking.createdBy !== userId
+    ) {
+      throw new ApiError(
+        404,
+        'BOOKING_NOT_FOUND',
+        'The booking was not found.',
+      );
+    }
+  }
+
   private assertCanEdit(
     trip: Trip,
     userId: string,
     booking: TripBooking,
   ): TripRole | null {
     const role = this.trips.roleOf(trip, userId);
+    if (visibilityOf(booking) === BookingVisibility.Private) {
+      if (booking.createdBy !== userId) {
+        throw new ApiError(
+          404,
+          'BOOKING_NOT_FOUND',
+          'The booking was not found.',
+        );
+      }
+      return role;
+    }
+
     const allowed =
       role === TripRole.Owner ||
       role === TripRole.Editor ||
@@ -623,19 +931,27 @@ export class BookingsService {
       booking.updatedAt instanceof Date
         ? booking.updatedAt.toISOString()
         : createdAt;
+    const visibility = visibilityOf(booking);
     const canEdit =
-      role === TripRole.Owner ||
-      role === TripRole.Editor ||
-      booking.createdBy === callerId;
+      visibility === BookingVisibility.Private
+        ? booking.createdBy === callerId
+        : role === TripRole.Owner ||
+          role === TripRole.Editor ||
+          booking.createdBy === callerId;
 
     return {
       id: booking.id,
       tripId: booking.tripId,
       type: booking.type,
       status: booking.status,
+      visibility,
       title: booking.title,
       providerName: booking.providerName ?? null,
-      confirmationCode: booking.confirmationCode ?? null,
+      confirmationCode: this.decryptCode(
+        booking.tripId,
+        booking.id,
+        booking.confirmationCode ?? null,
+      ),
       startDate: booking.startDate ?? null,
       startTime: booking.startTime ?? null,
       endDate: booking.endDate ?? null,
@@ -648,6 +964,7 @@ export class BookingsService {
         fileName: item.fileName,
         contentType: item.contentType,
         sizeBytes: item.sizeBytes,
+        encrypted: Boolean(item.encrypted),
         uploadedBy: item.uploadedBy,
         uploadedAt:
           item.uploadedAt instanceof Date

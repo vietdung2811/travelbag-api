@@ -116,7 +116,7 @@ describe('BookingsTab', () => {
     setAccessToken(null);
   });
 
-  it('lists bookings, respects 1-A member permissions, copies confirmation code, and previews image attachment', async () => {
+  it('lists bookings, masks PNR by default with reveal toggle, copies confirmation code, and previews decrypted image attachment', async () => {
     setAccessToken('token');
     const user = userEvent.setup();
     const writeText = vi.fn().mockResolvedValue(undefined);
@@ -124,19 +124,29 @@ describe('BookingsTab', () => {
       value: { writeText },
       configurable: true,
     });
+    const createObjectURL = vi.fn(() => 'blob:mock-ticket-preview');
+    const revokeObjectURL = vi.fn();
+    Object.defineProperty(URL, 'createObjectURL', {
+      value: createObjectURL,
+      configurable: true,
+      writable: true,
+    });
+    Object.defineProperty(URL, 'revokeObjectURL', {
+      value: revokeObjectURL,
+      configurable: true,
+      writable: true,
+    });
 
     vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
       const url = typeof input === 'string' ? input : input.toString();
       if (url.endsWith('/v1/trips/trip-1/bookings')) {
         return Promise.resolve(jsonResponse(SAMPLE_BOOKINGS));
       }
-      if (url.endsWith('/attachments/att_1/url')) {
+      if (url.endsWith('/attachments/att_1/content')) {
         return Promise.resolve(
-          jsonResponse({
-            url: 'https://r2.example.com/qr-boarding-pass.png',
-            fileName: 'qr-boarding-pass.png',
-            contentType: 'image/png',
-            expiresAt: '2030-01-01T00:00:00.000Z',
+          new Response(new Uint8Array([0x89, 0x50, 0x4e, 0x47]), {
+            status: 200,
+            headers: { 'Content-Type': 'image/png' },
           }),
         );
       }
@@ -156,11 +166,21 @@ describe('BookingsTab', () => {
     ).not.toBeInTheDocument();
     expect(screen.getByLabelText('Sửa Ana Mandara Villas')).toBeInTheDocument();
 
-    // 1-tap Copy confirmation code
-    await user.click(screen.getByLabelText('Sao chép mã đặt chỗ 8K9P2L'));
+    // PNR is masked by default, revealed on eye toggle
+    const codeSpans = screen.getAllByTestId('booking-confirmation-code');
+    expect(codeSpans[0]).toHaveTextContent('••••2L');
+    await user.click(
+      screen.getByLabelText('Hiện mã đặt chỗ của Vietnam Airlines VN214'),
+    );
+    expect(codeSpans[0]).toHaveTextContent('8K9P2L');
+
+    // 1-tap Copy confirmation code copies full unmasked PNR
+    await user.click(
+      screen.getByLabelText('Sao chép mã đặt chỗ của Vietnam Airlines VN214'),
+    );
     expect(writeText).toHaveBeenCalledWith('8K9P2L');
 
-    // Open image attachment in lightbox and close on Escape
+    // Open image attachment via authenticated /content blob endpoint and close on Escape
     await user.click(
       screen.getByRole('button', { name: /qr-boarding-pass\.png/ }),
     );
@@ -169,11 +189,13 @@ describe('BookingsTab', () => {
         name: 'Xem tệp vé qr-boarding-pass.png',
       }),
     ).toBeInTheDocument();
+    expect(createObjectURL).toHaveBeenCalled();
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:mock-ticket-preview');
   });
 
-  it('creates a new booking with uppercase confirmation code', async () => {
+  it('creates a private booking with uppercase confirmation code', async () => {
     setAccessToken('token');
     const user = userEvent.setup();
     let createdPayload: Record<string, unknown> | null = null;
@@ -194,6 +216,7 @@ describe('BookingsTab', () => {
             {
               ...SAMPLE_BOOKINGS[0],
               id: 'bkg_new',
+              visibility: String(createdPayload.visibility ?? 'group'),
               title: String(createdPayload.title ?? ''),
               confirmationCode: String(createdPayload.confirmationCode ?? ''),
               canEdit: true,
@@ -215,11 +238,13 @@ describe('BookingsTab', () => {
       'VietJet VJ401',
     );
     await user.type(screen.getByLabelText('Mã đặt chỗ (PNR)'), 'ab12cd');
+    await user.selectOptions(screen.getByLabelText('Quyền xem'), 'private');
     await user.click(screen.getByRole('button', { name: 'Lưu vào kho vé' }));
 
     await waitFor(() => {
       expect(createdPayload).toMatchObject({
         type: 'flight',
+        visibility: 'private',
         title: 'VietJet VJ401',
         confirmationCode: 'AB12CD',
       });

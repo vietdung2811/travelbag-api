@@ -1,9 +1,18 @@
-import { apiRequest } from '../../lib/api-client';
+import {
+  ApiClientError,
+  apiBlobRequest,
+  apiRequest,
+  buildApiUrl,
+  getAccessToken,
+  refreshSession,
+} from '../../lib/api-client';
 import type {
+  ApiErrorPayload,
   BookingAttachmentUploadResponse,
   BookingAttachmentUrlResponse,
   BookingStatus,
   BookingType,
+  BookingVisibility,
   CreateBookingInput,
   TripBooking,
   UpdateBookingInput,
@@ -31,6 +40,20 @@ export const BOOKING_STATUS_LABELS: Record<BookingStatus, string> = {
   confirmed: 'Đã xác nhận',
   pending: 'Chờ xác nhận',
   cancelled: 'Đã huỷ',
+};
+
+export const BOOKING_VISIBILITY_LABELS: Record<BookingVisibility, string> = {
+  group: 'Chia sẻ cả nhóm',
+  private: 'Chỉ mình tôi',
+};
+
+export const maskConfirmationCode = (code: string): string => {
+  const trimmed = code.trim();
+  if (trimmed.length <= 3) {
+    return '•'.repeat(Math.max(3, trimmed.length));
+  }
+  const hiddenCount = Math.max(4, trimmed.length - 2);
+  return `${'•'.repeat(hiddenCount)}${trimmed.slice(-2)}`;
 };
 
 export const MAX_BOOKING_ATTACHMENTS = 3;
@@ -131,6 +154,100 @@ export const removeBookingAttachmentApi = (
       method: 'DELETE',
     },
   );
+
+export const fetchBookingAttachmentContentApi = (
+  tripId: string,
+  bookingId: string,
+  attachmentId: string,
+) =>
+  apiBlobRequest(
+    `/v1/trips/${encodeURIComponent(tripId)}/bookings/${encodeURIComponent(bookingId)}/attachments/${encodeURIComponent(attachmentId)}/content`,
+  );
+
+const sendEncryptedUploadOnce = (
+  url: string,
+  file: File,
+  token: string | null,
+  onProgress?: (percent: number) => void,
+): Promise<{ status: number; bodyText: string }> =>
+  new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', url);
+    xhr.withCredentials = true;
+    xhr.setRequestHeader('Content-Type', file.type);
+    xhr.setRequestHeader('X-File-Name', encodeURIComponent(file.name));
+    if (token) {
+      xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+    }
+
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable && onProgress) {
+        onProgress(Math.round((event.loaded / event.total) * 100));
+      }
+    };
+
+    xhr.onload = () => {
+      resolve({ status: xhr.status, bodyText: xhr.responseText ?? '' });
+    };
+
+    xhr.onerror = () => {
+      reject(new Error('Không thể kết nối tới máy chủ khi tải tệp vé.'));
+    };
+
+    xhr.send(file);
+  });
+
+export const uploadEncryptedBookingAttachmentApi = async (
+  tripId: string,
+  bookingId: string,
+  file: File,
+  onProgress?: (percent: number) => void,
+): Promise<TripBooking> => {
+  const url = buildApiUrl(
+    `/v1/trips/${encodeURIComponent(tripId)}/bookings/${encodeURIComponent(bookingId)}/attachments/file`,
+  );
+  let result = await sendEncryptedUploadOnce(
+    url,
+    file,
+    getAccessToken(),
+    onProgress,
+  );
+  if (result.status === 401) {
+    const refreshed = await refreshSession();
+    if (refreshed?.accessToken) {
+      result = await sendEncryptedUploadOnce(
+        url,
+        file,
+        refreshed.accessToken,
+        onProgress,
+      );
+    }
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = result.bodyText ? (JSON.parse(result.bodyText) as unknown) : null;
+  } catch {
+    parsed = null;
+  }
+
+  if (result.status < 200 || result.status >= 300) {
+    const fallback: ApiErrorPayload = {
+      code: 'UPLOAD_FAILED',
+      message: `Tải tệp vé thất bại (${result.status}).`,
+    };
+    const payload =
+      parsed &&
+      typeof parsed === 'object' &&
+      'code' in parsed &&
+      'message' in parsed
+        ? (parsed as ApiErrorPayload)
+        : fallback;
+    throw new ApiClientError(result.status, payload);
+  }
+
+  return parsed as TripBooking;
+};
 
 export const uploadBookingFileToPresignedUrl = (
   uploadUrl: string,

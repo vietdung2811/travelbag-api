@@ -61,10 +61,12 @@ const parseJsonSafe = async (response: Response): Promise<unknown> => {
   }
 };
 
-const buildUrl = (path: string): string => {
+export const buildApiUrl = (path: string): string => {
   const normalized = path.startsWith('/') ? path : `/${path}`;
   return `${apiBaseUrl()}${normalized}`;
 };
+
+const buildUrl = buildApiUrl;
 
 export const refreshSession = async (): Promise<AuthResponse | null> => {
   if (!refreshPromise) {
@@ -153,4 +155,52 @@ export const apiRequest = async <T>(
   }
 
   return data as T;
+};
+
+export const apiBlobRequest = async (
+  path: string,
+): Promise<{ blob: Blob; contentType: string }> => {
+  const execute = async (token: string | null): Promise<Response> => {
+    const headers: Record<string, string> = {};
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+    return fetch(buildUrl(path), {
+      method: 'GET',
+      credentials: 'include',
+      cache: 'no-store',
+      headers,
+    });
+  };
+
+  let response = await execute(accessToken);
+
+  if (response.status === 401 && !path.startsWith('/v1/auth/')) {
+    const refreshed = await refreshSession();
+    if (refreshed?.accessToken) {
+      response = await execute(refreshed.accessToken);
+    } else {
+      onSessionExpired?.();
+    }
+  }
+
+  if (!response.ok) {
+    const data = await parseJsonSafe(response);
+    const fallback: ApiErrorPayload = {
+      code: 'REQUEST_FAILED',
+      message: 'Không thể tải tệp. Vui lòng thử lại.',
+    };
+    const payload =
+      data && typeof data === 'object' && 'code' in data && 'message' in data
+        ? (data as ApiErrorPayload)
+        : fallback;
+    throw new ApiClientError(response.status, payload);
+  }
+
+  const blob = await response.blob();
+  const contentType =
+    response.headers.get('Content-Type') ??
+    blob.type ??
+    'application/octet-stream';
+  return { blob, contentType };
 };

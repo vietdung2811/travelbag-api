@@ -2,6 +2,7 @@ import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { HydratedDocument } from 'mongoose';
 import { BookingStatus } from '../../shared/enums/booking-status.enum';
 import { BookingType } from '../../shared/enums/booking-type.enum';
+import { BookingVisibility } from '../../shared/enums/booking-visibility.enum';
 
 export type TripBookingDocument = HydratedDocument<TripBooking>;
 
@@ -21,6 +22,9 @@ export class TripBookingAttachment {
 
   @Prop({ type: Number, required: true })
   sizeBytes!: number;
+
+  @Prop({ type: Boolean, default: false })
+  encrypted?: boolean;
 
   @Prop({ required: true })
   uploadedBy!: string;
@@ -56,6 +60,14 @@ export class TripBooking {
     required: true,
   })
   status!: BookingStatus;
+
+  @Prop({
+    type: String,
+    enum: Object.values(BookingVisibility),
+    default: BookingVisibility.Group,
+    required: true,
+  })
+  visibility?: BookingVisibility;
 
   @Prop({ required: true })
   title!: string;

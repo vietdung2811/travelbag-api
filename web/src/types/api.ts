@@ -657,11 +657,14 @@ export type BookingType =
 
 export type BookingStatus = 'confirmed' | 'pending' | 'cancelled';
 
+export type BookingVisibility = 'group' | 'private';
+
 export type BookingAttachment = {
   id: string;
   fileName: string;
   contentType: string;
   sizeBytes: number;
+  encrypted?: boolean;
   uploadedBy: string;
   uploadedAt: string;
 };
@@ -671,6 +674,7 @@ export type TripBooking = {
   tripId: string;
   type: BookingType;
   status: BookingStatus;
+  visibility?: BookingVisibility;
   title: string;
   providerName: string | null;
   confirmationCode: string | null;
@@ -693,6 +697,7 @@ export type TripBooking = {
 export type CreateBookingInput = {
   type: BookingType;
   status?: BookingStatus;
+  visibility?: BookingVisibility;
   title: string;
   providerName?: string | null;
   confirmationCode?: string | null;
@@ -708,6 +713,7 @@ export type CreateBookingInput = {
 export type UpdateBookingInput = {
   type?: BookingType;
   status?: BookingStatus;
+  visibility?: BookingVisibility;
   title?: string;
   providerName?: string | null;
   confirmationCode?: string | null;

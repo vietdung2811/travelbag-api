@@ -1,6 +1,8 @@
+import { ConfigService } from '@nestjs/config';
 import { ApiError } from '../../common/errors/api-error';
 import { BookingStatus } from '../../shared/enums/booking-status.enum';
 import { BookingType } from '../../shared/enums/booking-type.enum';
+import { BookingVisibility } from '../../shared/enums/booking-visibility.enum';
 import { TripRole } from '../../shared/enums/trip-role.enum';
 import { TripStatus } from '../../shared/enums/trip-status.enum';
 import type { R2Service } from '../media/r2.service';
@@ -8,9 +10,13 @@ import type { RealtimeEventsService } from '../realtime/realtime.events';
 import type { Trip } from '../trips/trip.schema';
 import type { TripsRepository } from '../trips/trips.repository';
 import type { UsersRepository } from '../users/users.repository';
+import { BookingCryptoService } from './booking-crypto.service';
 import type { BookingsRepository } from './bookings.repository';
 import { BookingsService } from './bookings.service';
 import type { TripBooking } from './trip-booking.schema';
+
+const TEST_ENCRYPTION_KEY =
+  'abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789';
 
 const makeTrip = (): Trip => ({
   id: 'trip-1',
@@ -36,6 +42,7 @@ const makeBooking = (overrides: Partial<TripBooking> = {}): TripBooking => ({
   tripId: 'trip-1',
   type: BookingType.Flight,
   status: BookingStatus.Confirmed,
+  visibility: BookingVisibility.Group,
   title: 'Vietnam Airlines VN214',
   providerName: 'Vietnam Airlines',
   confirmationCode: '8K9P2L',
@@ -54,7 +61,7 @@ const makeBooking = (overrides: Partial<TripBooking> = {}): TripBooking => ({
   ...overrides,
 });
 
-const createHarness = () => {
+const createHarness = (withEncryption = false) => {
   const repository = {
     listByTrip: jest.fn(),
     findOne: jest.fn(),
@@ -86,17 +93,38 @@ const createHarness = () => {
     ),
   };
 
+  const r2Store = new Map<string, { bytes: Buffer; contentType: string }>();
   const r2 = {
     enabled: true,
     presignPutKey: jest.fn().mockResolvedValue('https://r2.example.com/put'),
     headKey: jest.fn(),
     presignGet: jest.fn().mockResolvedValue('https://r2.example.com/get'),
-    deleteObjectKey: jest.fn().mockResolvedValue(undefined),
+    putObjectKey: jest.fn((key: string, contentType: string, bytes: Buffer) => {
+      r2Store.set(key, { bytes, contentType });
+      return Promise.resolve();
+    }),
+    getObjectKey: jest.fn((key: string) =>
+      Promise.resolve(r2Store.get(key) ?? null),
+    ),
+    deleteObjectKey: jest.fn((key: string) => {
+      r2Store.delete(key);
+      return Promise.resolve();
+    }),
   };
 
   const realtime = {
     emitTripEvent: jest.fn().mockResolvedValue(undefined),
   };
+
+  const crypto = withEncryption
+    ? new BookingCryptoService({
+        get: jest.fn((key: string) =>
+          key === 'security'
+            ? { bookingEncryptionKey: TEST_ENCRYPTION_KEY }
+            : undefined,
+        ),
+      } as unknown as ConfigService)
+    : undefined;
 
   const service = new BookingsService(
     repository as unknown as BookingsRepository,
@@ -104,9 +132,10 @@ const createHarness = () => {
     users as unknown as UsersRepository,
     r2 as unknown as R2Service,
     realtime as unknown as RealtimeEventsService,
+    crypto,
   );
 
-  return { service, repository, r2, realtime };
+  return { service, repository, r2, r2Store, realtime };
 };
 
 describe('BookingsService', () => {
@@ -279,6 +308,7 @@ describe('BookingsService', () => {
     repository.findOne.mockResolvedValue(withAttachment);
     const signed = await service.getAttachmentUrl(
       makeTrip(),
+      'member-1',
       'bkg_1',
       initiated.attachmentId,
     );
@@ -331,6 +361,137 @@ describe('BookingsService', () => {
     ).rejects.toMatchObject({
       status: 400,
       code: 'BOOKING_ATTACHMENTS_FULL',
+    });
+  });
+
+  it('encrypts confirmation codes and ticket attachments in R2, validates magic bytes, and isolates private bookings', async () => {
+    const { service, repository, r2Store, realtime } = createHarness(true);
+    const trip = makeTrip();
+
+    // Private booking created by member-1 encrypts PNR and does not broadcast realtime
+    repository.create.mockImplementation((doc: TripBooking) =>
+      Promise.resolve({
+        ...doc,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      }),
+    );
+
+    const created = await service.create(trip, 'member-1', {
+      id: 'bkg_priv_1',
+      type: BookingType.Flight,
+      visibility: BookingVisibility.Private,
+      title: 'Vé máy bay cá nhân',
+      confirmationCode: 'VN9988',
+    });
+
+    const [persistedArg] = repository.create.mock.calls[0] as [TripBooking];
+    expect(persistedArg.confirmationCode).toMatch(/^enc:v1:/);
+    expect(persistedArg.confirmationCode).not.toContain('VN9988');
+    expect(created.confirmationCode).toBe('VN9988');
+    expect(created.visibility).toBe(BookingVisibility.Private);
+    expect(realtime.emitTripEvent).not.toHaveBeenCalled();
+
+    // List hides member-1's private booking even from trip owner
+    const persistedBooking = {
+      ...makeBooking(),
+      ...persistedArg,
+    };
+    repository.listByTrip.mockResolvedValue([
+      makeBooking({ id: 'bkg_group_1', visibility: BookingVisibility.Group }),
+      persistedBooking,
+    ]);
+
+    const ownerList = await service.list(trip, 'owner-1');
+    expect(ownerList.map((b) => b.id)).toEqual(['bkg_group_1']);
+
+    const memberList = await service.list(trip, 'member-1');
+    expect(memberList.map((b) => b.id)).toEqual(['bkg_group_1', 'bkg_priv_1']);
+    expect(memberList[1].confirmationCode).toBe('VN9988');
+
+    // Rejects spoofed file content (HTML disguised as PDF)
+    repository.findOne.mockResolvedValue(persistedBooking);
+    await expect(
+      service.uploadAttachmentFile(trip, 'member-1', 'bkg_priv_1', {
+        fileName: 'evil.pdf',
+        contentType: 'application/pdf',
+        bytes: Buffer.from('<script>alert(1)</script>'),
+      }),
+    ).rejects.toMatchObject({
+      status: 400,
+      code: 'INVALID_ATTACHMENT_CONTENT',
+    });
+
+    // Encrypts valid PDF bytes before writing to R2
+    const pdfBytes = Buffer.from('%PDF-1.7 boarding-pass-secret-qr', 'utf8');
+    let savedBooking: TripBooking | null = null;
+    repository.addAttachment.mockImplementation(
+      (_tripId: string, _bookingId: string, attachment: unknown) => {
+        savedBooking = {
+          ...persistedBooking,
+          version: 2,
+          attachments: [attachment as TripBooking['attachments'][number]],
+        };
+        return Promise.resolve(savedBooking);
+      },
+    );
+
+    const withFile = await service.uploadAttachmentFile(
+      trip,
+      'member-1',
+      'bkg_priv_1',
+      {
+        fileName: 'boarding-pass.pdf',
+        contentType: 'application/pdf',
+        bytes: pdfBytes,
+      },
+    );
+    expect(withFile.attachments).toHaveLength(1);
+    expect(withFile.attachments[0].encrypted).toBe(true);
+
+    const storedEntries = [...r2Store.entries()];
+    expect(storedEntries).toHaveLength(1);
+    const [storedKey, storedObj] = storedEntries[0];
+    expect(storedKey).toMatch(/\.enc$/);
+    expect(storedObj.contentType).toBe('application/octet-stream');
+    expect(storedObj.bytes.subarray(0, 4).toString('ascii')).toBe('TBE1');
+    expect(storedObj.bytes.includes(pdfBytes)).toBe(false);
+
+    // Owner cannot download member-1's private attachment
+    repository.findOne.mockResolvedValue(savedBooking);
+    await expect(
+      service.downloadAttachmentFile(
+        trip,
+        'owner-1',
+        'bkg_priv_1',
+        withFile.attachments[0].id,
+      ),
+    ).rejects.toMatchObject({
+      status: 404,
+      code: 'BOOKING_NOT_FOUND',
+    });
+
+    // Creator downloads and receives decrypted plaintext PDF
+    const downloaded = await service.downloadAttachmentFile(
+      trip,
+      'member-1',
+      'bkg_priv_1',
+      withFile.attachments[0].id,
+    );
+    expect(downloaded.contentType).toBe('application/pdf');
+    expect(downloaded.bytes.equals(pdfBytes)).toBe(true);
+
+    // Legacy /url endpoint refuses encrypted files
+    await expect(
+      service.getAttachmentUrl(
+        trip,
+        'member-1',
+        'bkg_priv_1',
+        withFile.attachments[0].id,
+      ),
+    ).rejects.toMatchObject({
+      status: 400,
+      code: 'ENCRYPTED_ATTACHMENT_USE_CONTENT',
     });
   });
 });

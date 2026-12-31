@@ -76,6 +76,10 @@ export type ObservabilityConfig = {
   jsonLogs: boolean;
 };
 
+export type SecurityConfig = {
+  bookingEncryptionKey: string;
+};
+
 export type AppConfig = {
   port: number;
   corsOrigin: string | null;
@@ -90,6 +94,7 @@ export type AppConfig = {
   realtime: RealtimeConfig;
   queues: QueuesConfig;
   observability: ObservabilityConfig;
+  security: SecurityConfig;
 };
 
 export const configuration = (): AppConfig => ({
@@ -184,5 +189,8 @@ export const configuration = (): AppConfig => ({
       process.env.SENTRY_ENVIRONMENT ?? process.env.NODE_ENV ?? 'development',
     jsonLogs:
       process.env.JSON_LOGS !== 'false' && process.env.NODE_ENV !== 'test',
+  },
+  security: {
+    bookingEncryptionKey: process.env.BOOKING_ENCRYPTION_KEY ?? '',
   },
 });

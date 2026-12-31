@@ -15,6 +15,7 @@ import {
 } from 'class-validator';
 import { BookingStatus } from '../../../shared/enums/booking-status.enum';
 import { BookingType } from '../../../shared/enums/booking-type.enum';
+import { BookingVisibility } from '../../../shared/enums/booking-visibility.enum';
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -49,6 +50,14 @@ export class CreateBookingDto {
   @IsOptional()
   @IsEnum(BookingStatus)
   status?: BookingStatus;
+
+  @ApiPropertyOptional({
+    enum: BookingVisibility,
+    default: BookingVisibility.Group,
+  })
+  @IsOptional()
+  @IsEnum(BookingVisibility)
+  visibility?: BookingVisibility;
 
   @ApiProperty({ example: 'Vietnam Airlines VN214 — HAN → SGN' })
   @IsString()
@@ -129,6 +138,11 @@ export class UpdateBookingDto {
   @IsOptional()
   @IsEnum(BookingStatus)
   status?: BookingStatus;
+
+  @ApiPropertyOptional({ enum: BookingVisibility })
+  @IsOptional()
+  @IsEnum(BookingVisibility)
+  visibility?: BookingVisibility;
 
   @ApiPropertyOptional({ example: 'Vietnam Airlines VN214 (đổi giờ)' })
   @IsOptional()
@@ -263,6 +277,9 @@ export class BookingAttachmentResponseDto {
   sizeBytes!: number;
 
   @ApiProperty()
+  encrypted!: boolean;
+
+  @ApiProperty()
   uploadedBy!: string;
 
   @ApiProperty()
@@ -281,6 +298,9 @@ export class BookingResponseDto {
 
   @ApiProperty({ enum: BookingStatus })
   status!: BookingStatus;
+
+  @ApiProperty({ enum: BookingVisibility })
+  visibility!: BookingVisibility;
 
   @ApiProperty()
   title!: string;

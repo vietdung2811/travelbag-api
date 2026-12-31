@@ -8,15 +8,19 @@ import {
   Copy,
   Download,
   ExternalLink,
+  Eye,
+  EyeOff,
   FileText,
   Image as ImageIcon,
   Loader2,
+  Lock,
   MapPin,
   Paperclip,
   Pencil,
   Plane,
   Plus,
   RefreshCw,
+  ShieldCheck,
   Tag,
   Ticket,
   TrainFront,
@@ -41,6 +45,7 @@ import type {
   BookingAttachment,
   BookingStatus,
   BookingType,
+  BookingVisibility,
   CreateBookingInput,
   TripBooking,
   TripDetail,
@@ -51,19 +56,19 @@ import {
   BOOKING_STATUS_LABELS,
   BOOKING_TYPE_LABELS,
   BOOKING_TYPE_ORDER,
+  BOOKING_VISIBILITY_LABELS,
   MAX_BOOKING_ATTACHMENTS,
   MAX_BOOKING_FILE_BYTES,
   SUPPORTED_BOOKING_FILE_TYPES,
-  confirmBookingAttachmentApi,
   createBookingApi,
   deleteBookingApi,
-  fetchBookingAttachmentUrlApi,
+  fetchBookingAttachmentContentApi,
   fetchTripBookingsApi,
   formatFileSizeKb,
-  initiateBookingAttachmentApi,
+  maskConfirmationCode,
   removeBookingAttachmentApi,
   updateBookingApi,
-  uploadBookingFileToPresignedUrl,
+  uploadEncryptedBookingAttachmentApi,
 } from './bookings-api';
 
 const bookingErrorMessage = (error: unknown): string => {
@@ -75,10 +80,16 @@ const bookingErrorMessage = (error: unknown): string => {
   switch (error.code) {
     case 'BOOKING_OWNER_REQUIRED':
       return 'Thành viên chỉ có thể sửa hoặc xoá vé do chính mình thêm.';
+    case 'BOOKING_CREATOR_REQUIRED':
+      return 'Chỉ người tạo vé mới có thể đổi quyền riêng tư của vé này.';
     case 'INVALID_BOOKING_RANGE':
       return 'Ngày hoặc giờ kết thúc cần sau thời điểm bắt đầu.';
     case 'BOOKING_ATTACHMENTS_FULL':
       return `Mỗi vé chỉ đính kèm tối đa ${MAX_BOOKING_ATTACHMENTS} tệp.`;
+    case 'INVALID_ATTACHMENT_CONTENT':
+      return 'Nội dung tệp không khớp với định dạng PDF hoặc ảnh hợp lệ.';
+    case 'ATTACHMENT_TOO_LARGE':
+      return 'Dung lượng mỗi tệp tối đa 10 MB.';
     case 'STORAGE_NOT_CONFIGURED':
       return 'Kho lưu trữ tệp R2 chưa được bật trên máy chủ.';
     default:
@@ -246,6 +257,7 @@ export const BookingsTab = ({
 
   const [type, setType] = useState<BookingType>('flight');
   const [status, setStatus] = useState<BookingStatus>('confirmed');
+  const [visibility, setVisibility] = useState<BookingVisibility>('group');
   const [title, setTitle] = useState('');
   const [providerName, setProviderName] = useState('');
   const [confirmationCode, setConfirmationCode] = useState('');
@@ -260,6 +272,9 @@ export const BookingsTab = ({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editType, setEditType] = useState<BookingType>('flight');
   const [editStatus, setEditStatus] = useState<BookingStatus>('confirmed');
+  const [editVisibility, setEditVisibility] =
+    useState<BookingVisibility>('group');
+  const [editCanChangeVisibility, setEditCanChangeVisibility] = useState(false);
   const [editTitle, setEditTitle] = useState('');
   const [editProviderName, setEditProviderName] = useState('');
   const [editConfirmationCode, setEditConfirmationCode] = useState('');
@@ -273,6 +288,9 @@ export const BookingsTab = ({
   const [editVersion, setEditVersion] = useState(1);
 
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [revealedCodes, setRevealedCodes] = useState<Record<string, boolean>>(
+    {},
+  );
   const [uploadingBookingId, setUploadingBookingId] = useState<string | null>(
     null,
   );
@@ -283,9 +301,18 @@ export const BookingsTab = ({
   const [imagePreview, setImagePreview] = useState<{
     url: string;
     fileName: string;
+    isObjectUrl?: boolean;
   } | null>(null);
   const [conflictMessage, setConflictMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (imagePreview?.isObjectUrl) {
+        URL.revokeObjectURL(imagePreview.url);
+      }
+    };
+  }, [imagePreview]);
 
   const {
     data: bookings = [],
@@ -339,6 +366,7 @@ export const BookingsTab = ({
       setLocation('');
       setReferenceUrl('');
       setNote('');
+      setVisibility('group');
       setFormOpen(false);
       setErrorMessage(null);
       setConflictMessage(null);
@@ -405,6 +433,7 @@ export const BookingsTab = ({
     createMutation.mutate({
       type,
       status,
+      visibility,
       title: title.trim(),
       providerName: providerName.trim() || null,
       confirmationCode: confirmationCode.trim().toUpperCase() || null,
@@ -422,6 +451,8 @@ export const BookingsTab = ({
     setEditingId(booking.id);
     setEditType(booking.type);
     setEditStatus(booking.status);
+    setEditVisibility(booking.visibility ?? 'group');
+    setEditCanChangeVisibility(booking.createdBy === user?.id);
     setEditTitle(booking.title);
     setEditProviderName(booking.providerName ?? '');
     setEditConfirmationCode(booking.confirmationCode ?? '');
@@ -448,6 +479,7 @@ export const BookingsTab = ({
       input: {
         type: editType,
         status: editStatus,
+        ...(editCanChangeVisibility ? { visibility: editVisibility } : {}),
         title: editTitle.trim(),
         providerName: editProviderName.trim() || null,
         confirmationCode: editConfirmationCode.trim().toUpperCase() || null,
@@ -467,13 +499,20 @@ export const BookingsTab = ({
     try {
       await navigator.clipboard.writeText(code);
       setCopiedId(bookingId);
-      toast.success(`Đã sao chép mã đặt chỗ ${code}.`);
+      toast.success('Đã sao chép mã đặt chỗ vào bộ nhớ tạm.');
       window.setTimeout(() => {
         setCopiedId((current) => (current === bookingId ? null : current));
       }, 2000);
     } catch {
       toast.error('Không thể sao chép tự động trên trình duyệt này.');
     }
+  };
+
+  const toggleRevealCode = (bookingId: string) => {
+    setRevealedCodes((prev) => ({
+      ...prev,
+      [bookingId]: !prev[bookingId],
+    }));
   };
 
   const handleAttachmentUpload = async (
@@ -503,25 +542,14 @@ export const BookingsTab = ({
     setUploadingBookingId(bookingId);
     setUploadProgress(0);
     try {
-      const initiated = await initiateBookingAttachmentApi(trip.id, bookingId, {
-        fileName: file.name,
-        contentType: file.type,
-        sizeBytes: file.size,
-      });
-      await uploadBookingFileToPresignedUrl(
-        initiated.uploadUrl,
+      await uploadEncryptedBookingAttachmentApi(
+        trip.id,
+        bookingId,
         file,
         setUploadProgress,
       );
-      await confirmBookingAttachmentApi(trip.id, bookingId, {
-        attachmentId: initiated.attachmentId,
-        key: initiated.key,
-        fileName: file.name,
-        contentType: file.type,
-        sizeBytes: file.size,
-      });
       void queryClient.invalidateQueries({ queryKey: bookingsKey });
-      toast.success(`Đã đính kèm ${file.name}.`);
+      toast.success(`Đã mã hoá và đính kèm ${file.name}.`);
     } catch (error) {
       setErrorMessage(bookingErrorMessage(error));
     } finally {
@@ -541,15 +569,27 @@ export const BookingsTab = ({
     setOpeningAttachmentId(attachment.id);
     setErrorMessage(null);
     try {
-      const signed = await fetchBookingAttachmentUrlApi(
+      const { blob } = await fetchBookingAttachmentContentApi(
         trip.id,
         bookingId,
         attachment.id,
       );
+      const objectUrl = URL.createObjectURL(blob);
       if (attachment.contentType.startsWith('image/')) {
-        setImagePreview({ url: signed.url, fileName: signed.fileName });
+        setImagePreview({
+          url: objectUrl,
+          fileName: attachment.fileName,
+          isObjectUrl: true,
+        });
       } else {
-        window.open(signed.url, '_blank', 'noopener,noreferrer');
+        const opened = window.open(objectUrl, '_blank', 'noopener,noreferrer');
+        if (!opened) {
+          const anchor = document.createElement('a');
+          anchor.href = objectUrl;
+          anchor.download = attachment.fileName;
+          anchor.click();
+        }
+        window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
       }
     } catch (error) {
       setErrorMessage(bookingErrorMessage(error));
@@ -709,7 +749,7 @@ export const BookingsTab = ({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
               <div className="space-y-1">
                 <label
                   htmlFor="booking-provider"
@@ -764,6 +804,31 @@ export const BookingsTab = ({
                   <option value="confirmed">Đã xác nhận</option>
                   <option value="pending">Chờ xác nhận</option>
                   <option value="cancelled">Đã huỷ</option>
+                </select>
+              </div>
+
+              <div className="space-y-1">
+                <label
+                  htmlFor="booking-visibility"
+                  className="block text-xs font-medium text-ink-secondary"
+                >
+                  Quyền xem
+                </label>
+                <select
+                  id="booking-visibility"
+                  aria-label="Quyền xem"
+                  value={visibility}
+                  onChange={(event) =>
+                    setVisibility(event.target.value as BookingVisibility)
+                  }
+                  className="w-full rounded-lg border border-black/15 bg-surface px-3 py-2 text-base text-ink focus:border-accent focus:outline-none sm:text-sm"
+                >
+                  <option value="group">
+                    {BOOKING_VISIBILITY_LABELS.group}
+                  </option>
+                  <option value="private">
+                    {BOOKING_VISIBILITY_LABELS.private}
+                  </option>
                 </select>
               </div>
             </div>
@@ -868,21 +933,34 @@ export const BookingsTab = ({
               </div>
             </div>
 
-            <div className="flex justify-end gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => setFormOpen(false)}
-                className="rounded-lg border border-black/12 bg-surface px-3.5 py-2 text-xs font-medium text-ink-secondary transition-colors hover:bg-paper"
-              >
-                Huỷ
-              </button>
-              <button
-                type="submit"
-                disabled={createMutation.isPending}
-                className="rounded-lg bg-accent px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-accent-hover disabled:opacity-60"
-              >
-                {createMutation.isPending ? 'Đang lưu…' : 'Lưu vào kho vé'}
-              </button>
+            <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:items-center sm:justify-between">
+              <p className="inline-flex items-start gap-1.5 text-[11px] leading-normal text-ink-muted">
+                <ShieldCheck
+                  className="mt-0.5 size-3.5 shrink-0 text-accent"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+                <span>
+                  Mã đặt chỗ và tệp vé được mã hoá trước khi lưu. Không tải ảnh
+                  CCCD, hộ chiếu hoặc thẻ ngân hàng.
+                </span>
+              </p>
+              <div className="flex shrink-0 justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setFormOpen(false)}
+                  className="rounded-lg border border-black/12 bg-surface px-3.5 py-2 text-xs font-medium text-ink-secondary transition-colors hover:bg-paper"
+                >
+                  Huỷ
+                </button>
+                <button
+                  type="submit"
+                  disabled={createMutation.isPending}
+                  className="rounded-lg bg-accent px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-accent-hover disabled:opacity-60"
+                >
+                  {createMutation.isPending ? 'Đang lưu…' : 'Lưu vào kho vé'}
+                </button>
+              </div>
             </div>
           </form>
         </section>
@@ -1031,7 +1109,7 @@ export const BookingsTab = ({
                       />
                     </div>
 
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
                       <input
                         type="text"
                         maxLength={120}
@@ -1064,6 +1142,25 @@ export const BookingsTab = ({
                         <option value="pending">Chờ xác nhận</option>
                         <option value="cancelled">Đã huỷ</option>
                       </select>
+                      {editCanChangeVisibility ? (
+                        <select
+                          aria-label="Sửa quyền xem"
+                          value={editVisibility}
+                          onChange={(event) =>
+                            setEditVisibility(
+                              event.target.value as BookingVisibility,
+                            )
+                          }
+                          className="rounded-lg border border-black/15 bg-surface px-2.5 py-1.5 text-base text-ink focus:border-accent focus:outline-none sm:text-sm"
+                        >
+                          <option value="group">
+                            {BOOKING_VISIBILITY_LABELS.group}
+                          </option>
+                          <option value="private">
+                            {BOOKING_VISIBILITY_LABELS.private}
+                          </option>
+                        </select>
+                      ) : null}
                     </div>
 
                     <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -1169,6 +1266,16 @@ export const BookingsTab = ({
                         <span className="rounded-md bg-subtle px-2 py-0.5 text-[11px] font-medium whitespace-nowrap text-ink-secondary">
                           {BOOKING_TYPE_LABELS[booking.type]}
                         </span>
+                        {booking.visibility === 'private' ? (
+                          <span className="inline-flex items-center gap-1 rounded-md bg-black/5 px-2 py-0.5 text-[11px] font-medium whitespace-nowrap text-ink-secondary">
+                            <Lock
+                              className="size-3 shrink-0"
+                              strokeWidth={1.75}
+                              aria-hidden="true"
+                            />
+                            <span>Chỉ mình tôi</span>
+                          </span>
+                        ) : null}
                         <span
                           className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium whitespace-nowrap ${
                             booking.status === 'confirmed'
@@ -1267,9 +1374,36 @@ export const BookingsTab = ({
                             data-testid="booking-confirmation-code"
                             className="font-mono text-sm font-semibold tracking-wider text-ink tabular-nums"
                           >
-                            {booking.confirmationCode}
+                            {revealedCodes[booking.id]
+                              ? booking.confirmationCode
+                              : maskConfirmationCode(booking.confirmationCode)}
                           </span>
                         </div>
+                        <button
+                          type="button"
+                          onClick={() => toggleRevealCode(booking.id)}
+                          aria-label={
+                            revealedCodes[booking.id]
+                              ? `Ẩn mã đặt chỗ của ${booking.title}`
+                              : `Hiện mã đặt chỗ của ${booking.title}`
+                          }
+                          aria-pressed={Boolean(revealedCodes[booking.id])}
+                          className="inline-flex size-7 items-center justify-center rounded-lg bg-surface text-ink-secondary shadow-2xs transition-colors hover:text-ink"
+                        >
+                          {revealedCodes[booking.id] ? (
+                            <EyeOff
+                              className="size-3.5 shrink-0"
+                              strokeWidth={1.75}
+                              aria-hidden="true"
+                            />
+                          ) : (
+                            <Eye
+                              className="size-3.5 shrink-0"
+                              strokeWidth={1.75}
+                              aria-hidden="true"
+                            />
+                          )}
+                        </button>
                         <button
                           type="button"
                           onClick={() =>
@@ -1278,7 +1412,7 @@ export const BookingsTab = ({
                               booking.confirmationCode!,
                             )
                           }
-                          aria-label={`Sao chép mã đặt chỗ ${booking.confirmationCode}`}
+                          aria-label={`Sao chép mã đặt chỗ của ${booking.title}`}
                           className="inline-flex items-center gap-1 rounded-lg bg-surface px-2 py-1 text-[11px] font-medium text-ink-secondary shadow-2xs transition-colors hover:text-ink"
                         >
                           {copiedId === booking.id ? (
@@ -1408,42 +1542,47 @@ export const BookingsTab = ({
                     })}
 
                     {canUploadMore ? (
-                      <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-dashed border-black/15 bg-surface px-2.5 py-1.5 text-xs font-medium text-ink-secondary transition-colors hover:border-accent/40 hover:text-accent">
-                        {isUploadingThis ? (
-                          <>
-                            <Loader2
-                              className="size-3.5 shrink-0 animate-spin text-accent"
-                              strokeWidth={1.75}
-                              aria-hidden="true"
-                            />
-                            <span className="font-mono tabular-nums">
-                              Đang tải ({uploadProgress}%)…
-                            </span>
-                          </>
-                        ) : (
-                          <>
-                            <Paperclip
-                              className="size-3.5 shrink-0"
-                              strokeWidth={1.5}
-                              aria-hidden="true"
-                            />
-                            <span>
-                              Đính kèm vé ({booking.attachments.length}/
-                              {MAX_BOOKING_ATTACHMENTS})
-                            </span>
-                          </>
-                        )}
-                        <input
-                          type="file"
-                          disabled={isUploadingThis}
-                          accept="application/pdf,image/jpeg,image/png,image/webp"
-                          aria-label={`Đính kèm tệp vé cho ${booking.title}`}
-                          onChange={(event) =>
-                            void handleAttachmentUpload(booking.id, event)
-                          }
-                          className="sr-only"
-                        />
-                      </label>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-dashed border-black/15 bg-surface px-2.5 py-1.5 text-xs font-medium text-ink-secondary transition-colors hover:border-accent/40 hover:text-accent">
+                          {isUploadingThis ? (
+                            <>
+                              <Loader2
+                                className="size-3.5 shrink-0 animate-spin text-accent"
+                                strokeWidth={1.75}
+                                aria-hidden="true"
+                              />
+                              <span className="font-mono tabular-nums">
+                                Đang mã hoá &amp; tải ({uploadProgress}%)…
+                              </span>
+                            </>
+                          ) : (
+                            <>
+                              <Paperclip
+                                className="size-3.5 shrink-0"
+                                strokeWidth={1.5}
+                                aria-hidden="true"
+                              />
+                              <span>
+                                Đính kèm vé ({booking.attachments.length}/
+                                {MAX_BOOKING_ATTACHMENTS})
+                              </span>
+                            </>
+                          )}
+                          <input
+                            type="file"
+                            disabled={isUploadingThis}
+                            accept="application/pdf,image/jpeg,image/png,image/webp"
+                            aria-label={`Đính kèm tệp vé cho ${booking.title}`}
+                            onChange={(event) =>
+                              void handleAttachmentUpload(booking.id, event)
+                            }
+                            className="sr-only"
+                          />
+                        </label>
+                        <span className="text-[11px] text-ink-muted">
+                          Không tải CCCD, hộ chiếu hoặc thẻ ngân hàng
+                        </span>
+                      </div>
                     ) : null}
                   </div>
                 ) : null}
