@@ -110,6 +110,14 @@
       "lcov",
       "cobertura"
     ],
+    "coverageThreshold": {
+      "global": {
+        "statements": 54,
+        "branches": 42,
+        "functions": 45,
+        "lines": 54
+      }
+    },
     "coverageDirectory": "../coverage",
     "testEnvironment": "node"
   }

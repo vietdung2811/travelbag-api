@@ -10,6 +10,7 @@ workflow:
 stages:
   - validate
   - test
+  - deploy
   - ops
 
 variables:
@@ -103,6 +104,20 @@ frontend:e2e:
     paths:
       - web/test-results/
 
+security:audit:frontend:
+  image: node:22-slim
+  stage: test
+  script:
+    - cd web
+    - npm audit --omit=dev --audit-level=high
+
+security:audit:backend:
+  image: node:22-slim
+  stage: test
+  allow_failure: true
+  script:
+    - npm audit --omit=dev --audit-level=high
+
 secret_detection:
   stage: test
 
@@ -120,6 +135,36 @@ backend:e2e:
   script:
     - node -e "const net=require('node:net');(async()=>{for(let i=0;i<30;i++){try{await new Promise((res,rej)=>{const s=net.connect(27017,'mongo',()=>{s.end();res();});s.on('error',rej);});return;}catch{await new Promise(r=>setTimeout(r,1000));}}process.exit(1);})()"
     - npm run test:e2e
+
+deploy:backend:
+  image: node:22-slim
+  stage: deploy
+  needs:
+    - backend:quality
+    - backend:unit
+    - backend:e2e
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $RAILWAY_TOKEN
+  script:
+    - npm install -g @railway/cli@5
+    - railway up --project "$RAILWAY_PROJECT_ID" --environment "$RAILWAY_ENVIRONMENT_ID" --service "$RAILWAY_SERVICE_ID" --ci
+
+deploy:frontend:
+  image: node:22-slim
+  stage: deploy
+  needs:
+    - frontend:quality
+    - frontend:unit
+    - frontend:e2e
+    - security:audit:frontend
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $VERCEL_TOKEN
+  script:
+    - npm install -g vercel@69
+    - cd web
+    - vercel pull --yes --environment=production
+    - vercel build --prod
+    - vercel deploy --prebuilt --prod --yes
 
 ops:backup-mongo:
   extends: .node_job
